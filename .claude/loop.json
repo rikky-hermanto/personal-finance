@@ -36,7 +36,8 @@
     "down": "node \"C:/workspaces/personal-finance/scripts/loop-env.mjs\" down {slot} \"{worktree}\"",
     "slots": {
       "0": { "frontend": 8080, "api": 7208, "ai": 8000 },
-      "1": { "frontend": 8180, "api": 7308, "ai": 8100 }
+      "1": { "frontend": 8180, "api": 7308, "ai": 8100 },
+      "2": { "frontend": 8280, "api": 7408, "ai": 8200 }
     },
     "sharedServices": {
       "supabase": {
@@ -90,7 +91,7 @@
   },
   "budget": {
     "requireOwnerApproval": true,
-    "maxConcurrentExecutions": 1,
+    "maxConcurrentExecutions": 2,
     "guard5hPct": 70,
     "guardWeekPct": 80,
     "usageSnapshot": "~/.claude/loop-usage.json",
