@@ -40,9 +40,9 @@ run:
 
 ## Objective
 
-The app only runs on a laptop today, so it cannot be shown in an interview without screen-sharing a local stack. This task deploys Bundle A from [deployment-hosting-comparison.md](../../docs/ideas/deployment-hosting-comparison.md): the frontend on Vercel Hobby, the .NET API and the Python AI service on Google Cloud Run in Singapore, and the database, Auth and Storage on Supabase Cloud Free in Singapore. After the first deploy, every green CI run on `main` applies pending migrations and redeploys whatever changed, in a fixed order.
+The app only runs on a laptop today, so it cannot be shown in an interview without screen-sharing a local stack. This task deploys Bundle A from [deployment-comparison.md](../../docs/deployment/deployment-comparison.md): the frontend on Vercel Hobby, the .NET API and the Python AI service on Google Cloud Run in Singapore, and the database, Auth and Storage on Supabase Cloud Free in Singapore. After the first deploy, every green CI run on `main` applies pending migrations and redeploys whatever changed, in a fixed order.
 
-The step-by-step commands live in [deployment-bundle-a-runbook.md](../../docs/ideas/deployment-bundle-a-runbook.md). This plan sequences them, adds the code changes with tests, and defines when the work is done.
+The step-by-step commands live in [deployment-runbook.md](../../docs/deployment/deployment-runbook.md). This plan sequences them, adds the code changes with tests, and defines when the work is done.
 
 ## Acceptance Criteria
 
@@ -92,8 +92,8 @@ The workflow only swaps container images. Env vars and secrets stay in Cloud Run
 | `services/ai-service/.env.example` | Edit — document `MCP_ENABLED`, `OTEL_ENABLED` |
 | `apps/frontend/vercel.json` | Create — SPA rewrite; Phase 3 adds the `git.deploymentEnabled` block |
 | `.github/workflows/deploy.yml` | Already written — auto deploy after green CI on `main` |
-| `docs/ideas/deployment-bundle-a-runbook.md` | Already written — commands for every phase |
-| `docs/ideas/deployment-hosting-comparison.md` | Edit — measured RAM and cold start (Phase 2) |
+| `docs/deployment/deployment-runbook.md` | Already written — commands for every phase |
+| `docs/deployment/deployment-comparison.md` | Edit — measured RAM and cold start (Phase 2) |
 | `docs/SETUP.md` | Edit — new flags and the cloud deployment pointer |
 
 ---
@@ -102,7 +102,7 @@ The workflow only swaps container images. Env vars and secrets stay in Cloud Run
 
 ### [x] STEP 0 — Runbook and deploy workflow written
 
-[deployment-bundle-a-runbook.md](../../docs/ideas/deployment-bundle-a-runbook.md) and [deploy.yml](../../.github/workflows/deploy.yml) exist, uncommitted. The workflow is inert until the repository variable `DEPLOY_ENABLED` is `true`.
+[deployment-runbook.md](../../docs/deployment/deployment-runbook.md) and [deploy.yml](../../.github/workflows/deploy.yml) exist, uncommitted. The workflow is inert until the repository variable `DEPLOY_ENABLED` is `true`.
 
 > **Why:** Recorded so the executor does not rewrite them. Commit them with the Phase 1 PR.
 > **Check:** `git status` lists both files.

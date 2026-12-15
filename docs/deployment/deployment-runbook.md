@@ -1,7 +1,8 @@
 # Runbook deploy Bundle A: Vercel + Cloud Run + Supabase Cloud
 
-> **Status:** draft langkah demi langkah, belum dieksekusi. Dibuat 2026-11-22.
-> **Sumber keputusan:** [deployment-hosting-comparison.md](deployment-hosting-comparison.md), bagian 4 (Bundle A) dan bagian 5 (pekerjaan wajib).
+> **Status:** dibuat 2026-11-22. Langkah 1 dan 9a dikerjakan di PR #130 (PF-156 Phase 1), yang belum di-merge per 2026-12-13. Langkah 2 sampai 15 belum dieksekusi. Progres per langkah dicatat di [PF-156](../../plans/in-progress/PF-156-deploy-bundle-a-auto-deploy-todo.md).
+> **Sumber keputusan:** [deployment-comparison.md](deployment-comparison.md), bagian 1 (keputusan) dan bagian 6 (Bundle A).
+> **Frontend:** runbook ini masih memakai Vercel Hobby, sesuai PF-156. Keputusan 2026-12-12 merekomendasikan Cloudflare Pages untuk startup, karena Vercel Hobby hanya untuk penggunaan non-komersial. Keputusan itu menunggu persetujuan owner. Kalau disetujui, Langkah 9, 10, 15c, dan 15d perlu ditulis ulang untuk Cloudflare.
 > **Hasil akhir:** frontend di `https://<app>.vercel.app`, API dan AI service di Cloud Run region Singapore (`asia-southeast1`), database di Supabase Cloud Free region Singapore. Biaya target $0/bulan untuk trafik demo.
 > **Perkiraan waktu:** sekitar satu hari kerja. Langkah 1 (perubahan kode) paling lama.
 
@@ -139,7 +140,7 @@ Catat RAM saat idle, lalu jalankan satu chat dan satu upload PDF, lalu catat lag
 | 700 MB sampai 1.4 GB | `2Gi` |
 | Di atas 1.4 GB | `4Gi` (Cloud Run butuh `--cpu=2` untuk 4 GiB ⚠) |
 
-Tulis angka hasil ukur ke bagian 3.3 di [deployment-hosting-comparison.md](deployment-hosting-comparison.md), karena angka itu sekarang masih tebakan.
+Tulis angka hasil ukur ke bagian 5.3 di [deployment-comparison.md](deployment-comparison.md), karena angka itu sekarang masih tebakan.
 
 ---
 
@@ -492,7 +493,7 @@ Kalau interviewer akan diberi akses sendiri, buat akun kedua yang terpisah dan j
 | Cold start | Diamkan 20 menit, lalu ukur request pertama ke `/health/live` | Catat angkanya. Target di bawah 10 detik. |
 | RAM | Cloud Run > pf-ai > Metrics > Memory utilization | Puncak di bawah 80% dari `--memory` |
 
-Tulis angka cold start dan RAM ke bagian 3 di [deployment-hosting-comparison.md](deployment-hosting-comparison.md) untuk menggantikan tanda ⚠.
+Tulis angka cold start dan RAM ke bagian 5 di [deployment-comparison.md](deployment-comparison.md) untuk menggantikan tanda ⚠.
 
 ---
 

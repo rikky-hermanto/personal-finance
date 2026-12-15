@@ -20,6 +20,8 @@ recommended:
 
 ## Objective
 
+Pre-trial evaluation: [deployment-micropod-evaluation.md](../../docs/deployment/deployment-micropod-evaluation.md).
+
 MicroPod ([micropod.id](https://micropod.id/)) advertises always-on containers in Indonesia from Rp10.000 a month, which would remove the cold start of Cloud Run. Nothing about it is verified: no documentation, terms or reviews were found. This ticket first tests the platform with a throwaway probe container that holds only dummy values, then deploys the API and AI service there only if all six gates pass. The frontend stays on Vercel and the database on Supabase Cloud Free in Singapore. If the gate does not pass, the demo goes to Cloud Run through [PF-156](../in-progress/PF-156-deploy-bundle-a-auto-deploy-todo.md) Phase 2.
 
 ## What is known, and how well
@@ -42,7 +44,7 @@ Gate (always):
 
 - [ ] Against two local containers, the checker reports six `PASS` lines. When probe A is limited to one CPU, G5 reports `FAIL`.
 - [ ] No real secret, real bank data or reused API key reaches MicroPod before the gate passes. The probe gets only random dummy values.
-- [ ] [micropod-trial-results.md](../../docs/operations/micropod-trial-results.md) holds the output of three runs, every manual item, and a dated GO or NO-GO decision.
+- [ ] [micropod-trial-results.md](../../docs/deployment/micropod-trial-results.md) holds the output of three runs, every manual item, and a dated GO or NO-GO decision.
 - [ ] On NO-GO: both probe pods are deleted, the pull token is revoked, and PF-156 Phase 2 is named as the next step. The ticket then closes.
 
 Demo (only on GO):
@@ -53,7 +55,7 @@ Demo (only on GO):
 - [ ] `GET <api>/health/live` returns 200, and `GET <api>/health` shows Database and AI Service as Healthy.
 - [ ] Public signup on the demo Supabase project is rejected.
 - [ ] No secret is in the repo or in an image layer.
-- [ ] [micropod-demo.md](../../docs/operations/runbooks/micropod-demo.md) covers the pre-interview check, update, rollback and teardown.
+- [ ] [micropod-demo-runbook.md](../../docs/deployment/micropod-demo-runbook.md) covers the pre-interview check, update, rollback and teardown.
 
 ## Approach
 
@@ -82,13 +84,14 @@ The limits are engineering judgment, set before any measurement and adjustable b
 | `deploy/micropod/probe/Dockerfile` | Create: probe image |
 | `deploy/micropod/gate_check.py` | Create: gate checker |
 | `deploy/micropod/test_gate_check.py` | Create: tests for the verdict logic |
-| `docs/operations/micropod-trial-results.md` | Create: results and decision record |
+| `docs/deployment/micropod-trial-results.md` | Create: results and decision record |
 | `deploy/micropod/api.env.example`, `deploy/micropod/ai.env.example` | Create: env templates with blank secrets |
 | `deploy/micropod/test_env_templates.py` | Create: templates stay blank and safe |
 | `deploy/micropod/push-images.sh` | Create: build, check and push both images |
 | `.gitignore` | Edit: ignore filled env files under `deploy/` |
-| `docs/operations/runbooks/micropod-demo.md` | Create: operate and tear down the demo |
-| `docs/ideas/deployment-stack-aws-gcp-azure-comparison.md` | Edit: MicroPod result and measured numbers |
+| `docs/deployment/micropod-demo-runbook.md` | Create: operate and tear down the demo |
+| `docs/deployment/deployment-micropod-evaluation.md` | Edit: decision, measured numbers and plan choice |
+| `docs/deployment/deployment-comparison.md` | Edit: MicroPod result and measured numbers |
 | `docs/INDEX.md` | Edit: link the two new documents |
 
 No application code changes in this ticket.
@@ -682,7 +685,7 @@ def test_judge_resources_hidden_memory_limit_is_not_evaluated():
 
 ### [ ] STEP 3 — Create the results file
 
-Create `docs/operations/micropod-trial-results.md`:
+Create `docs/deployment/micropod-trial-results.md`:
 
 ````markdown
 # MicroPod trial results (PF-159)
@@ -808,7 +811,7 @@ The owner does every account, payment, token and panel action. An agent runs loc
 
 ### [ ] STEP 6 — Owner: create the dedicated Supabase demo project
 
-Follow [runbook](../../docs/ideas/deployment-bundle-a-runbook.md) Langkah 3a only: a new Free project in Singapore, named for this demo. From **Connect > Session pooler**, note the pooler host name. Do not give the probe any key or password.
+Follow [runbook](../../docs/deployment/deployment-runbook.md) Langkah 3a only: a new Free project in Singapore, named for this demo. From **Connect > Session pooler**, note the pooler host name. Do not give the probe any key or password.
 
 > **Why:** G4 must measure the real region. The probe needs only the host name and project URL, which are not secrets, so the project can still serve Cloud Run if the gate fails. A dedicated project also keeps any later leak away from real data.
 > **Check:** You have the project URL `https://<ref>.supabase.co` and the pooler host.
@@ -1129,13 +1132,13 @@ Create the demo account and data as in runbook Langkah 11. **Synthetic data only
 
 ### [ ] STEP 19 — Write the demo runbook and record the outcome
 
-Create `docs/operations/runbooks/micropod-demo.md`:
+Create `docs/deployment/micropod-demo-runbook.md`:
 
 ````markdown
 # MicroPod demo runbook (PF-159)
 
 Synthetic data only. Prices and platform behavior come from the trial in
-[micropod-trial-results.md](../micropod-trial-results.md).
+[micropod-trial-results.md](micropod-trial-results.md).
 
 ## Before an interview
 
@@ -1172,7 +1175,7 @@ If MicroPod itself is down, deploy the same code to Cloud Run with PF-156, then 
 Do steps 2 to 4 immediately if you suspect the platform leaked anything.
 ````
 
-Then add a MicroPod entry with the measured numbers to [deployment-stack-aws-gcp-azure-comparison.md](../../docs/ideas/deployment-stack-aws-gcp-azure-comparison.md), and link the results file and runbook from [docs/INDEX.md](../../docs/INDEX.md).
+Then add a MicroPod entry with the measured numbers to [deployment-comparison.md](../../docs/deployment/deployment-comparison.md), and link the results file and runbook from [docs/INDEX.md](../../docs/INDEX.md).
 
 > **Why:** A prepaid balance and an expiring token are two ways the demo can die quietly before an interview.
 > **Check:** Walk the update section once with a trivial change, and confirm both pods run the new tag.

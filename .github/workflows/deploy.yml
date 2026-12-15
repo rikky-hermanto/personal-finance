@@ -1,6 +1,6 @@
 # Auto deploy Bundle A after every green CI run on main.
 # Order: Supabase migrations, then AI service, then API, then frontend.
-# Setup and first manual deploy: docs/ideas/deployment-bundle-a-runbook.md (Langkah 15).
+# Setup and first manual deploy: docs/deployment/deployment-runbook.md (Langkah 15).
 #
 # Cloud Run services must already exist with their env vars and secrets (runbook Langkah 7-8).
 # This workflow only swaps the container image; `gcloud run deploy --image` keeps the rest

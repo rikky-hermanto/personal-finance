@@ -14,6 +14,7 @@ The rule: `plans/` holds only tickets (things with a status). Anything still rea
 | `features/` | Specs of features that are built or being built, including the Quest Engine v1 design |
 | `references/` | Stable lookups: `finance-domain/` (formulas, instruments, tax, **scoring rubric**), best practices, accepted risks, governance, seed data |
 | `operations/` | Running and protecting the system: `runbooks/`, AI threat model, AI observability metrics |
+| `deployment/` | Hosting the app in the cloud: platform comparisons, host evaluations, deployment runbooks and trial results |
 | `ideas/` | Raw and unbuilt: ideas, prototypes, screenshots, blogs, PM brainstorms (`brainstorms/`) |
 | `records/` | Dated documents that no longer change: battle plans and verdicts, code reviews, security audits, the original sprint plan and project context, one-off specs |
 | `mentor/` | The whole AI-engineering learning track: progress, topic docs, quizzes, shared glossary, diagrams, evidence. Its README has the chapter map linking every plan, versi belajar, quiz and diagram |
@@ -89,6 +90,16 @@ Learning plans (PF-AIxxx) stay in `plans/<status>/learning/`, and each Indonesia
 | Topic | File | What it covers |
 |-------|------|----------------|
 | Full setup guide | [SETUP.md](SETUP.md) | Docker, Supabase CLI, env vars, first-run checklist |
+
+---
+
+## "Where and how do we host it?"
+
+| Topic | File | What it covers |
+|-------|------|----------------|
+| **Hosting decision and comparison** | [deployment/deployment-comparison.md](deployment/deployment-comparison.md) | Start here: the decision (Bundle A with Cloudflare Pages for a startup), costs once real users arrive and when to scale, then the stack table per layer, per-component analysis across GCP, Azure, AWS and free hosts, bundles A–D, the Alibaba Cloud evaluation, and the AI engineering gap analysis |
+| Deployment runbook | [deployment/deployment-runbook.md](deployment/deployment-runbook.md) | Step-by-step deployment to Cloud Run, Supabase and Vercel, plus auto deploy on merge |
+| MicroPod evaluation | [deployment/deployment-micropod-evaluation.md](deployment/deployment-micropod-evaluation.md) | Pre-trial look at a cheap always-on Indonesian container host: known facts, comparison with Cloud Run and a VPS, risks, and the six gates PF-159 must pass |
 
 ---
 
