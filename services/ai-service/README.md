@@ -25,7 +25,7 @@ Python >=3.11.9 is required. The package uses setuptools/pip and deliberately bo
 | `openai`, `deepseek`, `dashscope`, `groq` | that vendor's own key | none, set `AI_MODEL` |
 | `openai_compatible` (needs `AI_BASE_URL`), `litellm` | `AI_API_KEY` | none, set `AI_MODEL` |
 
-Switch the generation vendor with `AI_PROVIDER`, its key and a matching `AI_MODEL`, then restart. `AI_API_KEY` and `AI_BASE_URL` override the active vendor's key and endpoint. A new vendor is one `register()` call in `app/providers/vendors/`; prices and accepted parameters per model live in `app/providers/models.toml`, and a model without a block there logs its cost as unknown. Check a vendor with `scripts/smoke_provider.py`.
+Switch the generation vendor with `AI_PROVIDER`, its key and a matching `AI_MODEL`, then restart. `AI_API_KEY` and `AI_BASE_URL` override the active vendor's key and endpoint. A new vendor is one `register()` call in `app/providers/vendors/`; prices and accepted parameters per model live in `app/providers/models.toml`, and a model without a block there logs its cost as unknown. Check a vendor with `scripts/smoke_provider.py`. Recipes for each use case, with diagrams: [app/providers/README.md](app/providers/README.md).
 
 Embedding provider is separate: `EMBEDDING_PROVIDER=gemini` by default (`gemini-embedding-001`), or `openai` (`text-embedding-3-small`). `EMBEDDING_MODEL` optionally overrides it. `DATABASE_URL` points to Supabase Postgres for asyncpg; `NET_API_BASE_URL` points to .NET for advisor tools. Keep vectors compatible with the 1536-dimensional schema and backfill when switching model.
 
