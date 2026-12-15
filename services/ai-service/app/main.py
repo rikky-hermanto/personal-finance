@@ -28,6 +28,7 @@ from app.services.aggregator import AggregationService
 from app.services.followup_suggester import FollowUpSuggester
 from app.services.guardrails import flag_context_rows, injection_scanner, output_guard, record_flag
 from app.services.vocabulary import CategoryVocabulary
+from app.providers.errors import ProviderError
 from app.providers.factory import ProviderFactory
 from app.providers.embedding_factory import create_embedding_provider
 from app.services.llm_parser import LlmParser, LlmParseError
@@ -241,6 +242,10 @@ def _llm_error_code(exc: BaseException) -> str:
 
     The raw text is for the log only; callers must never put it in a response (ERR-01).
     """
+    # The adapter raises a typed error; a parser may have wrapped it once.
+    for candidate in (exc, exc.__cause__):
+        if isinstance(candidate, ProviderError):
+            return candidate.code
     text = str(exc.__cause__ or exc).lower()
     if "truncated" in text or "max_tokens" in text:
         return "response_truncated"

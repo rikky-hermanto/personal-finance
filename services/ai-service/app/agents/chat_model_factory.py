@@ -11,6 +11,8 @@ from langchain_core.language_models import BaseChatModel
 from langchain_google_genai import ChatGoogleGenerativeAI
 
 from app.config import Settings
+from app.providers.catalog import profile_for
+from app.providers.registry import ModelContext, get_vendor
 
 MAX_MODEL_CALLS = 4
 MAX_OUTPUT_TOKENS = 2048
@@ -55,30 +57,38 @@ class _BoundedChatGoogleGenerativeAI(ChatGoogleGenerativeAI):
         return client
 
 
-def create_chat_model(config: Settings) -> BaseChatModel:
-    """Select only the configured vendor. No discovery or provider fallback."""
-    provider = config.ai_provider
-    model = config.ai_model.strip()
-    if provider not in ("gemini", "anthropic"):
-        raise ValueError("Unsupported AI_PROVIDER; choose gemini or anthropic")
-    if not model:
-        raise ValueError("AI_MODEL is required")
-    model_family = model.removeprefix("models/").lower()
-    if (provider == "gemini" and model_family.startswith("claude")) or (
-        provider == "anthropic" and model_family.startswith("gemini")
-    ):
-        raise ValueError("AI_MODEL does not match AI_PROVIDER")
+def _limits(ctx: ModelContext) -> dict:
+    return {"max_tokens": MAX_OUTPUT_TOKENS, "max_retries": MAX_RETRIES,
+            **profile_for(ctx.model).sampling()}
 
-    common = dict(
-        model=model, temperature=0.0, max_tokens=MAX_OUTPUT_TOKENS,
-        timeout=MODEL_TIMEOUT_SECONDS, max_retries=MAX_RETRIES,
-    )
-    if provider == "gemini":
-        if not config.gemini_api_key.strip():
-            raise ValueError("GEMINI_API_KEY is required for AI_PROVIDER=gemini")
-        chat = _BoundedChatGoogleGenerativeAI(api_key=config.gemini_api_key, **common)
-        _disable_google_rpc_retry(chat.client)
-        return chat
-    if not config.anthropic_api_key.strip():
-        raise ValueError("ANTHROPIC_API_KEY is required for AI_PROVIDER=anthropic")
-    return ChatAnthropic(api_key=config.anthropic_api_key, **common)
+
+def build_google(ctx: ModelContext) -> BaseChatModel:
+    chat = _BoundedChatGoogleGenerativeAI(
+        model=ctx.model, api_key=ctx.api_key, timeout=MODEL_TIMEOUT_SECONDS, **_limits(ctx))
+    _disable_google_rpc_retry(chat.client)
+    return chat
+
+
+def build_anthropic(ctx: ModelContext) -> BaseChatModel:
+    return ChatAnthropic(
+        model=ctx.model, api_key=ctx.api_key, timeout=MODEL_TIMEOUT_SECONDS, **_limits(ctx))
+
+
+def build_litellm(ctx: ModelContext) -> BaseChatModel:
+    from langchain_litellm import ChatLiteLLM   # only this path needs it
+
+    return ChatLiteLLM(
+        model=ctx.vendor.litellm_model(ctx.model), api_key=ctx.api_key,
+        api_base=ctx.base_url or None, request_timeout=MODEL_TIMEOUT_SECONDS,
+        # langchain-litellm 0.2 sends request_timeout only as LiteLLM's deprecated
+        # force_timeout, which does not bound the call; `timeout` does.
+        model_kwargs={"timeout": MODEL_TIMEOUT_SECONDS}, **_limits(ctx))
+
+
+def create_chat_model(config: Settings) -> BaseChatModel:
+    """Build only the configured vendor's model. No discovery or provider fallback."""
+    vendor = get_vendor(config.ai_provider)
+    model = config.ai_model.strip()
+    vendor.check_model(model)
+    return vendor.chat_model(ModelContext(
+        vendor, model, vendor.require_api_key(config), vendor.base_url(config)))

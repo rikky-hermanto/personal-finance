@@ -1,6 +1,6 @@
 """Transaction Categorizer Agent — smolagents ToolCallingAgent.
 
-3 tools, ReAct loop (max_steps=3), LiteLLM provider (Gemini primary / Anthropic fallback).
+3 tools, ReAct loop (max_steps=3), LiteLLM model of the configured vendor (no fallback).
 Every tool call is captured as a Langfuse "tool" span nested under a parent "agent" span
 (app.observability.langfuse) — smolagents 1.26 has no built-in instrument_smolagents()
 OTel hook (confirmed absent in STEP 1b), so tracing is wired manually here and inside
@@ -19,6 +19,7 @@ from app.agents.tools.category_rules import search_category_rules
 from app.agents.tools.similarity import find_similar_transactions
 from app.config import settings
 from app.observability import langfuse
+from app.providers.registry import get_vendor
 from app.services.answerer import SPOTLIGHT_CLAUSE, _spotlight
 from app.services.pii_masker import mask_pii
 
@@ -44,7 +45,7 @@ def _is_rate_limit_error(exc: BaseException) -> bool:
     text = str(exc).lower()
     return any(
         s in text
-        for s in ("429", "rate limit", "too many requests", "rate_limit", "resource_exhausted", "quota")
+        for s in ("429", "rate limit", "too many requests", "rate_limit", "ratelimit", "resource_exhausted", "quota")
     )
 
 
@@ -169,15 +170,14 @@ def _parse_result(raw: str, tool_calls_count: int = 0) -> CategorizationResult:
 
 class CategorizerAgent:
     def __init__(self) -> None:
-        if settings.ai_provider == "gemini":
-            model_id = f"gemini/{settings.ai_model}"
-            api_key = settings.gemini_api_key
-        else:
-            model_id = f"anthropic/{settings.ai_model}"
-            api_key = settings.anthropic_api_key
+        vendor = get_vendor(settings.ai_provider)
         # timeout bounds wall-clock per LLM call — max_steps bounds iteration count,
         # not time; a hung provider call would otherwise hold a to_thread worker forever.
-        self._model = LiteLLMModel(model_id=model_id, api_key=api_key, timeout=30)
+        options = {"model_id": vendor.litellm_model(settings.ai_model),
+                   "api_key": vendor.api_key(settings), "timeout": 30}
+        if base_url := vendor.base_url(settings):
+            options["api_base"] = base_url
+        self._model = LiteLLMModel(**options)
 
     def _new_agent(self) -> ToolCallingAgent:
         """A fresh agent per run (PF-S15). Its memory holds every tool output, so a

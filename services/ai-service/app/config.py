@@ -4,13 +4,17 @@ from typing import Literal
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.providers.registry import get_vendor
+
 _ENV_FILE = Path(__file__).parent.parent / ".env"
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=str(_ENV_FILE), env_file_encoding="utf-8", extra="ignore")
 
-    ai_provider: Literal["gemini", "anthropic"] = "gemini"
+    ai_provider: str = "gemini"        # any name registered in app/providers/vendors
+    ai_api_key: str = ""               # wins over the active vendor's own key variable
+    ai_base_url: str = ""              # openai_compatible, proxies, regional endpoints
 
     # Residual /categorize backend. This is independent from AI_PROVIDER so
     # extraction, suggestions, and advisors keep their configured provider.
@@ -20,12 +24,12 @@ class Settings(BaseSettings):
     jev_acceptance_threshold: float | None = Field(default=None, gt=0.0, le=1.0)
     jev_timeout_seconds: float = Field(default=5.0, gt=0.0, le=30.0)
 
-    # Only the active provider's key is required — the other can stay empty
+    # Only the active provider's key is required — the others can stay empty
     gemini_api_key: str = ""
     anthropic_api_key: str = ""
 
     # Model name — set a sensible default per provider, override via env var
-    ai_model: str = "gemini-2.5-flash"
+    ai_model: str = "gemini-3.5-flash-lite"
 
     log_level: str = "INFO"
     cashflow_pilot_enabled: bool = False
@@ -49,7 +53,7 @@ class Settings(BaseSettings):
     # Embedding provider — separate from AI_PROVIDER (extraction vs. embedding are independent)
     # openai → text-embedding-3-small (requires OPENAI_API_KEY)
     # gemini → gemini-embedding-001  (requires GEMINI_API_KEY, free tier)
-    embedding_provider: Literal["openai", "gemini"] = "gemini"
+    embedding_provider: str = "gemini"
 
     # OpenAI key (embeddings when EMBEDDING_PROVIDER=openai)
     openai_api_key: str = ""
@@ -69,16 +73,17 @@ class Settings(BaseSettings):
     net_api_base_url: str = "http://localhost:7208"
 
     def validate_provider_key(self) -> None:
-        if self.ai_provider == "gemini" and not self.gemini_api_key:
-            print("WARNING: GEMINI_API_KEY is not set. AI features will fail.")
-        if self.ai_provider == "anthropic" and not self.anthropic_api_key:
-            print("WARNING: ANTHROPIC_API_KEY is not set. AI features will fail.")
+        vendor = get_vendor(self.ai_provider)      # an unknown name stops startup
+        if not vendor.api_key(self):
+            print(f"WARNING: {vendor.api_key_env} is not set. AI features will fail.")
+        if vendor.requires_base_url and not vendor.base_url(self):
+            raise ValueError(f"AI_BASE_URL is required for AI_PROVIDER={vendor.name}")
 
     def validate_embedding_provider_key(self) -> None:
-        if self.embedding_provider == "openai" and not self.openai_api_key:
-            print("WARNING: EMBEDDING_PROVIDER=openai but OPENAI_API_KEY is not set. Embedding features will fail.")
-        if self.embedding_provider == "gemini" and not self.gemini_api_key:
-            print("WARNING: EMBEDDING_PROVIDER=gemini but GEMINI_API_KEY is not set. Embedding features will fail.")
+        vendor = get_vendor(self.embedding_provider, setting="EMBEDDING_PROVIDER")
+        if not vendor.vendor_key(self):
+            print(f"WARNING: EMBEDDING_PROVIDER={vendor.name} but {vendor.api_key_env} "
+                  "is not set. Embedding features will fail.")
 
     def validate_categorization_backend(self) -> None:
         if self.categorization_backend != "jev":

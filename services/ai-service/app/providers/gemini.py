@@ -5,13 +5,13 @@ from google import genai
 from google.genai import types
 from collections.abc import AsyncGenerator
 
-from app.observability import langfuse, estimate_cost_usd
+from app.observability import langfuse, estimate_cost_usd, cost_details
 
 logger = logging.getLogger(__name__)
 
 
 class GeminiProvider:
-    def __init__(self, api_key: str, model: str = "gemini-2.5-flash") -> None:
+    def __init__(self, api_key: str, model: str = "gemini-3.5-flash-lite") -> None:
         self._api_key = api_key
         self._model = model
         self._client = None
@@ -70,14 +70,14 @@ class GeminiProvider:
             cost = estimate_cost_usd(self._model, input_tokens, output_tokens)
 
             logger.info(
-                "Gemini extract complete | model=%s | input_tokens=%d | output_tokens=%d | cost_usd=%.6f",
+                "Gemini extract complete | model=%s | input_tokens=%d | output_tokens=%d | cost_usd=%s",
                 self._model, input_tokens, output_tokens, cost,
             )
 
             generation.update(
                 output=response.text[:500],
                 usage_details={"input": input_tokens, "output": output_tokens},
-                cost_details={"usd": cost},
+                cost_details=cost_details(cost),
                 metadata={"has_image": image is not None, "cost_usd": cost},
             )
             generation.end()
@@ -125,7 +125,7 @@ class GeminiProvider:
             generation.update(
                 output=response.text[:500],
                 usage_details={"input": input_tokens, "output": output_tokens},
-                cost_details={"usd": cost},
+                cost_details=cost_details(cost),
                 metadata={"cost_usd": cost},
             )
             generation.end()
@@ -177,7 +177,7 @@ class GeminiProvider:
                 {"input": input_tokens, "output": output_tokens}
                 if usage else None
             ),
-            cost_details={"usd": cost},
+            cost_details=cost_details(cost),
             metadata={"finish_reason": finish, "cost_usd": cost},
         )
         generation.end()

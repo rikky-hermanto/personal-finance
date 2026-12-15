@@ -20,10 +20,12 @@ Python >=3.11.9 is required. The package uses setuptools/pip and deliberately bo
 
 | AI_PROVIDER | Key needed | Default model |
 |-------------|-----------|---------------|
-| `gemini` (default) | `GEMINI_API_KEY` | `gemini-2.5-flash` |
+| `gemini` (default) | `GEMINI_API_KEY` | `gemini-3.5-flash-lite` |
 | `anthropic` | `ANTHROPIC_API_KEY` | `claude-sonnet-4-6` |
+| `openai`, `deepseek`, `dashscope`, `groq` | that vendor's own key | none, set `AI_MODEL` |
+| `openai_compatible` (needs `AI_BASE_URL`), `litellm` | `AI_API_KEY` | none, set `AI_MODEL` |
 
-Switch generation provider with `AI_PROVIDER`, the matching key and a matching `AI_MODEL`, then restart. The coded model default is Gemini; selecting Anthropic also requires selecting an Anthropic model. Portfolio review supports per-request provider/model override.
+Switch the generation vendor with `AI_PROVIDER`, its key and a matching `AI_MODEL`, then restart. `AI_API_KEY` and `AI_BASE_URL` override the active vendor's key and endpoint. A new vendor is one `register()` call in `app/providers/vendors/`; prices and accepted parameters per model live in `app/providers/models.toml`, and a model without a block there logs its cost as unknown. Check a vendor with `scripts/smoke_provider.py`.
 
 Embedding provider is separate: `EMBEDDING_PROVIDER=gemini` by default (`gemini-embedding-001`), or `openai` (`text-embedding-3-small`). `EMBEDDING_MODEL` optionally overrides it. `DATABASE_URL` points to Supabase Postgres for asyncpg; `NET_API_BASE_URL` points to .NET for advisor tools. Keep vectors compatible with the 1536-dimensional schema and backfill when switching model.
 

@@ -1486,6 +1486,7 @@ langchain-core==0.3.86 \
     #   langchain
     #   langchain-anthropic
     #   langchain-google-genai
+    #   langchain-litellm
     #   langchain-text-splitters
     #   langgraph
     #   langgraph-checkpoint
@@ -1493,6 +1494,10 @@ langchain-core==0.3.86 \
 langchain-google-genai==2.1.12 \
     --hash=sha256:4a98371e545eb97fcdf483086a4aebbb8eceeb9597ca5a9c4c35e92f4fbbd271 \
     --hash=sha256:4c07630419a8fbe7a2ec512c6dea68289663bfe7d5fae0ba431d2cd59a0d0880
+    # via ai-service (pyproject.toml)
+langchain-litellm==0.2.3 \
+    --hash=sha256:0e11687373ae6a99efee5a04d3a76de4fab0e1459edc0e84adb6f60ca76ebf79 \
+    --hash=sha256:422254b8742893aed6380f5ee73e6ae77869b218758edd0888d14ebd2c439352
     # via ai-service (pyproject.toml)
 langchain-text-splitters==0.3.11 \
     --hash=sha256:7a50a04ada9a133bbabb80731df7f6ddac51bc9f1b9cab7fa09304d71d38a6cc \
@@ -1537,6 +1542,7 @@ litellm==1.110.2 \
     --hash=sha256:b219de9b88c483fe40ebe0ec580a1cd3ada8417e5b18118fb0af59f0fd4071b0
     # via
     #   ai-service (pyproject.toml)
+    #   langchain-litellm
     #   smolagents
 markdown-it-py==4.3.0 \
     --hash=sha256:7aa1511a46c39138de78d9eba92ce47e63124d8003fc98b3a351909e04239efa \
@@ -2721,6 +2727,7 @@ python-dotenv==1.2.4 \
     --hash=sha256:42269a8a5b3fd54ffa6f3d84b18abed50064717576b4ecf03dc4a55d8aa04fdc \
     --hash=sha256:f0d53e69935a851c0dcc78f3ab7aaccd8cabef0b92382b576b824212902873c0
     # via
+    #   ai-service (pyproject.toml)
     #   fastmcp-slim
     #   litellm
     #   pydantic-settings

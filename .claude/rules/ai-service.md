@@ -29,7 +29,7 @@ without a corresponding change in `apps/api/src/PersonalFinance.Application/Dtos
 
 - **Trigger:** the .NET API calls the service directly through typed HttpClients. The webhook-triggered pipeline is planned in PF-S11 and not built.
 - **Endpoints (all in `app/main.py`):** `GET /health`; extraction `POST /parse`, `/parse-pdf` (multipart, optional password), `/parse-image` (multipart, 10 MB cap); categorization `POST /categorize`, `/categorize-agent`, `/suggest-categories`; advice `POST /advisor`, `/portfolio-review`; retrieval and chat `POST /embed-transactions`, `/search`, `/ask`, `/ask/followups`, `/ask/stream`.
-- **Providers:** `ProviderFactory.create(settings)` returns `GeminiProvider` (default) or `AnthropicProvider`. Extraction results go back to the .NET API as JSON.
+- **Providers:** `ProviderFactory.create(settings)` looks `AI_PROVIDER` up in `app/providers/registry.py`. A new vendor is one `register()` call in `app/providers/vendors/`; a new model is one block in `app/providers/models.toml` (price, source, verified date, accepted parameters). Never branch on a vendor name (`tests/test_plug_and_play.py`).
 - **Observability:** OpenTelemetry tracing and metrics over OTLP, with `FastAPIInstrumentor` wrapping all routes. Langfuse records cost, latency and token counts per LLM call (PF-AI001).
 - **Async:** all FastAPI endpoints and LLM calls are async.
 

@@ -4,7 +4,8 @@ import logging
 from anthropic import AsyncAnthropic
 from collections.abc import AsyncGenerator
 
-from app.observability import langfuse, estimate_cost_usd
+from app.observability import langfuse, estimate_cost_usd, cost_details
+from app.providers.catalog import profile_for
 
 logger = logging.getLogger(__name__)
 
@@ -13,6 +14,7 @@ class AnthropicProvider:
     def __init__(self, api_key: str, model: str = "claude-sonnet-4-6") -> None:
         self._client = AsyncAnthropic(api_key=api_key)
         self._model = model
+        self._profile = profile_for(model)
         self.last_usage: dict | None = None
 
     async def extract_structured(
@@ -57,12 +59,15 @@ class AnthropicProvider:
             message = await self._client.messages.create(
                 model=self._model,
                 max_tokens=4096,
-                temperature=0.0,
+                **self._profile.sampling(),
                 system=system_prompt,
                 tools=[tool],
                 tool_choice={"type": "tool", "name": "extract_transactions"},
                 messages=[{"role": "user", "content": content}],
             )
+
+            if message.stop_reason == "refusal":
+                raise RuntimeError("Anthropic refused the request")
 
             if message.stop_reason == "max_tokens":
                 generation.update(level="ERROR", status_message="max_tokens truncation")
@@ -87,14 +92,14 @@ class AnthropicProvider:
             cost = estimate_cost_usd(self._model, input_tokens, output_tokens)
 
             logger.info(
-                "Anthropic extract complete | model=%s | input_tokens=%d | output_tokens=%d | cost_usd=%.6f",
+                "Anthropic extract complete | model=%s | input_tokens=%d | output_tokens=%d | cost_usd=%s",
                 self._model, input_tokens, output_tokens, cost,
             )
 
             generation.update(
                 output=str(tool_block.input)[:500],
                 usage_details={"input": input_tokens, "output": output_tokens},
-                cost_details={"usd": cost},
+                cost_details=cost_details(cost),
                 metadata={"has_image": image is not None, "cost_usd": cost},
             )
             generation.end()
@@ -129,7 +134,7 @@ class AnthropicProvider:
             response = await self._client.messages.create(
                 model=self._model,
                 max_tokens=max_output_tokens or 256,   # preserve prior default
-                temperature=0.0,
+                **self._profile.sampling(),
                 system=system_prompt,
                 tools=tools,
                 tool_choice={"type": "any"},
@@ -143,7 +148,7 @@ class AnthropicProvider:
             generation.update(
                 output=str(tool_block.input)[:500],
                 usage_details={"input": input_tokens, "output": output_tokens},
-                cost_details={"usd": cost},
+                cost_details=cost_details(cost),
                 metadata={"cost_usd": cost},
             )
             generation.end()
@@ -165,8 +170,8 @@ class AnthropicProvider:
         try:
             async with self._client.messages.stream(
                 model=self._model,
-                max_tokens=1024,
-                temperature=0.0,
+                max_tokens=self._profile.stream_max_tokens,
+                **self._profile.sampling(),
                 system=system_prompt,
                 messages=[{"role": "user", "content": user_prompt}],
             ) as stream:
@@ -183,7 +188,7 @@ class AnthropicProvider:
         generation.update(
             output="<streamed>",
             usage_details={"input": input_tokens, "output": output_tokens},
-            cost_details={"usd": cost},
+            cost_details=cost_details(cost),
             metadata={"stop_reason": final.stop_reason, "cost_usd": cost},
         )
         generation.end()
