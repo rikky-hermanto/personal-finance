@@ -113,3 +113,49 @@ async def test_search_transactions_semantic_caps_top_k():
     srv.set_owner(owner)
     await srv.search_transactions_semantic("test", top_k=999)
     mock_retriever.search.assert_called_once_with(query="test", top_k=20, owner_id=owner)
+
+
+# ── PF-158 STEP 17: unset wiring and filters ────────────────────────────────
+
+def test_get_pool_before_the_lifespan_sets_it_fails_with_a_clear_message(monkeypatch):
+    import app.mcp_server as srv
+    monkeypatch.setattr(srv, "_pool", None)
+
+    with pytest.raises(RuntimeError, match="asyncpg pool not initialised"):
+        srv._get_pool()
+
+
+def test_require_owner_before_the_lifespan_resolves_it_fails_with_a_clear_message(monkeypatch):
+    import app.mcp_server as srv
+    monkeypatch.setattr(srv, "_owner_id", None)
+
+    with pytest.raises(RuntimeError, match="owner not resolved"):
+        srv._require_owner()
+
+
+@pytest.mark.asyncio
+async def test_search_transactions_semantic_without_a_retriever_fails_with_a_clear_message(monkeypatch):
+    import app.mcp_server as srv
+    monkeypatch.setattr(srv, "_retriever", None)
+
+    with pytest.raises(RuntimeError, match="RetrievalService not initialised"):
+        await srv.search_transactions_semantic("kopi")
+
+
+@pytest.mark.asyncio
+async def test_get_transactions_binds_every_filter_as_a_parameter(mock_pool):
+    pool, conn = mock_pool
+    conn.fetch = AsyncMock(return_value=[])
+    import app.mcp_server as srv
+    srv.set_pool(pool)
+
+    await srv.get_transactions(
+        date_from="2026-03-01", date_to="2026-03-31", category="makan", account="BCA", limit=5,
+    )
+
+    sql, *params = conn.fetch.call_args.args
+    assert "t.date >= $1::date" in sql and "t.date <= $2::date" in sql
+    assert "t.category ILIKE" in sql and "a.name ILIKE" in sql
+    assert params == ["2026-03-01", "2026-03-31", "makan", "BCA", 5]
+    # Values travel as parameters; none is interpolated into the SQL text.
+    assert "2026-03-01" not in sql and "makan" not in sql and "BCA" not in sql

@@ -411,3 +411,33 @@ def test_switching_back_to_llm_ignores_jev_configuration():
     assert categorizer._provider is provider
     assert client is None
     client_factory.assert_not_called()
+
+
+# ── PF-158 STEP 17: constructor guards and helpers ──────────────────────────
+
+@pytest.mark.parametrize(
+    "kwargs, message",
+    [
+        ({"model": "  "}, "pinned, non-empty"),
+        ({"acceptance_threshold": 0.0}, "acceptance_threshold"),
+        ({"acceptance_threshold": 1.5}, "acceptance_threshold"),
+        ({"acceptance_threshold": float("nan")}, "acceptance_threshold"),
+        ({"deadline_seconds": 0.0}, "deadline_seconds"),
+        ({"deadline_seconds": float("inf")}, "deadline_seconds"),
+    ],
+)
+def test_constructor_rejects_unusable_settings(kwargs, message):
+    settings = {"model": "jev-1.13.0", "acceptance_threshold": 0.8, "deadline_seconds": 5.0, **kwargs}
+
+    with pytest.raises(ValueError, match=message):
+        JevCategorizer(AsyncMock(), **settings)
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [(0, 0.0), (1, 1.0), (0.85, 0.85), (True, None), ("0.5", None), (None, None), (-0.1, None), (1.1, None), (float("nan"), None)],
+)
+def test_finite_unit_interval_accepts_only_real_numbers_between_zero_and_one(value, expected):
+    from app.services.jev_categorizer import _finite_unit_interval
+
+    assert _finite_unit_interval(value) == expected

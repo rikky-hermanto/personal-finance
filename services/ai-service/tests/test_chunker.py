@@ -40,3 +40,9 @@ def test_sentence_window_edges_clamp():
     text = "One. Two. Three."
     chunks = sentence_window_chunks(text, window_size=2)
     assert chunks[0].window == "One. Two. Three."  # no negative index wraparound
+
+
+@pytest.mark.parametrize("chunk_size", [0, -5])
+def test_fixed_size_rejects_a_non_positive_chunk_size(chunk_size):
+    with pytest.raises(ValueError, match="chunk_size must be positive"):
+        fixed_size_chunks("abc", chunk_size=chunk_size, overlap=0)

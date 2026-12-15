@@ -209,3 +209,52 @@ def test_categorize_task_spotlights_the_description_and_prompt_carries_the_claus
     task = mock_agent.run.call_args.args[0]
     assert "<data>ALFAMART " in task and task.count("</data>") == 1   # forged closing marker stripped
     assert SPOTLIGHT_CLAUSE in mock_agent_cls.call_args.kwargs["instructions"]
+
+
+# ── PF-158 STEP 17: prose fallback and model selection ──────────────────────
+
+_VOCABULARY = ["Food & Drinks", "Food", "Bill"]
+
+
+@pytest.mark.parametrize(
+    "raw, expected",
+    [
+        ("This is best categorized as **Bill** for the month.", "Bill"),            # "categorized as" phrase
+        ("I would file it under **bill** given the merchant.", "Bill"),            # bolded span, case-insensitive
+        ("The merchant looks like a Bill payment to me.", "Bill"),                 # last-resort whole-text scan
+        ("It is a Food & Drinks purchase.", "Food & Drinks"),                      # longest name wins over "Food"
+        ("I cannot tell what this is.", None),
+    ],
+)
+def test_scan_prose_for_category_finds_a_known_category_or_none(raw, expected):
+    from app.agents.categorizer_agent import _scan_prose_for_category
+
+    with patch("app.agents.categorizer_agent.get_categories", return_value=_VOCABULARY):
+        assert _scan_prose_for_category(raw) == expected
+
+
+def test_scan_prose_for_category_with_no_vocabulary_returns_none():
+    from app.agents.categorizer_agent import _scan_prose_for_category
+
+    with patch("app.agents.categorizer_agent.get_categories", return_value=[]):
+        assert _scan_prose_for_category("categorized as Bill") is None
+
+
+@pytest.mark.parametrize(
+    "provider, model_id, key_attr",
+    [
+        ("gemini", "gemini/gemini-2.5-flash", "gemini_api_key"),
+        ("anthropic", "anthropic/gemini-2.5-flash", "anthropic_api_key"),
+    ],
+)
+def test_agent_builds_its_litellm_model_from_the_configured_provider(monkeypatch, provider, model_id, key_attr):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "ai_provider", provider)
+    monkeypatch.setattr(settings, "ai_model", "gemini-2.5-flash")
+    monkeypatch.setattr(settings, key_attr, "provider-test-key")
+
+    with patch("app.agents.categorizer_agent.LiteLLMModel") as model_cls:
+        CategorizerAgent()
+
+    model_cls.assert_called_once_with(model_id=model_id, api_key="provider-test-key", timeout=30)

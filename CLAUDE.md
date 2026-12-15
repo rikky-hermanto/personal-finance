@@ -99,7 +99,7 @@ Conventions for each area load automatically from [.claude/rules/](.claude/rules
 
 ## Testing
 
-- **Backend:** xUnit + Moq from `apps/api/`. Many `CategoryRuleService` tests are `[Fact(Skip=...)]`; they pass but execute nothing (integration harness: PF-034).
+- **Backend:** xUnit + Moq from `apps/api/`. Supabase-backed services run on the in-process `FakePostgrest` harness (see `.claude/rules/backend.md`); no test is skipped. The harness checks the requests we send, not RLS or SQL.
 - **AI service:** `pytest` from `services/ai-service/`; always mock LLM calls.
 - **Frontend:** Vitest for pure logic in `src/lib/`, and Playwright for functional coverage. Component tests are not set up (PF-038). E2E needs the full stack running: either `docker compose up -d` or local `dotnet run` + `npm run dev`.
 

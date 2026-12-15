@@ -148,12 +148,16 @@ public sealed class JourneyScoringOrchestratorTests
         var upsert = Assert.Single(fake.RequestsTo("POST", "user_journey_state"));
         Assert.Contains("resolution=merge-duplicates", upsert.Headers["Prefer"]);
         Assert.Equal(2, Body(upsert).GetProperty("current_level").GetInt32());
+        // The owner is the caller (the column has no default, and RLS only checks the value).
+        Assert.Equal(TestCaller.Id, Body(upsert).GetProperty("user_id").GetGuid());
 
         var delete = Assert.Single(fake.RequestsTo("DELETE", "journey_indicator_snapshots"));
         Assert.Contains($"user_id=eq.{TestCaller.Id}", CashflowRows.Query(delete));
 
         // Only evaluated indicators get a snapshot row.
         var insert = Assert.Single(fake.RequestsTo("POST", "journey_indicator_snapshots"));
+        // Every write carries the caller's token, so RLS decides whose rows they touch.
+        Assert.All([upsert, delete, insert], r => Assert.Equal($"Bearer {TestCaller.Token}", r.Headers["Authorization"]));
         Assert.Equal(
             new[] { "liquid_savings_ratio", "savings_rate", "spend_lt_income" },
             Body(insert).EnumerateArray()
@@ -217,6 +221,8 @@ public sealed class JourneyScoringOrchestratorTests
                 .Select(r => Body(r).GetProperty("achievement_code").GetString()!)
                 .Order());
 
+        Assert.All(fake.RequestsTo("POST", "journey_achievements"),
+            r => Assert.Equal($"Bearer {TestCaller.Token}", r.Headers["Authorization"]));
         var returned = Assert.Single(result.State.Achievements);
         Assert.Equal("emergency_ready", returned.Code);
         Assert.Equal("Emergency Ready", returned.Name);

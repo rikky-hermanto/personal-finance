@@ -156,3 +156,16 @@ async def test_search_without_filters_omits_optional_clauses(mock_provider_and_a
     assert "a.name ILIKE" not in sql
     assert "t.date >=" not in sql
     assert "t.date <=" not in sql
+
+
+@pytest.mark.asyncio
+async def test_search_with_account_filter_adds_a_parametrized_clause(mock_provider_and_asyncpg):
+    provider, mock_conn = mock_provider_and_asyncpg
+    service = RetrievalService(provider=provider, db_url="postgresql://test")
+
+    await service.search("query", top_k=5, account="BCA", owner_id=OWNER)
+
+    fetch_call = mock_conn.fetch.call_args
+    assert "a.name ILIKE" in fetch_call.args[0]
+    assert "BCA" in fetch_call.args[1:]
+    assert "BCA" not in fetch_call.args[0]

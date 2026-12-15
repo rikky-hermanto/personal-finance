@@ -57,7 +57,8 @@ def test_default_settings_without_env_are_gemini(monkeypatch):
     monkeypatch.delenv("AI_PROVIDER", raising=False)
     monkeypatch.delenv("AI_MODEL", raising=False)
     settings = Settings(_env_file=None)
-    assert (settings.ai_provider, settings.ai_model) == ("gemini", "gemini-2.5-flash")
+    # Reason: gemini-2.5-flash was shut down on 2026-12-01.
+    assert (settings.ai_provider, settings.ai_model) == ("gemini", "gemini-3.5-flash-lite")
 
 
 @pytest.mark.parametrize("failure", [ResourceExhausted("quota exhausted"), ServiceUnavailable("unavailable")])

@@ -134,3 +134,28 @@ def test_unique_artifacts_are_resumable_and_validate_dataset_identity(tmp_path):
     assert run_id in first_json.name
     assert restored[0].id == "ride_01"
     assert restored[0].cost_usd == Decimal("0.000001")
+
+
+def test_run_ids_stay_unique_when_the_clock_does_not_advance(monkeypatch):
+    """PF-158 STEP 18: the cause of the flaky `test_unique_artifacts_are_resumable_...`.
+
+    On Windows `datetime.now()` ticks every 15.6 ms (GetSystemTimeAsFileTime), so two artifacts
+    saved back to back can share a timestamp and the second silently overwrites the first. A
+    frozen clock makes that deterministic: the run id must not depend on the clock alone.
+    """
+    from datetime import datetime, timezone
+
+    import evals.eval_categorize as eval_categorize
+
+    class FrozenDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 11, 27, 4, 0, 0, 123456, tzinfo=timezone.utc)
+
+    monkeypatch.setattr(eval_categorize, "datetime", FrozenDatetime)
+
+    first = eval_categorize._new_run_id("jev", "a" * 64)
+    second = eval_categorize._new_run_id("jev", "a" * 64)
+
+    assert first != second
+    assert first.startswith("20261127T040000123456Z-jev-aaaaaaaa")   # still sorts by time, names provider and dataset

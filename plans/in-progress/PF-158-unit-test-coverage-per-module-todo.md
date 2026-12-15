@@ -43,22 +43,23 @@ The 2026-11-27 baseline shows unit tests run 51.0% of the .NET API, 86.5% of the
 
 ## Acceptance Criteria
 
-- [ ] `npm run coverage` reports .NET line coverage **≥ 75%** (baseline 51.0%), with no Application service below 60%.
-  > Not met: later phases. After Phase 3, .NET is 75.5% (7,285 of 9,653 lines), but seven Application services are still below 60%.
-- [ ] AI service line coverage **≥ 93%** (baseline 86.5%); `app/providers/gemini.py` and `anthropic.py` each ≥ 80%, including the `max_tokens` truncation path.
-  > Not met: Phase 5. Now 86.5%.
+- [x] `npm run coverage` reports .NET line coverage **≥ 75%** (baseline 51.0%), with no Application service below 60%.
+  > Verification note (Phase 4, 2026-12-06): `npm run coverage` exits 0 with .NET at 96.1% (9,277 of 9,654 lines). The lowest file under `Application/Services` is `AppTimeProvider.cs` at 80.0%, then `JourneyScoringService.cs` at 89.4%; every other file there is at 97.0% or higher.
+- [x] AI service line coverage **≥ 93%** (baseline 86.5%); `app/providers/gemini.py` and `anthropic.py` each ≥ 80%, including the `max_tokens` truncation path.
+  > Verification note (Phase 5, 2026-12-06): `npm run coverage` exits 0 with the AI service at 99.7% (2,247 of 2,253 statements; 551 tests passed, 385 before). `gemini.py`, `anthropic.py`, `factory.py` and `openai_embedding.py` are each at 100%. The `max_tokens` truncation path exists in `anthropic.py` and is tested there. `gemini.py` has no such path (it never reads `finish_reason`), so its tests pin a truncated reply as `llm_parse_error` instead (STEP 16 Failure note; Notes, "Phase 5 gaps").
 - [ ] Frontend non-UI code (`src/lib`, `src/utils`, `src/api`) line coverage **≥ 85%** combined (baseline: 89.5% / 0% / 0%).
   > Not met: Phase 6.
-- [ ] The 9 skipped `CategoryRuleService` tests run against the harness and pass; `dotnet test` reports 0 skipped.
-  > Not met: Phase 4. Only 8 of the 9 skipped tests are in `CategoryRuleServiceTests`; the ninth is in `CategoryPresetServiceTests`, which STEP 14 does not mention.
-- [ ] Every Supabase-backed write test asserts the request carries the caller's bearer token and sends no `user_id` (the owner comes from RLS, per CLAUDE.md "Auth").
-  > Not met: later phases. The "sends no `user_id`" part applies as worded in checklist decision 1. Phase 2's write tests follow decision 1: the checked cashflow functions send no `user_id`; the direct writes (`uploaded_files`, `wallet_account_aliases`, the delete-all filter, the FX cache) carry the caller's id or, for the shared FX cache, the service-role key.
+- [x] The 9 skipped `CategoryRuleService` tests run against the harness and pass; `dotnet test` reports 0 skipped.
+  > Verification note (Phase 4): `dotnet test` reports 1,510 passed, 0 failed, 0 skipped. The 8 skipped tests in `CategoryRuleServiceTests` run on `FakePostgrest` through `Settings/FakeCategoryRules.cs`, which applies the filters and ordering the service sends. The ninth, in `CategoryPresetServiceTests`, claimed "at least 300 seeded presets", which a fake cannot show because it returns what it is told. It is now `SeedMigrations_DefineAtLeast300CategoryPresets`, which counts the preset rows in the seed migrations (404 today).
+- [x] Every Supabase-backed write test asserts the request carries the caller's bearer token and sends no `user_id` (the owner comes from RLS, per CLAUDE.md "Auth").
+  > The "sends no `user_id`" part applies as worded in checklist decision 1. Phase 2's write tests follow decision 1: the checked cashflow functions send no `user_id`; the direct writes (`uploaded_files`, `wallet_account_aliases`, the delete-all filter, the FX cache) carry the caller's id or, for the shared FX cache, the service-role key.
+  > Verification note (Phase 4): the 27 production files that call `.Insert(`, `.Update(`, `.Upsert(` or `.Delete(` were each matched to a test that asserts the `Authorization` header. The one gap, `JourneyScoringService` (Phase 3), now has bearer and owner assertions in `JourneyScoringOrchestratorTests`. Phase 4's direct writes send `user_id` equal to the caller wherever the table has the column; `investment_snapshots` and `investment_holdings` have none and send none (decision 1).
 - [ ] docs/records/coverage/README.md has a **By module** section, and history.csv has one row per completed phase.
-  > Not met yet: the By module section exists and Phases 1 to 3 have history rows. Phases 4 to 6 still need theirs.
+  > Not met yet: the By module section exists and Phases 1 to 5 have history rows. Phase 4's is `7ad00ffb+dirty-phase4` and Phase 5's is `7ad00ffb+dirty`, both recorded on 2026-12-06 while uncommitted. The script keys rows by commit label, so Phase 5's run replaced Phase 4's row; Phase 4's recorded values were put back by hand under the `-phase4` label (Notes, "Phase 5 history rows"). Phase 6 still needs its row.
 - [ ] No production file changes, except fixes for bugs the tests expose. Each such fix is listed in Notes with the test that found it.
-  > Not met: ticket-wide, so it stays open. Phase 2 made no bug fixes. Its only production changes are the owner-approved deletions of decision 2 (see Notes), which also changed two assembly-marker types in `Program.cs`. Phase 3's only production change is the owner-approved `BucketsService` fix, listed in Notes with its tests.
-- [ ] The flaky `test_unique_artifacts_are_resumable_and_validate_dataset_identity` either passes 20 runs in a row or is fixed, with the cause in Notes.
-  > Not met: Phase 5.
+  > Not met: ticket-wide, so it stays open. Phase 2 made no bug fixes. Its only production changes are the owner-approved deletions of decision 2 (see Notes), which also changed two assembly-marker types in `Program.cs`. Phase 3's only production change is the owner-approved `BucketsService` fix, listed in Notes with its tests. Phase 4's only production change is a one-line fix in `DeskMandateService.cs` (the mandate's effective date), listed in Notes with its test; it is not owner-approved yet. Phase 5 changed no file under `app/`. Its one non-test change is in the eval tooling: `evals/eval_categorize.py` gives each run id a random suffix. The flaky test found it, and STEP 18 allows the fix (Notes, "Phase 5 fix").
+- [x] The flaky `test_unique_artifacts_are_resumable_and_validate_dataset_identity` either passes 20 runs in a row or is fixed, with the cause in Notes.
+  > Verification note (Phase 5, 2026-12-06): fixed, and 20 runs in a row pass. Against the original code the same loop failed 6 of 20 runs on this host; with the fix, 0 of 20. Cause and fix are in Notes, "Phase 5 fix". The frozen-clock test `test_run_ids_stay_unique_when_the_clock_does_not_advance` failed on the old code and passes now.
 
 ## Approach
 
@@ -331,21 +332,27 @@ Quest store: completions are append-only; assert it never issues a DELETE or a P
 
 ## Phase 4 — Assets, Investment & Desk, Settings, Platform
 
-### [ ] STEP 12 — Assets: handlers for Assets, Liabilities, Valuations, Accounts, Institutions; `NetWorthService`; `ValuationService`; their controllers
+### [x] STEP 12 — Assets: handlers for Assets, Liabilities, Valuations, Accounts, Institutions; `NetWorthService`; `ValuationService`; their controllers
+
+> The check passes: the Assets module's .NET column reads 97.0% (911 of 939 lines). Two differences from the step's wording. The handlers do not publish `AssetUpdatedEvent` themselves: the commands carry `IAffectsJourney` and `PublishAssetUpdatedBehavior` publishes it after the handler returns, so the event tests send each Asset, Liability and Valuation command through a real MediatR pipeline (the Account marker list is pinned by the existing `PublishAssetUpdatedBehaviorTests`). And not-found is `null` or `false` from the handler, which the controllers turn into 404; none of these handlers throws `KeyNotFoundException`.
 
 Each Create, Update and Delete handler: validator called, the write request shape, `AssetUpdatedEvent` published (it triggers recalculation, per CLAUDE.md), and not-found mapping to `KeyNotFoundException`. Net worth: assets minus liabilities from a hand-computed fixture. Controllers: one test per action with a mocked `IMediator`.
 
 > **Why:** a missed `AssetUpdatedEvent` means the pyramid silently stops updating after an asset edit.
 > **Check:** the Assets module row ≥ 75%.
 
-### [ ] STEP 13 — Investment & Desk: Investments, Holdings and MacroScenarios handlers; `RunPortfolioReviewCommandHandler`; `PortfolioReviewClient`; `DeskService`; `DeskMandateService`; `DeskMappers`; `SaveMandateDraftCommandValidator`; their controllers
+### [x] STEP 13 — Investment & Desk: Investments, Holdings and MacroScenarios handlers; `RunPortfolioReviewCommandHandler`; `PortfolioReviewClient`; `DeskService`; `DeskMandateService`; `DeskMappers`; `SaveMandateDraftCommandValidator`; their controllers
+
+> The check passes: the Investment & Desk module's .NET column reads 97.5% (1,682 of 1,725 lines). Two differences from the step's wording. The FIN-05 disclosure is not part of the review result: it is the React component `InvestmentReviewDisclaimer`, shown on three pages (PF-038 territory), so the .NET tests pin what the handler owns, the provider and model stored with each snapshot ("unknown" when the AI service gives none). And the shipped gate registry has one `notImplemented` rule (`cluster-heat`), not seven. The seven rules that need a trade plan (`entry-stop`, `stop-direction`, `risk-per-trade`, `single-symbol`, `cash`, `add-to-loser`, `min-rr`) are pinned as `unresolved` through `DeskService.GetStateAsync`, the only place the gate runs, which always has no plan. `wide-stop` and `near-concentration` return `pass` with no plan and are not pinned (Notes, "Phase 4 gaps"). Found and fixed on the way: the mandate's effective date (Notes).
 
 Portfolio review: AI service call stubbed with `StubHandler`; the disclosure (FIN-05) present on the result. Desk: gate rules that are not implemented must return `unresolved / notImplemented`, never `pass` (FIN-04); add a test that pins this for each of the seven PF-133 rules.
 
 > **Why:** the FIN-04 test is what keeps a future refactor from turning an unchecked rule green.
 > **Check:** the Investment & Desk module row ≥ 75%.
 
-### [ ] STEP 14 — Settings: un-skip `CategoryRuleServiceTests`; CategoryRules handlers and controller
+### [x] STEP 14 — Settings: un-skip `CategoryRuleServiceTests`; CategoryRules handlers and controller
+
+> The check passes: `dotnet test` reports 0 skipped (1,510 passed). `CategoryRuleService.cs` and `StatementImportService.cs` are at 100% of lines and the Settings module's .NET column reads 98.0%. One assertion changed, with a `// Reason:` comment: `GetByIdAsync_WithExistingId_ReturnsRule` asserted `Null` for an existing id, which contradicts its own name. The PERF-01 test is `CategorizeBatchAsync_FiveRows_LoadsHistoryRulesAndPresetsOncePerBatch`. The ninth skipped test became a file count of the seed migrations (see the acceptance criterion).
 
 Remove `Skip = ...` from the 9 tests and rewrite their arrange steps on `FakePostgrest`. Keep their names and assertions; if an assertion must change, add a `// Reason:` comment (THINK-04). Add one test that categorization loads the rules once per batch, not once per row (PERF-01): assert exactly one GET to `category_rules`. Closes PF-034 (#42) for handlers and validators.
 
@@ -354,7 +361,9 @@ Also bring `StatementImportService` (38.5% on 2026-11-28) to at least 60%. No ot
 > **Why:** these tests were written and then parked for want of exactly this harness.
 > **Check:** `dotnet test` reports `Skipped: 0`.
 
-### [ ] STEP 15 — Platform: `ExceptionMiddlewareExtensions` (43%)
+### [!] STEP 15 — Platform: `ExceptionMiddlewareExtensions` (43%)
+
+> **Failure:** the coverage target is met (`ExceptionMiddlewareExtensions.cs` is at 100% of lines, .NET overall 96.1%), but the step's mapping table does not match the middleware, and the fix is a production change that was not made. The middleware has no branch for `NotSupportedException` (ERR-03: 400) or `InvalidDataException` (ERR-03: 422), so both reach the generic 500; its bodies carry no correlation ID (only `ControllerErrorExtensions` adds one, for controllers); and only the unexpected-error path logs at Error. The tests assert every row the middleware has and pin those two exceptions as the 500 they get today, so a later fix must update them (Notes, "Phase 4 gaps").
 
 One test per row of the ERR-03 mapping (`ValidationException` 400, `KeyNotFoundException` 404, `NotSupportedException` 400, `InvalidDataException` 422, others 500), each asserting the body has a correlation ID and no `ex.Message` (ERR-01), and that `LogError` was called (ERR-04). Use `WebApplicationFactory` or a `DefaultHttpContext`, whichever the existing `Controllers/` tests already use.
 
@@ -365,21 +374,27 @@ One test per row of the ERR-03 mapping (`ValidationException` 400, `KeyNotFoundE
 
 ## Phase 5 — AI service
 
-### [ ] STEP 16 — Provider adapters: `gemini.py` (16%), `anthropic.py` (14%), `factory.py`, `openai_embedding.py`
+### [!] STEP 16 — Provider adapters: `gemini.py` (16%), `anthropic.py` (14%), `factory.py`, `openai_embedding.py`
+
+> **Failure:** the coverage check passes (`gemini.py`, `anthropic.py`, `factory.py` and `openai_embedding.py` are each at 100%), but the step's truncation row does not match the default provider, and the fix is a production change that was not made. `GeminiProvider` never reads `finish_reason`, so a reply cut off at its token limit is only caught as unparseable JSON and reaches the .NET API as `llm_parse_error`, not `response_truncated`. The tests pin that as today's behavior; a fix must change them (Notes, "Phase 5 gaps"). Three more differences from the wording: `AnthropicProvider` raises a `RuntimeError` on `max_tokens` (not a non-retriable `LlmParseError`, which has no such flag), and `main.py` derives `response_truncated` from the words "truncated" or "max_tokens" in the message; neither adapter retries or raises on a rate limit itself, so `llm_rate_limited` and `llm_parse_error` are asserted through `LlmParser` and `/parse` with the real adapters over mocked SDKs; and only `extract_structured` logs token usage, while `generate_json` and `stream_generate` record it on the Langfuse generation and in `last_usage`.
 
 Mock `google.genai` and `anthropic.AsyncAnthropic` with the canonical pattern in `.claude/rules/ai-service.md`. Cover: structured output requested (Gemini `response_mime_type`, Anthropic forced `tool_use` with `tool_choice`), `temperature=0.0`, `stop_reason == "max_tokens"` raising `response_truncated` (non-retriable), malformed output raising `llm_parse_error`, rate-limit exhaustion raising `llm_rate_limited`, and token usage logged. Never a real call.
 
 > **Why:** these adapters enforce the extraction rules in ai-service.md; nothing tests them today, so a refactor could drop `tool_choice` unnoticed.
 > **Check:** `python -m pytest --cov` shows both ≥ 80%.
 
-### [ ] STEP 17 — Error contract: `main.py` (83 statements missed), `llm_parser.py`, `pdf_extractor.py`, leftovers
+### [x] STEP 17 — Error contract: `main.py` (83 statements missed), `llm_parser.py`, `pdf_extractor.py`, leftovers
+
+> The check passes: the AI service is at 99.7% (2,247 of 2,253 statements). `main.py` is at 99.4%; `llm_parser.py` and `pdf_extractor.py` are at 100%. Most rows of the Error Handling Contract table already had a test (413 `file_too_large`, 422 `pdf_unreadable`, the 60 s timeout, 400 `input_flagged`, `output_flagged`). The new tests add the rows that had none: `/parse-image` (502 codes, 422, 413), `/categorize-agent` (`llm_rate_limited`, `llm_parse_error`), `/advisor` (`advisor_error`), `/portfolio-review` (both `code` bodies), `/ask` (502), and the `planner_failed` and `generation_failed` stream events. Every failure carries a sentinel string that must not reach the body (ERR-01). The lifespan is tested for the first time (`test_main_lifespan.py`), with the provider, pool, flashrank model and MCP sub-app replaced; the real MCP lifespan is not run. `test_pdf_extractor.py` already existed, so the password and unreadable-page tests went there. Small gaps closed: `similarity.py`, `config.py`, `mcp_server.py`, `chunker.py`, `embedder.py`, `followup_suggester.py`, `merchant_suggester.py`, `categorizer.py`, `retriever.py`, `categorizer_agent.py` and the `jev_categorizer.py` constructor guards. Not attempted, one line each: `financial_advisor.py:69`, `jev_categorizer.py:180` and `:277`, `chunker.py:39`. None of them needs a live service. `main.py:595` and `:650` still read as missed, but a plain `sys.settrace` run of two streaming tests shows both lines execute, so that is a coverage.py artifact with the async generator. Three codes the service emits are missing from the contract table in ai-service.md (Notes, "Phase 5 gaps").
 
 Use FastAPI's `TestClient`. One test per row of the Error Handling Contract table in ai-service.md (413 `file_too_large`, 422 `pdf_unreadable`, 502 codes, 400 `input_flagged`, the `/ask/stream` `output_flagged` event), each asserting `detail` is the code, not `str(e)`. Then close the small gaps in `similarity.py`, `config.py`, `mcp_server.py` and others if each takes under 15 minutes; skip any that need a live service, and say so in Notes.
 
 > **Why:** the .NET side maps these exact codes to user messages; a changed code shows up as a generic 500 in the app.
 > **Check:** AI service ≥ 93%.
 
-### [ ] STEP 18 — Flaky eval test
+### [x] STEP 18 — Flaky eval test
+
+> The check passes: 20 runs in a row with no failure after the fix. Cause: `_new_run_id` in `evals/eval_categorize.py` named each artifact from `datetime.now()` alone. On Windows the clock advances every 15.6 ms (`GetSystemTimeAsFileTime`), so two artifacts saved back to back shared a run id and the second overwrote the first, although the README promises unique artifacts per run. Before the fix the same test failed 6 of 20 runs on this host. The fix adds a random suffix (`secrets.token_hex(3)`) to the run id. The new frozen-clock test `test_run_ids_stay_unique_when_the_clock_does_not_advance` failed before the fix and passes after it. `pytest-repeat` was not installed: the 20 runs were a loop of `pytest.main` in one process. The history row is recorded; nothing is committed.
 
 Run `python -m pytest tests/test_eval_categorize.py -k resumable --count 20` (install `pytest-repeat` only for this check, without adding it to the project) or loop it 20 times in the shell. If it fails, find the cause (shared temp directory, clock, ordering) and fix the test or the code under THINK-04.
 
@@ -423,6 +438,7 @@ Use `vi.stubGlobal("fetch", vi.fn())`. For `authenticatedFetch.ts`: the bearer h
 - **Bugs found:** list each production fix here with the test that exposed it.
   - Phase 2 fixed none. The defects it found are listed under "Phase 2 mismatches" and "Phase 2 defects" below, each with its test.
   - Phase 3 fixed `BucketsService`; each fix and its test are under "Phase 3 mismatches".
+  - Phase 4 fixed `DeskMandateService.SaveDraftAsync`; the fix and its test are under "Phase 4 fix".
 - **Phase 2 deletions (owner decision 2).** A second search (all of the worktree except `bin`, `obj` and `node_modules`: production code, tests, DI registration, interface use, `Send(...)` calls, frontend and AI service) found no caller of `CreateTransactionCommand` (no `Send`, no endpoint, no test) or of `ITransactionService.AddTransactionsAsync` (no call in `src`, no Moq setup in `tests`). The only references were `Program.cs`, which used `CreateTransactionCommandHandler` and `CreateTransactionCommandValidator` as assembly markers, and documents. Deleted: `Application/Commands/CreateTransactionCommand.cs`, `Application/Commands/CreateTransactionCommandHandler.cs`, `Application/Validation/CreateTransactionCommandValidator.cs`, `AddTransactionsAsync` (interface and implementation), and the private `TransactionService.MapToEntity`, which only `AddTransactionsAsync` used. `Program.cs` now uses `RecalculateJourneyCommandHandler` and `CreateAccountCommandValidator` as markers for the same Application assembly, so the same handlers and validators are registered. `.claude/skills/add-endpoint/SKILL.md` now points at `CreateAssetCommandValidator.cs`. No tests existed for the deleted code, so none were removed. Kept, because something else uses them: `TransactionCreatedEvent` and `JourneyRecalcOnTransactionHandler` (used by `JourneyRecalcOwnerTests`); nothing publishes the event any more. Still stale: the AddTransactionsAsync references in `docs/architecture/sequences/*.html` and in the backlog plan `PF-130-submit-transactions-command-handler-todo.md`.
 - **Phase 2 deviation from STEP 8's wording.** `DeleteAllTransactionsCommandHandler` does send an owner filter (`user_id=eq.<caller>&id=gt.0`) on both deletes. The test pins the caller's id, following owner decision 1, instead of asserting no `user_id`. The handler has no caller either (no `Send` of `DeleteAllTransactionsCommand`; `DELETE /reset` uses `rpc/reset_cashflow`), and the migrations revoke direct DELETE on `transactions` from `authenticated`, so it would fail on a real database. It was tested, not deleted, because decision 2 does not cover it.
 - **Phase 2 mismatches (hand totals against code; tests left failing, THINK-04):**
@@ -464,6 +480,31 @@ Use `vi.stubGlobal("fetch", vi.fn())`. For `authenticatedFetch.ts`: the bearer h
   - The committed streak cannot exceed 4, because only four months are read.
   - `SpendingAnalysisService` and `InsightService` also pass today at midnight as an inclusive end date, so they likely share mismatch 1. `DashboardService` ends at 23:59:59.
   - `GoalService.EarmarkedInAccountsAsync` and `ContributionsForAsync` read without paging. `supabase/config.toml` sets `max_rows = 1000`, so their totals would be cut short beyond 1,000 rows.
+- **Phase 4 fix (2026-12-06), not owner-approved yet.** `DeskMandateService.SaveDraftAsync` converted the chosen effective date with `ToDateTime(TimeOnly.MinValue)`, which leaves the kind unspecified. The SDK then sends local midnight as UTC, so on this UTC+8 host a chosen 15 December went out as `2026-12-14T16:00:00Z`, and the `effective_date` column (type `date`) stored 14 December. CI (UTC) was not affected. The fix adds `DateTimeKind.Utc`, as the Asset and Liability handlers and the backend.md rule already do. Test: `Desk/DeskServicesTests.SaveDraftAsync_EffectiveDate_IsSentAsUtcMidnightOfThePickedDay`, which failed on this host before the fix.
+- **Phase 4 deviations from the steps' wording** (details under each step): the Asset, Liability and Valuation handlers publish no event themselves (`IAffectsJourney` and `PublishAssetUpdatedBehavior` do); not-found is `null` or `false`, not `KeyNotFoundException`; the FIN-05 disclosure for portfolio reviews is a React component, not part of the API result; the gate has one `notImplemented` rule, not seven; the ninth skipped test became a seed-migration file count.
+- **Phase 4 gaps** (no production change; each is a decision for the owner):
+  1. **FIN-04, `wide-stop` and `near-concentration`.** With no trade plan both rows are `pass` (value "—" and "0.00%"). The PF-133 registry note says rule 18 (`wide-stop`) renders `unresolved` with no plan. `DeskCalculator.cs`, the TypeScript port `deskCalculations.ts` and the shared fixture `desk-golden.json` all agree on `pass`, so a fix touches three places and the 12 parity cases. Because the gate always runs with no plan today, both rows are green on the Desk screen while checking nothing.
+  2. **Gate overall.** `Overall` is `PASS` whenever no rule blocks or warns, even with unresolved rows (PF-133 spec: "unresolved rows never contribute"). With no plan, 9 rows are unresolved or not implemented, so a green overall means "nothing found wrong", not "everything checked".
+  3. **ERR-03.** `NotSupportedException` (should be 400) and `InvalidDataException` (should be 422) are not mapped by the middleware. `TransactionsController` maps them for uploads, so the gap only shows on a path that lets them escape. Pinned by `ExceptionMiddlewareTests.Invoke_NotSupportedException_FallsThroughToTheGeneric500` and `Invoke_InvalidDataException_FallsThroughToTheGeneric500`.
+  4. **ERR-01.** The middleware's bodies carry no correlation ID (ERR-01 asks for "generic message + correlation ID"; `ControllerErrorExtensions` adds one for controllers). In a Debug build the 500 body also carries the innermost exception message in `Detail` (`#if DEBUG`), which is the build `npm start` and CI run; Release omits it.
+  5. **ERR-04.** Only the unexpected-error path calls `LogError(ex, ...)`. Validation, not-found, AI chat and checked-mutation failures log at Information or Warning. The tests assert that each handled row logs something before responding, not its level.
+  6. **Category rules CSV.** Export writes `Keyword,Type,Category` and import reads the same three columns, so a flow-specific rule (`Flow` = `DB` or `CR`) loses its flow in an export and re-import and becomes flow-agnostic.
+- **Phase 4 observations** (seen in the code, no test):
+  - Update and Delete of an id that does not exist still publish `AssetUpdatedEvent`: the behavior publishes after the handler returns, whatever it returned. The extra recalculation is harmless.
+  - `AssetsController`, `LiabilitiesController`, `AccountsController` and `InvestmentsController` read through `Supabase.Client` directly, which backend.md says controllers must not do. The Assets and Investments reads rely on RLS alone (no `user_id` filter); the Accounts ones filter on the caller.
+  - `NetWorthController.GetHistory` builds its default 12-month window from `DateTime.UtcNow`, and `DeskService` finds "today in WIB" with `UtcNow.AddHours(7)`, not through `AppTimeProvider`.
+  - A portfolio review stores `analysis_json` (a `jsonb` column) as a JSON string, without `RawJsonConverter`, unlike the Desk and macro-scenario entities. The round trip works because it is read back as a string and the frontend calls `JSON.parse`, but the column holds a string, not an object. `FakePostgrest` cannot check jsonb semantics.
+- **Phase 4 build note.** A `PersonalFinance.Api` process started by `npm start` holds `apps/api/src/PersonalFinance.Api/bin/Debug/net10.0` open, so a plain `dotnet test` or `npm run coverage` fails with `MSB3027` while the stack is up. I did not stop it. The tests were built with `--artifacts-path` into the scratchpad, and `npm run coverage` ran with `UseArtifactsOutput=true` and `ArtifactsPath` set, which gives the same numbers. Stop the stack first, or use those settings.
+- **Phase 5 fix (2026-12-06).** `evals/eval_categorize.py`, `_new_run_id`, built a run id from `datetime.now()` alone. On this Windows host the clock ticks every 15.6 ms, so two artifacts saved in the same tick got the same name and the second replaced the first. That is what made `test_unique_artifacts_are_resumable_and_validate_dataset_identity` fail (6 of 20 runs measured). The id now ends in a six-character random suffix (`secrets.token_hex(3)`); it still starts with the timestamp, the provider and the dataset hash. Test: `test_eval_categorize.py::test_run_ids_stay_unique_when_the_clock_does_not_advance`, which fails on the old code. STEP 18 allows fixing the code; no file under `app/` changed.
+- **Phase 5 gaps** (no production change; each is a decision for the owner):
+  1. **Gemini never reports truncation.** `GeminiProvider.extract_structured` does not read `finish_reason` and sets no `max_output_tokens`, so a statement too long for one reply fails as `json.JSONDecodeError`, which `/parse` and `/parse-pdf` return as `llm_parse_error`. Only `AnthropicProvider` produces `response_truncated`, and Gemini is the default provider. Pinned by `test_llm_parser_errors.py`, `test_provider_failure_reaches_the_caller_as_the_documented_code[gemini truncated json]` and its `/parse` twin.
+  2. **`response_truncated` depends on wording.** `_llm_error_code` looks for "truncated" or "max_tokens" in the text of the provider's exception, and `LlmParseError` has no `retriable` flag (the example in ai-service.md shows one). Rewording the message in `AnthropicProvider` would turn the code into `llm_parse_error`; the `[anthropic max_tokens]` test would catch that.
+  3. **Anthropic `generate_json` and `stream_generate`.** Only `extract_structured` stops on `stop_reason == "max_tokens"`. `generate_json` would return a cut-off tool input, and `stream_generate` only logs a warning.
+  4. **Gemini ends its Langfuse generation twice** when the reply is not valid JSON: `extract_structured` ends it, then `json.loads` raises and the handler ends it again. Anthropic guards this with a flag. The tests only assert that the error is recorded.
+  5. **Error codes missing from the contract table.** ai-service.md lists none of `advisor_error` (`/advisor`), `planner_failed` and `generation_failed` (`/ask/stream` events), and does not show that `/portfolio-review` returns `detail` as `{code, message}`. The file says to add a code in the same commit as the code that emits it. The new tests pin all four; the table was not edited.
+  6. **`AnthropicProvider.generate_json` with no tool block** raises `RuntimeError` (a `StopIteration` that a coroutine turns into `RuntimeError`), where `extract_structured` raises a clear `ValueError`. The test asserts `RuntimeError` and the ERROR record.
+- **Phase 5 observations** (seen in the code, no test): `fixed_size_chunks` stops at the first all-whitespace chunk and drops the rest of the text (`"ab"`, eight spaces, `"cd"` with size 4 gives only `"ab  "`); nothing in `app/` calls it. `main.py:595` and `:650` read as missed in coverage.py although they run. `test_main_lifespan.py` replaces the MCP sub-app, so its real lifespan still has no unit test.
+- **Phase 5 history rows.** `scripts/coverage-report.mjs` keys history by commit label, and Phases 4 and 5 are both uncommitted on `7ad00ffb`, so the Phase 5 run replaced Phase 4's row. Phase 4's values (the figures `npm run coverage` recorded in that phase) were put back by hand under `7ad00ffb+dirty-phase4`; Phase 5 is `7ad00ffb+dirty`. Both labels change once the work is committed.
 
 ## Execution Notes
 
@@ -556,6 +597,26 @@ _Update (Phase 3 session): the `7e21fc34` commit message reports these fixed. Th
 - `Infrastructure/Parsers/CsvTransactionParser.cs`: throws on every row; also unused (1 test).
 - `Infrastructure/Parsers/NeoBankPdfParser.cs`: description cut at the wrong place (1 test).
 
+**State (Phase 4, 2026-12-06):** STEPs 12, 13 and 14 are done; STEP 15 is marked `[!]` because the middleware does not match the step's mapping table (Notes, "Phase 4 gaps"). `dotnet test`: 1,510 passed, 0 failed, 0 skipped (before this phase: 1,185 passed, 9 skipped). `npm run coverage` exits 0 with .NET at 96.1% (was 75.5%); the .NET column of the By module table reads Assets 97.0%, Investment & Desk 97.5%, Settings 98.0%, Platform 92.6%. The work is uncommitted on `main` and was a hand run with no independent verifier. Production code changed in one place, `DeskMandateService.cs`. Nothing was checked against a real database or in the browser, and the fake does not check RLS or SQL.
+
+**Known defects to confirm (Phase 4).** The first is fixed; the others have no fix and are described in Notes, "Phase 4 gaps":
+
+- Fixed: `DeskMandateService.cs` stored a mandate's effective date one day early on a host east of UTC. A mocked test could not catch it because it depends on the host time zone and on the column being `date`.
+- `DeskCalculator.cs` rows 17 and 18: `near-concentration` and `wide-stop` show `pass` with no trade plan (FIN-04). The TypeScript port and `desk-golden.json` match the code, so a fix is three edits.
+- `ExceptionMiddlewareExtensions.cs`: no mapping for `NotSupportedException` (400) or `InvalidDataException` (422), no correlation ID in the body, and a Debug-only `Detail` with the innermost message (ERR-01, ERR-03, ERR-04).
+- `CategoryRulesController.cs`: CSV export and import drop a rule's `Flow`.
+- The Desk gate's overall status reads `PASS` while nine rows are unresolved or not implemented. That is the PF-133 spec, so it is a product call, not a bug.
+
+**State (Phase 5, 2026-12-06):** STEPs 17 and 18 are done; STEP 16 is marked `[!]` because the Gemini adapter has no truncation path (Notes, "Phase 5 gaps"). `pytest`: 551 passed, 0 failed (before this phase: 385). `npm run coverage` exits 0 with the AI service at 99.7% (was 86.5%); `gemini.py` and `anthropic.py` are at 100%. The work is uncommitted on `main` and was a hand run with no independent verifier. The one non-test change is `evals/eval_categorize.py`; nothing under `app/` changed. No test touched a real LLM, database or network, so the live providers were not exercised.
+
+**Known defects to confirm (Phase 5).** The first is fixed; the others have no fix and are described in Notes, "Phase 5 gaps":
+
+- Fixed: `evals/eval_categorize.py` gave two artifacts saved in the same clock tick the same run id, so the second overwrote the first (found by the flaky test). A mocked test could not catch it because it depends on the host's clock granularity.
+- `GeminiProvider` (the default) never reports truncation: a statement too long for one reply comes back as `llm_parse_error`, not `response_truncated`. Decide whether it should.
+- `AnthropicProvider.generate_json` does not check `max_tokens`, and `stream_generate` only logs it.
+- ai-service.md's error table lacks `advisor_error`, `planner_failed`, `generation_failed` and the `{code, message}` body of `/portfolio-review`.
+- Minor: Gemini ends its Langfuse generation twice when the reply is not valid JSON.
+
 **Decisions for the later phases.** The owner approved these in chat on 2026-11-27, and Phases 2 to 6 follow them. The plan text above is unchanged.
 
 1. **`user_id` on writes.** The fifth acceptance criterion and STEP 8 say writes send no `user_id`. That applies to the checked cashflow functions only. On direct PostgREST writes, `user_id` equals the caller's id, because the column has no default or trigger and RLS only checks the value.
@@ -568,6 +629,10 @@ _Update (Phase 3 session): the `7e21fc34` commit message reports these fixed. Th
 - ☐ Phase 1 is on `main`: `e8c18753`, followed by the coverage-script fix and the history-row commit. No Supabase, Docker or other service is needed.
 - ☐ Phase 2: check out `loop/pf-158` with the Phase 2 commit. No service is needed.
 - ☐ Phase 3: check out `main` (.NET 10 SDK). Pass: `git show --stat b9663466` lists `BucketsService.cs` and four test files.
+- ☐ Phase 4: work is uncommitted on `main` (no branch). `git status` shows new folders `apps/api/tests/PersonalFinance.Tests/{Assets,Investment,Settings,Platform}/`, two new files under `Desk/`, `Services/StatementImportServiceTests.cs`, and edits to `CategoryRuleServiceTests.cs`, `CategoryPresetServiceTests.cs`, `Journey/JourneyScoringOrchestratorTests.cs` and `DeskMandateService.cs`.
+- ☐ Phase 4: stop `npm start` before running the .NET tests, or add `--artifacts-path <empty folder>` to every `dotnet` command below. A running API locks its output files (Notes, "Phase 4 build note").
+- ☐ Phase 5: work is uncommitted on `main`. `git status` shows eight new files under `services/ai-service/tests/` (`test_providers_gemini.py`, `test_providers_anthropic.py`, `test_providers_factory.py`, `test_providers_embedding_clients.py`, `test_llm_parser_errors.py`, `test_main_errors.py`, `test_main_lifespan.py`, `test_config_validation.py`), edits to `services/ai-service/evals/eval_categorize.py` and to thirteen existing test files, and the `docs/records/coverage/` rewrite.
+- ☐ Phase 5: no service is needed to run the AI tests; every provider, database and HTTP call is mocked. They run in `services/ai-service/.venv` (Python 3.11).
 
 ### B. Read the code
 
@@ -583,6 +648,19 @@ _Update (Phase 3 session): the `7e21fc34` commit message reports these fixed. Th
 - ☐ Phase 3: `git show b9663466 -- apps/api/src`. Pass: only `BucketsService.cs` changed, and you accept that the seven-day total is today plus the six days before it.
 - ☐ Phase 3: `Journey/JourneyServicesTests.cs`, quest store tests. Pass: you accept that `InsertCompletionsAsync` sends no DELETE or PATCH, and that `MarkSeenAsync` does PATCH `quest_completions`, changing `seen_at` only. That is narrower than STEP 11's "never issues a DELETE or a PATCH".
 - ☐ Phase 3: `Journey/JourneyScoringOrchestratorTests.cs`, with `Commands/RecalculateJourneyCommandHandlerTests.cs` for the quest engine. Pass: DTI is `no_data` with no debts recorded or confirmed, and the engine receives the same snapshot instance that scoring returned.
+- ☐ Phase 4: `Assets/AssetsHandlersTests.cs`, the `BuildPipeline` helper and the `Send_JourneyCommand_PublishesOneAssetUpdatedForTheCaller` theory. Pass: you accept that the event is proven through the real MediatR pipeline, because the handlers publish nothing themselves.
+- ☐ Phase 4: `Assets/NetWorthAndValuationServiceTests.cs`, the fixture table in `GetCurrentAsync_BalanceSheetFixture_ReturnsAssetsMinusLiabilities`. Pass: you recompute assets 802,345,678.75, liabilities 302,500,000.75, net worth 499,845,678.00 and liquid 52,345,678.75 from the table.
+- ☐ Phase 4: `Assets/AssetsControllersTests.cs`, `GetAccountBalances_AddsCreditsAndSubtractsDebitsPerAccount` and `GetAll_LinkedToAnAsset_ReportsLoanToValueAsPrincipalOverLatestValue`. Pass: 1,000,000 + 500,000 - 200,000.50 = 1,299,999.50, and 240,000,000 / 800,000,000 = 0.3.
+- ☐ Phase 4: `Desk/DeskServicesTests.cs`, the fixture table in `GetStateAsync_Fixture_ComputesTheNavChainFromTheRows`. Pass: reserve 55,000,000, risk budget 100,000, heat 1.00%, daily headroom 80,000. Then the FIN-04 theory `GetStateAsync_NoTradePlan_RuleThatNeedsOneIsUnresolvedNotPass`: you agree these seven rules are the ones that must read `unresolved`, and that `wide-stop` and `near-concentration` are the open question.
+- ☐ Phase 4: `git diff apps/api/src`. Pass: only `DeskMandateService.cs` changed, by one line plus a comment, and you accept `DateTimeKind.Utc` there.
+- ☐ Phase 4: `Services/CategoryRuleServiceTests.cs`. Pass: the 8 formerly skipped tests keep their names and assertions; the only changed assertion is `GetByIdAsync_WithExistingId_ReturnsRule`, with a `// Reason:` comment. `Settings/FakeCategoryRules.cs` applies the filters and ordering the service sends, so "the longest keyword wins" is checked and not just stubbed.
+- ☐ Phase 4: `Services/CategoryPresetServiceTests.cs`, `SeedMigrations_DefineAtLeast300CategoryPresets`. Pass: you accept counting the seed rows in `supabase/migrations/*seed_category_presets*.sql` (404 today) in place of a database `COUNT(*)`.
+- ☐ Phase 4: `Platform/ExceptionMiddlewareTests.cs`, the class comment and the two `...FallsThroughToTheGeneric500` tests. Pass: you accept that they pin today's behavior and decide whether to fix the middleware (ERR-03, ERR-01, ERR-04).
+- ☐ Phase 5: `tests/test_providers_gemini.py` and `tests/test_providers_anthropic.py`. Pass: each asserts the structured-output settings the rules require (Gemini `response_mime_type` and `response_schema`; Anthropic forced `tool_choice` on `extract_transactions`), `temperature` 0.0, the usage log, and for Anthropic the `max_tokens` error.
+- ☐ Phase 5: `tests/test_llm_parser_errors.py`, the `_PROVIDER_CASES` table and the comment above `"gemini truncated json"`. Pass: you accept that this test pins today's `llm_parse_error` for a truncated Gemini reply, and you decide whether Gemini should report `response_truncated` (STEP 16 `[!]`).
+- ☐ Phase 5: `tests/test_main_errors.py`. Pass: every failure test puts the sentinel `SECRET-INTERNAL-PATH ...` in the exception and checks that the body holds only the documented code (ERR-01).
+- ☐ Phase 5: `tests/test_main_lifespan.py`. Pass: you accept that startup is tested with every outside dependency replaced, including the MCP sub-app.
+- ☐ Phase 5: `git diff services/ai-service/evals/eval_categorize.py`. Pass: only the `import secrets` line and `_new_run_id` changed; the id still begins with the timestamp, the provider and the dataset hash.
 
 ### C. Run the tests
 
@@ -591,12 +669,21 @@ _Update (Phase 3 session): the `7e21fc34` commit message reports these fixed. Th
 - ☐ Phase 3: `cd apps/api && dotnet build PersonalFinance.slnx && dotnet test --no-build`. Pass: 1,185 passed, 0 failed, 9 skipped. Build first: `--no-build` alone runs old binaries. This replaces the Phase 2 expected counts. The tests were run on a UTC+8 host only; CI covers UTC.
 - ☐ Phase 3: `cd apps/api && dotnet test tests/PersonalFinance.Tests --filter "FullyQualifiedName~Journey.BucketsServiceTests"`. Pass: 18 passed.
 - ☐ Phase 3: `npm run coverage` from the repo root (it rewrites `docs/records/coverage/`). Pass: exit 0, .NET 75.5%, and `BucketsService.cs` at 97.5%.
+- ☐ Phase 4: `cd apps/api && dotnet build PersonalFinance.slnx && dotnet test --no-build` (with the stack stopped). Pass: 1,510 passed, 0 failed, 0 skipped. The Phase 3 counts above are replaced by these. Tests were run on a UTC+8 host only; CI covers UTC.
+- ☐ Phase 4: per-area runs with `dotnet test tests/PersonalFinance.Tests --filter "FullyQualifiedName~<name>"`. Pass: `PersonalFinance.Tests.Assets` 103, `PersonalFinance.Tests.Investment` 52, `PersonalFinance.Tests.Settings` 31, `PersonalFinance.Tests.Platform` 19, `DeskServicesTests` 37, `DeskCommandsAndControllerTests` 47, `CategoryRuleServiceTests` 32, `CategoryPresetServiceTests` 5, `StatementImportServiceTests` 7.
+- ☐ Phase 4: `npm run coverage` from the repo root (stack stopped). Pass: exit 0, .NET 96.1%, and the By module table reads Assets 97.0%, Investment & Desk 97.5%, Settings 98.0%, Platform 92.6% in its .NET column; `history.csv` has the Phase 4 row `7ad00ffb+dirty-phase4` (Phase 5's run replaced the original `7ad00ffb+dirty` row, so it was restored by hand; Notes, "Phase 5 history rows").
+- ☐ Phase 5: `cd services/ai-service && .venv\Scripts\python.exe -m pytest -q`. Pass: 551 passed, 0 failed (385 before). New files: `test_providers_gemini.py` 17, `test_providers_anthropic.py` 19, `test_providers_factory.py` 5, `test_providers_embedding_clients.py` 6, `test_llm_parser_errors.py` 34, `test_main_errors.py` 19, `test_main_lifespan.py` 6, `test_config_validation.py` 7.
+- ☐ Phase 5: `cd services/ai-service && .venv\Scripts\python.exe -m pytest --cov --cov-report=term-missing:skip-covered -q`. Pass: 2,253 statements in the TOTAL row, 6 missed, in `financial_advisor.py` (69), `main.py` (595, 650), `chunker.py` (39) and `jev_categorizer.py` (180, 277).
+- ☐ Phase 5: `npm run coverage` from the repo root. Pass: exit 0 and the AI service at 99.7% (2,247 of 2,253); the last two rows of `history.csv` are `7ad00ffb+dirty-phase4` (86.5) and `7ad00ffb+dirty` (99.7). The labels change once you commit.
+- ☐ Phase 5, the flaky test: run `.venv\Scripts\python.exe -m pytest tests/test_eval_categorize.py -k resumable -q` 20 times from `services/ai-service`. Pass: no failure, and `-k stay_unique` passes too.
 
 ### D. Start the stack
 
 - ☐ Not needed for Phase 1: no production code changed.
 - ☐ Phase 2: optional. Start with `npm start` and open `/cashflow`; the app should load as before, since the deleted paths had no endpoint.
 - ☐ Phase 3: run `npm start` from the main checkout and open Buckets. Pass: the card loads with no error.
+- ☐ Phase 4: run `npm start` and open `/assets`, `/investment`, `/desk` and `/settings`. Pass: each page loads with no error; the handlers and controllers they call were only exercised against the fake.
+- ☐ Phase 5: with the stack up, `curl http://localhost:8000/health`. Pass: `{"status":"healthy","version":"0.1.0"}`, and the AI service log shows "AI service starting up" with the provider and model names. The tests run the real lifespan only against mocks, so this is the live boot.
 
 ### E. Check what could not be proven here
 
@@ -607,10 +694,17 @@ _Update (Phase 3 session): the `7e21fc34` commit message reports these fixed. Th
 - ☐ Phase 3: on that stack, add an expense dated today. Pass: free spending includes it.
 - ☐ Phase 3: open the committed list, and month close when it is shown. Pass: each row with a linked account shows the account's name.
 - ☐ Phase 3, optional: the Buckets writes are proven with a mock. Change the future plan amount in Buckets and reload. Pass: the new amount is still shown.
+- ☐ Phase 4, the effective-date fix: on `/desk`, save a mandate draft with an effective date of 15 December, then run `select effective_date from desk_mandate_versions order by created_at desc limit 1;` in Supabase Studio (port 54323). Pass: `2026-12-15`, and the Desk screen shows 15 December. Before the fix this host stored the 14th.
+- ☐ Phase 4, `AssetUpdatedEvent`: on `/assets`, change an asset's value, then open `/journey`. Pass: the pyramid scores reflect the new value without a manual refresh. The tests prove the event is published, not that recalculation changes a score on a real database.
+- ☐ Phase 4, the review disclosure: open a portfolio review on `/investment`. Pass: the disclaimer text from `InvestmentReviewDisclaimer.tsx` is visible on the page (it is not in the API result).
+- ☐ Phase 4, rules CSV: in `/settings`, export the category rules, delete them, and import the file. Pass: every rule comes back; note that a rule that had a flow (`DB` or `CR`) now has none (Notes, "Phase 4 gaps", item 6).
+- ☐ Phase 5, optional: one live extraction with the default provider (Gemini), using a sanitized statement through `scripts/test-parse-pdf.ps1`. Pass: 200 with transactions. The provider tests use fakes of the SDKs, not their real response objects, and this call spends a little of your API quota.
 
 ### F. Optional
 
 - ☐ Point one harness test at a local Supabase and compare the real `Single()` and count responses with the table.
+- ☐ Phase 4, optional: the shapes `FakePostgrest` serves for `date` columns (plain `2026-01-01`) and `timestamptz` columns (`...+00:00`) were taken from PostgREST's documented behavior. Point one Assets test at local Supabase to confirm both.
+- ☐ Phase 5, optional: break a rule on purpose and watch a test catch it. Delete the `tool_choice` line in `app/providers/anthropic.py`, run `pytest tests/test_providers_anthropic.py`, then restore the line. Pass: `test_extract_structured_forces_the_named_tool_at_temperature_zero` fails. Eight such changes were tried during this phase and all were caught.
 
 ### G. Decide and close
 
@@ -620,6 +714,10 @@ _Update (Phase 3 session): the `7e21fc34` commit message reports these fixed. Th
 - ☐ Phase 3 is accepted when C, D and E pass and you have reviewed the fix and the new tests.
 - ☐ Commit, history row and merge are done. The ticket stays in `in-progress` because Phases 4 to 6 remain.
 - ☐ Phases 1 to 3 are on `main`. After Phase 6, review the later commits on `loop/pf-158` before merging.
+- ☐ Phase 4 is accepted when C and D pass, the Desk effective-date fix is confirmed (E), and you have decided each open item under "Known defects to confirm (Phase 4)". STEP 15 stays `[!]` until the middleware mapping is fixed or you accept the current behavior and say so.
+- ☐ Commit, history row and merge are yours to do; nothing was committed. The ticket stays in `in-progress` because Phases 5 and 6 remain. This was a hand run, so do not use `/loop-accept`.
+- ☐ Phase 5 is accepted when C passes, you have read B, and you have decided each open item under "Known defects to confirm (Phase 5)". STEP 16 stays `[!]` until Gemini reports truncation or you accept today's behavior and say so.
+- ☐ Commit, history row and merge are yours to do; nothing was committed. The ticket stays in `in-progress` because Phase 6 remains. This was a hand run, so do not use `/loop-accept`.
 
 ## Loop Notes
 - 2026-11-27 12:01 Asia/Makassar Phase 2 committed (7e21fc34): 1,107 passed, 0 failed, 9 skipped; .NET 67.8%; 6 bugs fixed; starting Phase 3
@@ -627,3 +725,5 @@ _Update (Phase 3 session): the `7e21fc34` commit message reports these fixed. Th
 - 2026-11-28 11:43 Asia/Makassar Phase 3 follow-up: coverage targets met for all STEP 10 and 11 files (.NET 75.4%); STEP 11 now [!] because 6 new tests fail on 5 BucketsService defects (no production code changed); history row recorded with dotnet flagged failing; uncommitted.
 - 2026-11-28 11:53 Asia/Makassar Phase 3 BucketsService defects fixed with owner approval (plus the 7-day window): 1,185 passed, 0 failed, 9 skipped; .NET 75.5%; STEP 11 ticked; uncommitted; not checked against a real database or in the browser.
 - 2026-11-28 12:32 Asia/Makassar Phase 3 committed (b9663466) and merged into main with Phase 2 at the owner's request: 1,185 passed, 0 failed, 9 skipped; .NET 75.5%; history row recorded. Live Buckets checks not done.
+- 2026-12-06 14:31 Asia/Makassar Phase 4 done by hand on main: 1,510 passed, 0 skipped; .NET 96.1%; STEPs 12 to 14 done, STEP 15 open (middleware vs ERR-03); one production fix (DeskMandateService); uncommitted
+- 2026-12-06 14:59 Asia/Makassar Phase 5 done by hand on main: 551 passed, 0 failed; AI service 99.7%; STEPs 17 and 18 done, STEP 16 open (Gemini has no truncation path); one tooling fix (evals/eval_categorize.py run id); uncommitted

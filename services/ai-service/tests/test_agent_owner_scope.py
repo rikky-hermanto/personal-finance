@@ -202,3 +202,25 @@ def test_each_run_gets_a_fresh_agent_so_memory_is_never_shared(mock_model_cls, m
 
     assert mock_agent_cls.call_count == 2
     mock_model_cls.assert_called_once()   # the model client is still shared
+
+
+def test_similarity_tool_without_a_retriever_in_the_context_is_unavailable():
+    with bind_owner_context(_context(OWNER_A, retriever=None)):
+        assert find_similar_transactions(description="kopi") == "Similarity search unavailable."
+
+
+def test_similarity_tool_search_failure_degrades_to_a_string_instead_of_raising():
+    # A tool must never raise into the agent loop: one flaky database call would abort the run.
+    retriever = MagicMock()
+    retriever.search = AsyncMock(side_effect=RuntimeError("db down"))
+
+    with bind_owner_context(_context(OWNER_A, retriever=retriever)):
+        assert find_similar_transactions(description="kopi") == "Similarity search unavailable."
+
+
+def test_similarity_tool_with_no_matches_says_so():
+    retriever = MagicMock()
+    retriever.search = AsyncMock(return_value=[])
+
+    with bind_owner_context(_context(OWNER_A, retriever=retriever)):
+        assert find_similar_transactions(description="kopi") == "No similar past transactions found."
