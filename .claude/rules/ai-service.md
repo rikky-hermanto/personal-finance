@@ -174,8 +174,8 @@ A bank that needs its own prompt gets a template in `app/prompts/{bank_id}_v1.py
 ## Cost Discipline
 
 - Log `response.usage.input_tokens` and `response.usage.output_tokens` for every LLM call
-- Use `claude-haiku-4-5` for simple classification tasks (single decision, < 200 output tokens)
-- Use `claude-sonnet-4-6` for full statement extraction (default for all parsers)
+- With `AI_PROVIDER=anthropic`, use `claude-haiku-5-5` for full statement extraction. On 2026-12-19 it matched the Gemini 2.5 Flash bar (row F1 1.000, critical-field accuracy 1.000) on all 20 fixtures at $0.00063 per document, 28 times cheaper than `claude-sonnet-4-6` with the same scores ([results](../../services/ai-service/evals/results/20261219-eval-results.md)). Long multi-page statements are untested. It rejects `temperature`, which `models.toml` handles, so the temperature rule above does not apply to it
+- Use `claude-haiku-5-5` for simple classification tasks too (single decision, < 200 output tokens): its list price is a tenth of Haiku 4.5's. Its classification accuracy is not benchmarked yet (`evals/eval_categorize.py`)
 - Never use `claude-opus-*` in the extraction pipeline — cost is not justified for structured extraction
 
 ## Testing Rules

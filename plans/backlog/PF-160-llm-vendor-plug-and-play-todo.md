@@ -38,8 +38,8 @@ Patterns in use: **Strategy** (`LlmProvider`), **Adapter** (native and LiteLLM c
   > Verification note: each of the six built both the service provider and the chat model from environment variables alone; no live call to any of them
 - [x] A model with no price is logged with no cost and one warning, never as $0
   > Verification note: two calls for an unknown model gave `None`, `None`, no cost payload and one warning
-- [ ] `claude-haiku-5-5` passes `scripts/smoke_provider.py` live
-  > Not met: no `ANTHROPIC_API_KEY`; `scripts/smoke_provider.py` was not run
+- [x] `claude-haiku-5-5` passes `scripts/smoke_provider.py` live
+  > Verification note (2026-12-19): all three lines printed (`generate_json`, `extract_structured`, `stream_generate`), with no 400 about temperature or `max_tokens`
 - [x] The default model is not a retired id
   > Verification note: `gemini-3.5-flash-lite`, listed with no shutdown date on 2026-12-15
 - [x] The whole `pytest` suite passes; every changed assertion carries a `# Reason:` comment
@@ -343,7 +343,7 @@ assert update["cost_details"] == {"usd": pytest.approx(30 * 0.30 / 1e6 + 8 * 2.5
 
 ### [!] STEP 4 — Send only the parameters each model accepts
 
-> **Failure:** code and unit test are done; the live check was not run because no `ANTHROPIC_API_KEY` is set in either `.env`.
+> **Failure (partial):** code, unit test and the smoke test pass (2026-12-19). `/categorize-agent` answered all five test transactions on Haiku 5.5 with no API error, but only 2 matched their labels (see PF-AI007 STEP 7). `/advisor` was not run: the owner postponed it, so its tool round trip is still unproven.
 
 In `app/providers/anthropic.py`:
 
@@ -1270,11 +1270,12 @@ Model: **Opus 5.5** · Effort: **high**. The refactor touches every LLM call pat
 - `app/providers/litellm_provider.py`: logs token counts and cost, as `ai-service.md` requires.
 - `README.md` (ai-service): the provider table.
 
-**Known defects to confirm** (none fixed):
+**Known defects to confirm** (none fixed unless marked):
 - `app/providers/gemini.py` counts `candidates_token_count` only. Google bills thinking tokens as output, so Gemini cost is recorded low whenever the model thinks. The mocks set no thinking count, so no test can catch it.
 - `app/providers/catalog.py` looks models up by exact name. With `AI_PROVIDER=litellm`, `AI_MODEL=anthropic/claude-haiku-5-5` misses the `claude-haiku-5-5` block: it sends `temperature` (400) and records no cost.
 - The advisor cannot finish a tool round trip on Gemini 3 models (open since PF-S15). The default now names a Gemini 3 model; requests were already routed there.
 - `.claude/rules/ai-service.md` still says "Always set temperature=0.0 for extraction", which Haiku 5.5 rejects.
+- Found live 2026-12-19: `query_planner.PLAN_SCHEMA` uses `"nullable": True`, which Anthropic ignores. Haiku 5.5 then sends the string `"null"` for `flow` and `/ask` and `/ask/stream` fail for that question. **Fixed 2026-12-19** (optional fields are left out, and `QueryPlan` reads `"null"` as none).
 
 ### A. Before you start
 - ☐ `git status --short -- services/ai-service` — expect PF-160's files plus PF-158's test files. Commit PF-158 first if you want separate commits; `eval_categorize.py` and `test_providers_gemini.py` contain changes from both.
@@ -1293,8 +1294,8 @@ Model: **Opus 5.5** · Effort: **high**. The refactor touches every LLM call pat
 
 ### E. Live checks (each needs a key)
 - ☐ Current vendor: `PYTHONPATH=. .venv/Scripts/python.exe scripts/smoke_provider.py` — all three lines print.
-- ☐ Haiku 5.5: the same command with `AI_PROVIDER=anthropic AI_MODEL=claude-haiku-5-5` — all three lines print.
-- ☐ Haiku 5.5: one `POST /categorize-agent` and one `/advisor` turn that calls a tool — both return an answer. Both use other libraries with thinking on, untested.
+- ☑ Haiku 5.5: the same command with `AI_PROVIDER=anthropic AI_MODEL=claude-haiku-5-5` — all three lines print. **2026-12-19: passed.**
+- ☐ Haiku 5.5: one `POST /categorize-agent` and one `/advisor` turn that calls a tool — both return an answer. Both use other libraries with thinking on, untested. **2026-12-19: `/categorize-agent` returns answers (2/5 matched their labels). `/advisor` postponed by the owner.**
 - ☐ For each new vendor you turn on: `/compliance` first, then STEP 12 (smoke test, `models.toml` block, evals, results in `docs/operations/ai-observability-metrics.md`).
 
 ### F. Optional

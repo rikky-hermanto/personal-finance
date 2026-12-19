@@ -271,6 +271,7 @@ GrabFood match was excluded as a different product line.
 - [ ] `scripts/test_agent.py` — 5-transaction smoke test runs and prints category + confidence + reasoning + tool count for each; **each transaction's category exactly matches its expected label** (see STEP 7 table), and each `tool_calls_count` is ≥ 1
   > Not met: script runs correctly and 1/5 transactions completed with an exact category match (`tool_calls_count=5`, ≥1). Remaining 4/5 blocked by Gemini's free-tier daily quota (20 req/day, exhausted mid-run) — see STEP 7 note. Deferred until quota resets or a paid tier / funded Anthropic key exists.
   > Re-run 2026-10-16: the script was **stale** — since PF-S15 `/categorize-agent` is owner-scoped and every call returned 401 (0/5). Fixed `scripts/test_agent.py` to send `X-Internal-Api-Key` and a freshly signed `X-Pf-Owner-Token` (owner auto-detected from `transactions`, or `PF_OWNER_ID`); run it with `.venv/Scripts/python.exe`. After the fix: **2/5 exact matches** — Salary (tools=4, conf 1.00) and Bill (tools=5, conf 0.50, so the confidence line fell back to its default), then the third call timed out (30s client cutoff), most likely the same Gemini daily cap. Remaining 3/5 still unrun. Test quality: the fixtures nearly echo the label ("Food and drinks purchase" → `Food & Drinks`, "Emergency fund transfer" → `Emergency Fund`), so they test tool plumbing more than categorization skill; consider two harder rows (e.g. "GOFOOD JKT", "PLN PREPAID 20JT") once quota allows.
+  > Re-run 2026-12-19 on `claude-haiku-5-5`: still **2/5 exact matches**, not met. All five ran and called tools; two correct answers were turned into `Other` by a parser bug, and one answered `Electricity` where `Bill` was expected (see STEP 7). The parser is fixed since: **4/5** on synthetic data the same day, with only the `Electricity`/`Bill` row left.
 - [x] `tests/test_categorizer_agent.py` — unit tests with mocked smolagents agent (no real LLM calls); covers: normal categorization, fallback to "Other" on empty output, non-numeric CONFIDENCE falls back to 0.5, 502-propagating exception re-raise
   > Verified: `pytest tests/test_categorizer_agent.py` — 5/5 pass.
 - [x] HF Agents Course Units 1–2 read; active-retrieval notes written in [progress.md](../../../docs/mentor/progress.md)
@@ -1202,6 +1203,18 @@ cd services/ai-service && PYTHONPATH=. pytest tests/test_categorizer_agent.py -v
 > Transaction 2 hit `429 RESOURCE_EXHAUSTED` mid-loop. First attempt: the 5-req/minute free-tier RPM cap (a single agent run alone burns ~4 completions in under 10s — back-to-back transactions trip it even though each run alone is under the limit). Added 65s inter-transaction pacing and retried; second attempt failed on the **daily** cap instead (`GenerateRequestsPerDayPerProjectPerModel-FreeTier`, limit 20/day, already exhausted). `ANTHROPIC_API_KEY` is unset (no funded fallback). This is the third distinct confirmation of this exact wall in this project (Day 42, Day 48, now 2026-08-05/Day 71 — see [progress.md](../../../docs/mentor/progress.md)) — a fixed daily reset, not something same-day retries or pacing can work around. Stopped rather than burn tomorrow's quota chasing a 5/5 that couldn't complete today.
 >
 > **Deferred:** re-run the remaining 4/5 transactions once the Gemini daily quota resets or a paid tier / funded Anthropic key exists.
+>
+> **2026-12-19: full run on `claude-haiku-5-5`, 2/5 exact matches (fail).** All five completed. Before the run the expected labels `Food & Drinks` and `Loan` were changed to `Food` and `Loan Repayment` (the database now has 4,458 transactions in 47 categories), and `transaction_embeddings` was filled (4,458 rows).
+>
+> | Transaction | Expected | Got | Confidence | `tool_calls_count` | Latency |
+> |---|---|---|---|---|---|
+> | Monthly salary payment | Salary | Salary ✅ | 1.00 | 4 | 15.3 s |
+> | Electricity bill payment | Bill | Electricity ❌ | 0.90 | 4 | 5.8 s |
+> | Food and drinks purchase | Food | Other ❌ | 0.30 | 5 | 6.7 s |
+> | KTA installment payment | Loan Repayment | Other ❌ | 0.30 | 5 | 8.6 s |
+> | Emergency fund transfer | Emergency Fund | Emergency Fund ✅ | 0.70 | 4 | 4.6 s |
+>
+> The food and KTA rows are a parser bug, not a model miss. Both runs hit `max_steps=3`, and the forced answers were `**Category: Food**` and `**Category: Loan Repayment**`, which are correct. `_parse_result` strips `**` from the key but not from the end of the value, so `Food**` failed the category check and became `Other`. Without the bug the score would be 4/5 (not rerun). The electricity answer is defensible, because `Electricity` is a real category with 33 rows. Usage: 17 model calls, 55,431 input and 1,996 output tokens, about $0.007. `tool_calls_count` counts agent memory steps (the task step included), not tool calls, so the `≥ 1` check cannot fail. The log shows each run did call tools.
 
 Create [test_agent.py](../../../services/ai-service/scripts/test_agent.py):
 
