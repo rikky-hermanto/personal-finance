@@ -168,7 +168,7 @@ async def test_gemini_provider_embed_documents_uses_retrieval_document_task_type
 
 def _make_asyncpg_row(row_id: int, model: str = "old-model") -> MagicMock:
     data = {
-        "id": row_id, "description": "TEST", "remarks": "",
+        "id": row_id, "user_id": "owner-1", "description": "TEST", "remarks": "",
         "category": "Other", "wallet": "BCA", "stored_model": model,
     }
     row = MagicMock()
@@ -260,3 +260,5 @@ async def test_backfill_yes_skips_confirmation_and_embeds(capsys):
 
     mock_input.assert_not_called()
     mock_service_instance.embed_and_store.assert_called_once()
+    # PF-S15: rows are embedded as the user who owns them.
+    assert mock_service_instance.embed_and_store.call_args.args[1] == "owner-1"

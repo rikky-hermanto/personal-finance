@@ -38,7 +38,7 @@ async def backfill(batch_size: int, dry_run: bool, yes: bool) -> None:
     # Transactions with no embedding row at all
     missing_rows = await conn.fetch(
         """
-        SELECT t.id, t.description, t.remarks, t.category,
+        SELECT t.id, t.user_id, t.description, t.remarks, t.category,
                COALESCE(a.name, '') AS wallet
         FROM transactions t
         LEFT JOIN accounts a ON a.id = t.account_id
@@ -51,7 +51,7 @@ async def backfill(batch_size: int, dry_run: bool, yes: bool) -> None:
     # Transactions whose stored embedding model differs from the active model
     mismatch_rows = await conn.fetch(
         """
-        SELECT t.id, t.description, t.remarks, t.category,
+        SELECT t.id, t.user_id, t.description, t.remarks, t.category,
                COALESCE(a.name, '') AS wallet,
                te.model AS stored_model
         FROM transactions t
@@ -100,8 +100,17 @@ async def backfill(batch_size: int, dry_run: bool, yes: bool) -> None:
     print(f"\nEmbedding {total} transactions using {active_model} ...")
     service = EmbeddingService(provider=provider, db_url=settings.database_url)
 
-    for i in range(0, total, batch_size):
-        batch = total_rows[i : i + batch_size]
+    # embed_and_store is owner-scoped (PF-S15), so a batch never mixes two users.
+    by_owner: dict = {}
+    for r in total_rows:
+        by_owner.setdefault(r["user_id"], []).append(r)
+    batches = [
+        (owner_id, rows[i : i + batch_size])
+        for owner_id, rows in by_owner.items()
+        for i in range(0, len(rows), batch_size)
+    ]
+
+    for batch_num, (owner_id, batch) in enumerate(batches, start=1):
         items = [
             EmbedItem(
                 transaction_id=r["id"],
@@ -112,10 +121,9 @@ async def backfill(batch_size: int, dry_run: bool, yes: bool) -> None:
             )
             for r in batch
         ]
-        batch_num = i // batch_size + 1
         for attempt in range(1, 6):
             try:
-                embedded, skipped = await service.embed_and_store(items)
+                embedded, skipped = await service.embed_and_store(items, owner_id)
                 print(f"Batch {batch_num}: embedded={embedded}, skipped={skipped}")
                 break
             except Exception as exc:

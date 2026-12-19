@@ -1,6 +1,9 @@
 """Numeric exact-match eval: /ask's figure vs SQL ground truth, same filters.
 
-    PYTHONPATH=. python evals/eval_numeric_accuracy.py
+    PYTHONPATH=. python evals/eval_numeric_accuracy.py [--pace SECONDS]
+
+`--pace 60` waits between questions for a free-tier key (Gemini: 5 requests a minute).
+A question that raises counts as a failure and the run goes on.
 
 Ground truth is computed live by THIS harness with its own parametrized SQL —
 an independent code path from AggregationService, the same reason an integration
@@ -12,9 +15,10 @@ POST /ask uses), so no uvicorn server needs to be running; only Supabase + the
 provider key. The planner gets NO filter hints — it must extract the dates and
 category from the raw question itself, which is the whole point.
 
-Requires: Supabase up (embedded transactions), GEMINI_API_KEY (or the configured
-provider). NOT part of pytest/CI — it makes real, paid LLM calls and hits the DB.
+Requires: Supabase up (embedded transactions), and the key of the configured
+provider. NOT part of pytest/CI — it makes real, paid LLM calls and hits the DB.
 """
+import argparse
 import asyncio
 import json
 import sys
@@ -41,6 +45,7 @@ from app.services.answerer import AnswerService
 from app.services.query_planner import QueryPlanner
 from app.services.reranker import RerankerService
 from app.services.retriever import RetrievalService
+from evals.owner import load_categories, resolve_owner_id
 
 QUESTIONS_FILE = Path(__file__).parent / "ask_numeric_questions.json"
 
@@ -61,11 +66,11 @@ def resolve_filters(filters: dict, today: date) -> dict:
     return f
 
 
-async def truth_total(conn: asyncpg.Connection, filters: dict) -> tuple[Decimal, int]:
+async def truth_total(conn: asyncpg.Connection, filters: dict, owner_id) -> tuple[Decimal, int]:
     """Independent ground-truth SUM/COUNT — mirrors AggregationService's SQL shape
     but is deliberately a separate implementation (never trust the code under test)."""
-    where = ["1=1"]
-    params: list = []
+    where = ["user_id = $1"]
+    params: list = [owner_id]
 
     def add(clause: str, value) -> None:
         params.append(value)
@@ -88,19 +93,13 @@ async def truth_total(conn: asyncpg.Connection, filters: dict) -> tuple[Decimal,
     return Decimal(str(row["total"])), row["n"]
 
 
-async def load_categories(conn: asyncpg.Connection) -> list[str]:
-    rows = await conn.fetch(
-        "SELECT DISTINCT category FROM transactions WHERE category <> '' ORDER BY category"
-    )
-    return [r["category"] for r in rows]
-
-
-async def run() -> None:
+async def run(pace: float = 0.0) -> None:
     questions = json.loads(QUESTIONS_FILE.read_text(encoding="utf-8"))
     today = date.today()
 
+    owner_id = await resolve_owner_id(settings.database_url)
+    categories = await load_categories(settings.database_url, owner_id)
     conn = await asyncpg.connect(settings.database_url)
-    categories = await load_categories(conn)
 
     embed_provider = create_embedding_provider(settings)
     provider = ProviderFactory.create(settings)
@@ -110,7 +109,6 @@ async def run() -> None:
         provider=provider,
         planner=QueryPlanner(provider=provider),
         aggregator=AggregationService(db_url=settings.database_url),
-        categories=categories,
     )
 
     print(f"Provider: {settings.ai_provider} | Model: {settings.ai_model} | categories={len(categories)}")
@@ -122,20 +120,19 @@ async def run() -> None:
     routing_pass = 0
     routing_total = len(questions)
 
-    # Let any recent quota usage (e.g. live chat testing) roll off the free-tier
-    # 1-minute window before the first call.
-    await asyncio.sleep(60)
-
     for i, q in enumerate(questions):
-        if i > 0:
-            # Free-tier Gemini caps at 5 req/min; each question makes 2 calls
-            # (planner + narration), so pace requests to stay under the quota.
-            await asyncio.sleep(60)
+        if i > 0 and pace:
+            await asyncio.sleep(pace)
 
         expected_intent = q.get("intent_expected", "aggregate")
 
         t0 = time.perf_counter()
-        resp = await answerer.ask(AskRequest(query=q["query"]))
+        try:
+            resp = await answerer.ask(AskRequest(query=q["query"]), owner_id=owner_id, categories=categories)
+        except Exception as exc:  # noqa: BLE001 — one failed question must not hide the other results
+            numeric_total += expected_intent != "lookup"
+            print(f"{q['id']:<28} ERROR {type(exc).__name__}: {' '.join(str(exc).split())[:160]}")
+            continue
         latency_ms = (time.perf_counter() - t0) * 1000
 
         routed_ok = resp.intent == expected_intent
@@ -148,7 +145,7 @@ async def run() -> None:
             continue
 
         filters = resolve_filters(q["truth_filters"], today)
-        truth, _n = await truth_total(conn, filters)
+        truth, _n = await truth_total(conn, filters, owner_id)
         got = resp.total_idr
         numeric_total += 1
         exact = got is not None and int(got) == int(truth)
@@ -167,4 +164,6 @@ async def run() -> None:
 
 
 if __name__ == "__main__":
-    asyncio.run(run())
+    parser = argparse.ArgumentParser(description="Numeric exact-match eval for /ask")
+    parser.add_argument("--pace", type=float, default=0.0, help="Seconds to wait between questions")
+    asyncio.run(run(parser.parse_args().pace))
