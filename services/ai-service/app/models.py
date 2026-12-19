@@ -1,7 +1,7 @@
 from enum import Enum
 from typing import Literal
 from decimal import Decimal
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, field_validator
 
 
 class FlowType(str, Enum):
@@ -192,6 +192,20 @@ class QueryPlan(BaseModel):
     date_to: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     categories: list[str] = []          # must be ⊆ the known category list
     flow: Literal["DB", "CR"] | None = None
+    # A merchant or item narrower than any category ("kopi"): matched against the
+    # transaction text, so the question is never answered with a whole category.
+    keywords: list[str] = []
+    # Superlatives on the lookup path: SQL orders every matching row. Text similarity
+    # cannot tell which row is the biggest or the most recent.
+    sort: Literal["largest", "smallest", "latest", "earliest"] | None = None
+
+    @field_validator("date_from", "date_to", "flow", "sort", mode="before")
+    @classmethod
+    def _null_word_is_none(cls, value: object) -> object:
+        """Some models write the word "null" in an optional string field instead of omitting it."""
+        if isinstance(value, str) and value.strip().lower() in {"", "null", "none"}:
+            return None
+        return value
 
 
 class AskRequest(BaseModel):
