@@ -111,8 +111,8 @@
   the existing 4-layer categorizer, the agent gathers evidence in a visible loop: it calls
   <code>search_category_rules</code>, sees <em>"No rules matched"</em>, calls
   <code>find_similar_transactions</code> (pgvector, PF-AI003), then <code>list_all_categories</code> to
-  confirm the exact vocabulary name — three tool calls, <code>max_steps=3</code> reached, final answer
-  synthesized from context with no fourth tool call.</p>
+  confirm the exact vocabulary name — three tool calls, then the final answer
+  as the fourth and last step (<code>max_steps=4</code>).</p>
   <p><strong>What closes the loop:</strong> <code>ToolCallingAgent.run()</code> exits once the LLM replies
   with plain text instead of a tool call, or <code>max_steps</code> is spent. <code>CategorizerAgent._parse_result</code>
   extracts <code>CATEGORY</code>/<code>CONFIDENCE</code>/<code>REASONING</code> from that text, and
@@ -124,9 +124,8 @@
   <code>instrument_smolagents()</code> does not exist on the installed smolagents 1.26.0 — the Observer spans
   shown here are the plan's documented fallback (manual Langfuse <code>as_type="agent"</code> /
   <code>as_type="tool"</code> spans), live-verified via the Langfuse public API, not the one-line auto-instrumentation
-  the plan originally assumed. STEP 7's 5-transaction smoke test is still blocked at 1/5 on Gemini free-tier
-  daily quota — this diagram shows the designed/coded single-request flow (1/5 live-verified), not a full
-  batch run. Source: <code>plans/in-progress/learning/PF-AI007-tool-calling-agents-smolagents-todo.md</code>.
+  the plan originally assumed. The 5-transaction smoke test passed 5/5 on 2026-12-20. This diagram shows one
+  worked example, not a recorded run. Source: <code>plans/done/learning/PF-AI007-tool-calling-agents-smolagents-todo.md</code>.
   Regenerate via <code>/create-diagram</code> if the tool set or loop wiring changes.</div>
 </footer>
 </div>
@@ -150,7 +149,7 @@
     {t:'msg', from:'ai', to:'ag', label:'asyncio.to_thread(agent.categorize(description, wallet, amount_idr))'},
     {t:'obs', from:'ag', to:'obs', label:'Langfuse manual span as_type="agent": categorizer_agent_run (instrument_smolagents absent in 1.26.0)'},
 
-    {t:'loopstart', label:'ReAct loop — max_steps=3, runs 3× this call'},
+    {t:'loopstart', label:'ReAct loop — max_steps=4, runs 4× this call'},
 
     {t:'msg', from:'ag', to:'llm', label:'agent.run(task) — instructions=_SYSTEM_PROMPT, tools=[3 tools]'},
     {t:'ret', from:'llm', to:'ag', label:'tool_call: search_category_rules(keyword="grab")'},
@@ -172,12 +171,12 @@
     {t:'obs', from:'tool', to:'obs', label:'Langfuse manual span as_type="tool": list_all_categories'},
     {t:'ret', from:'tool', to:'ag', label:'"Valid categories: Transportation (Online), Food & Dining, ..." (in-memory _CATEGORIES snapshot)'},
 
-    {t:'msg', from:'ag', to:'llm', label:'invoke(messages + tool result) — final synthesis, max_steps=3 reached'},
+    {t:'msg', from:'ag', to:'llm', label:'invoke(messages + tool result) — final answer, step 4 of 4'},
     {t:'ret', from:'llm', to:'ag', label:'"CATEGORY: Transportation (Online)\\nCONFIDENCE: 0.7\\nREASONING: 2 of 3 similar past transactions agree; GrabFood excluded as a different product line." (no further tool_calls)'},
 
     {t:'loopend'},
 
-    {t:'note', label:'_parse_result(raw, tool_calls_count=len(agent.memory.steps)) → CategorizationResult(category, confidence=0.7, reasoning, tool_calls_count=3)'},
+    {t:'note', label:'_parse_result(raw, tool_calls_count, hit_step_limit from agent.memory.steps) → CategorizationResult(category, confidence=0.7, reasoning, tool_calls_count=3)'},
     {t:'obs', from:'ag', to:'obs', label:'Langfuse: agent trace closed — 3 TOOL child spans nested under categorizer_agent_run by parentObservationId'},
     {t:'ret', from:'ag', to:'ai', label:'CategorizationResult {category, confidence, reasoning, tool_calls_count:3}'},
     {t:'ret', from:'ai', to:'u', label:'200 CategorizeAgentResponse {category:"Transportation (Online)", confidence:0.7, reasoning, tool_calls_count:3}'}

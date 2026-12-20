@@ -1,5 +1,7 @@
 # PF-AI007 — Chapter 7: Tool-Calling Agent — smolagents (Transaction Categorizer) (Versi Belajar)
 
+> **Update 2026-12-20:** chapter ini sudah selesai (smoke test 5/5 di data asli). Batas langkah di kode sekarang `max_steps=4`, bukan 3: smolagents menghitung jawaban akhir sebagai satu langkah. Penjelasan di bawah masih memakai angka lama.
+>
 > **Ini bukan plan baru.** Ini adalah tulisan ulang dari [PF-AI007-tool-calling-agents-smolagents-todo.md](PF-AI007-tool-calling-agents-smolagents-todo.md), disusun ulang supaya urutannya mengikuti cara otak belajar hal baru — bukan urutan implementasi. Semua fakta, kode, dan keputusan desain yang disebutkan di sini diambil apa adanya dari file asli. File asli tetap jadi rujukan resmi untuk TODO steps, acceptance criteria, dan quiz — dokumen ini cuma versi "supaya nyantol dulu di kepala."
 >
 > **Urutan baca:** masalah dulu → baru konsep → baru cara kerja → baru kode → baru optimisasi → baru best practice → baru kesalahan umum → baru ringkasan. Jangan loncat ke bagian Implementasi kalau tiga bagian pertama belum kebayang, nanti kodenya kelihatan seperti sihir.

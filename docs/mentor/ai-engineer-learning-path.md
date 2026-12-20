@@ -36,7 +36,7 @@ The entire path on one screen. Follow the numbers. The build + positioning layer
 | 4 | Ch3–4 | ✅ | **RAG core**: chunk → retrieve → re-rank → grounded generation | The #1 applied AI-Eng skill | Coursera (LlamaIndex): *RAG with LlamaIndex* · NVIDIA: *Building RAG Agents with LLMs* | [PF-AI004](../../plans/done/learning/PF-AI004-rag-reranking-generation.md) |
 | 5 | Ch5 | ✅ | **Streaming (SSE)** — plus the answer-accuracy addendum (PF-AI005-PART2) | Production UX; cheap once RAG works | FastAPI docs (`StreamingResponse` / `sse-starlette`) | [PF-AI005](../../plans/done/learning/PF-AI005-streaming-sse-todo.md) · [PART2](../../plans/done/learning/PF-AI005-PART2-answer-accuracy-todo.md) |
 | 6 | Ch6 | ✅ | **Advanced RAG**: hybrid search (shipped and measured; vector won). Sentence-window + auto-merging deferred (PF-AI006-PART2) | Squeeze accuracy; measure the lift on P@5 + faithfulness (MRR is already saturated) | Google Cloud / LlamaIndex courses (advanced sections) | [PF-AI006](../../plans/done/learning/PF-AI006-advanced-rag-patterns-todo.md) · [PART2 (cancelled)](../../plans/cancelled/learning/PF-AI006-PART2-sentence-window-automerging-todo.md) |
-| 7 | Ch7 | 🔄 | **Tool-calling agents** (smolagents) — code shipped, smoke gate at 4 of 5 on synthetic data (2026-12-19) | Smallest agent surface — grok the Thought-Action-Observation loop first | Hugging Face: *Agents Course* | [PF-AI007](../../plans/in-progress/learning/PF-AI007-tool-calling-agents-smolagents-todo.md) |
+| 7 | Ch7 | ✅ | **Tool-calling agents** (smolagents) — smoke test 5/5 on real data (2026-12-20) | Smallest agent surface — grok the Thought-Action-Observation loop first | Hugging Face: *Agents Course* | [PF-AI007](../../plans/done/learning/PF-AI007-tool-calling-agents-smolagents-todo.md) |
 | 8 | Ch8 | ✅ | **Stateful orchestration** (LangGraph) | State, routing, memory, error handling — "industrial smolagents" | LangGraph docs · Coursera (IBM): *RAG & Agentic AI* | [PF-AI008](../../plans/done/learning/PF-AI008-langgraph-financial-advisor.md) |
 | 9 | Ch8 | 🔄 | **Agent evaluation** — scenarios written, **never run** (deferred at PF-AI008 close) | Tool-call accuracy + trajectory — closes the "how do you eval an agent?" gap | RAGAS · HF Agents Course (eval units) | [PF-AI008](../../plans/done/learning/PF-AI008-langgraph-financial-advisor.md) · [PF-AI008b](../../plans/done/learning/PF-AI008b-categorization-eval-harness-todo.md) |
 | 12 | Ch9 | ✅ | **AI security + guardrails**: prompt injection, PII masking, input/output guards, threat model (PF-AI009) | AI chat runs on real data with no guard; guardrails appear in AI Eng JDs. **Runs before Ch10** | OWASP Top 10 for LLM Applications · Langfuse docs | [PF-AI009](../../plans/done/learning/PF-AI009-ai-security-governance-todo.md) |
@@ -166,7 +166,7 @@ Move from reactive apps (answer a question) to agentic apps (take an action). Th
 The Thought-Action-Observation loop on the smallest possible API surface. Build one agent with 2–3 tools and a visible reasoning trace before touching anything heavier.
 Also decide how the loop ends: a maximum number of steps, a stop condition, and what the agent does when a tool keeps failing. Add these to the smoke test so a stuck agent fails loudly instead of burning quota.
 → *Resource:* **Hugging Face** — *Agents Course* (smolagents units).
-→ *Plan:* [PF-AI007](../../plans/in-progress/learning/PF-AI007-tool-calling-agents-smolagents-todo.md)
+→ *Plan:* [PF-AI007](../../plans/done/learning/PF-AI007-tool-calling-agents-smolagents-todo.md)
 
 **8. Stateful orchestration (LangGraph)** — *Chapter 8.*
 State machines for multi-step workflows: a state object, conditional routing, checkpointer memory, and tool-failure fallback nodes. LangGraph is the dominant framework in current JDs — learn it as "smolagents with a real state graph."
@@ -175,7 +175,7 @@ State machines for multi-step workflows: a state object, conditional routing, ch
 
 **9. Agent evaluation** — *Chapter 8.*
 Beyond extraction accuracy: tool-call accuracy (right tool, right args?) and a trajectory check over fixture scenarios, logged to Langfuse. This is the answer to *"how do you eval an agent?"* — a question most candidates can't answer. Reuses the Chapter-2 harness.
-> **Open debt (2026-10-17):** PF-AI008 closed with the five scenarios in `evals/advisor_scenarios.json` written but never run, and the PF-AI007 smoke test sits at 2 of 5. Until both run, this topic is not claimable. Both need about one day of paid LLM quota (see Execution Rule 7). Add two realistic rows (e.g. `GOFOOD JKT`, `PLN PREPAID`) so the smoke test proves categorization, not string matching.
+> **Open debt (2026-10-17):** PF-AI008 closed with the five scenarios in `evals/advisor_scenarios.json` written but never run. Until they run, this topic is not claimable. The PF-AI007 smoke test passed 5/5 on 2026-12-20. Add two realistic rows (e.g. `GOFOOD JKT`, `PLN PREPAID`) so the smoke test proves categorization, not string matching.
 → *Resources:* the Chapter-2 eval harness + **RAGAS**; **HF Agents Course** evaluation units.
 → *Plan:* [PF-AI008](../../plans/done/learning/PF-AI008-langgraph-financial-advisor.md) · [PF-AI008b](../../plans/done/learning/PF-AI008b-categorization-eval-harness-todo.md)
 
@@ -313,7 +313,7 @@ The path was checked against a list of ten agentic AI concepts ("10 Essential Ag
 | Concept | Where it lives | State |
 |---|---|---|
 | Harness engineering | Topic 17 write-up, built in this repo | ⏳ write-up |
-| Loop engineering | Topic 7 (stop conditions added) | ⏳ add to smoke test |
+| Loop engineering | Topic 7 (stop conditions added) | ✅ step limit and failing-tool cases added 2026-12-20 |
 | Context engineering | Skim section, topic 2 | ✅ one-page write-up still open |
 | Tool design | Topic 15 | ⏳ |
 | Memory architecture | Topic 8 (checkpointer) + topic 17 write-up | 🟡 practiced, not written |
@@ -370,7 +370,7 @@ The original 90-day clock ran out at Day 90 (~2026-08-24). This replaces it. The
 
 | Order | Chapter | Work | Plan | Target finish |
 |---|---|---|---|---|
-| 1 | Ch7 + #9 | Close the smoke test (4 of 5 on 2026-12-19) and run the five agent scenarios | PF-AI007, PF-AI008 follow-up | 2026-10-24 |
+| 1 | Ch7 + #9 | Smoke test closed 2026-12-20 (5/5); run the five agent scenarios | PF-AI007, PF-AI008 follow-up | 2026-10-24 |
 | 2 | Ch9 | AI security + guardrails | PF-AI009 (Done 2026-10-21) | 2026-11-07 |
 | — | Ch13 (early) | Publish the eval-harness blog post, in parallel | `docs/ideas/blogs/` | 2026-11-07 |
 | 3 | Ch10–11 | MCP server + client, with the tool-design pass (#15), the human-in-the-loop approval step on the categorizer agent with a retry-safe write (#16), and the feedback loop (#18). Multi-agent stays a stretch | PF-AI010 (checklist section G2), PF-AI011 (#16), PF-AI011b (#18) | 2026-11-28 |

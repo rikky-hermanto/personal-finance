@@ -1,7 +1,7 @@
 # PF-AI007 — Chapter 7: First Agent — smolagents (Transaction Categorizer)
 
 > **Learning Phase:** Phase 2 · Chapter 7 of 12 · Day ~37 of 90
-> **Status:** In Progress · STEPs 0–6 and 9 done. STEP 7 (5-transaction smoke test) is at 2/5 on real data and 4/5 on synthetic data (`claude-haiku-5-5`, 2026-12-19); it needs 5/5. The real data is back (2026-12-20), so the rerun is unblocked
+> **Status:** Done 2026-12-20 · the smoke test passes 5/5 on real data (`claude-haiku-5-5`). STEP 8 (optional course) was not taken
 > **Started:** 2026-08-05
 > **Planned from branch:** main
 > **Pivot goal:** Close the single biggest gap on current AI Eng JDs. "Agentic systems" is the hard one to fake. smolagents is the minimum-surface entry: one LLM, a set of tools, a loop. Grok the ReAct loop here — the state machines, routing, and multi-agent patterns in Chapter 8 (LangGraph) make sense only after you've seen what they're abstracting. After this chapter you can say: "I built a tool-calling agent that categorizes transactions by iterating over rule-matching, semantic similarity search, and spending-pattern context — every tool call is traced in Langfuse."
@@ -268,10 +268,15 @@ GrabFood match was excluded as a different product line.
   > Verified live: real HTTP 200 response with correct fields for a real transaction; 502-on-exception path covered by `test_categorize_re_raises_on_agent_error` (re-raise confirmed) — the endpoint's own try/except → `HTTPException(502)` wrapping is code-reviewed, not independently curl-tested against a forced failure this session.
 - [x] Langfuse traces: every `/categorize-agent` call produces ≥1 tool-call child span visible in the Langfuse dashboard (parent = agent run; children = individual tool calls)
   > Verified via the Langfuse public API (`GET /api/public/traces/{id}`) against a real call: `POST /categorize-agent` → `categorizer_agent_run` (AGENT) → 3 child TOOL spans, correctly nested by `parentObservationId`.
-- [ ] `scripts/test_agent.py` — 5-transaction smoke test runs and prints category + confidence + reasoning + tool count for each; **each transaction's category exactly matches its expected label** (see STEP 7 table), and each `tool_calls_count` is ≥ 1
+- [x] `scripts/test_agent.py` — 5-transaction smoke test runs and prints category + confidence + reasoning + tool count for each; **each transaction's category exactly matches its expected label** (see STEP 7 table), and each `tool_calls_count` is ≥ 1
   > Not met: script runs correctly and 1/5 transactions completed with an exact category match (`tool_calls_count=5`, ≥1). Remaining 4/5 blocked by Gemini's free-tier daily quota (20 req/day, exhausted mid-run) — see STEP 7 note. Deferred until quota resets or a paid tier / funded Anthropic key exists.
   > Re-run 2026-10-16: the script was **stale** — since PF-S15 `/categorize-agent` is owner-scoped and every call returned 401 (0/5). Fixed `scripts/test_agent.py` to send `X-Internal-Api-Key` and a freshly signed `X-Pf-Owner-Token` (owner auto-detected from `transactions`, or `PF_OWNER_ID`); run it with `.venv/Scripts/python.exe`. After the fix: **2/5 exact matches** — Salary (tools=4, conf 1.00) and Bill (tools=5, conf 0.50, so the confidence line fell back to its default), then the third call timed out (30s client cutoff), most likely the same Gemini daily cap. Remaining 3/5 still unrun. Test quality: the fixtures nearly echo the label ("Food and drinks purchase" → `Food & Drinks`, "Emergency fund transfer" → `Emergency Fund`), so they test tool plumbing more than categorization skill; consider two harder rows (e.g. "GOFOOD JKT", "PLN PREPAID 20JT") once quota allows.
   > Re-run 2026-12-19 on `claude-haiku-5-5`: still **2/5 exact matches**, not met. All five ran and called tools; two correct answers were turned into `Other` by a parser bug, and one answered `Electricity` where `Bill` was expected (see STEP 7). The parser is fixed since: **4/5** on synthetic data the same day, with only the `Electricity`/`Bill` row left.
+  > **Met 2026-12-20: 5/5 on real data.** See STEP 7.
+- [x] **Stop condition:** the agent has a step limit, reports when it hit it (`hit_step_limit`), and the smoke test fails and stops on such a run
+  > Verified 2026-12-20: `MAX_STEPS = 4`; no run in the 5/5 pass hit it.
+- [x] **Repeated tool failure:** a tool that keeps failing ends in a bounded run that is marked as cut off
+  > Verified 2026-12-20 by `test_categorize_tool_that_keeps_failing_stops_at_the_step_limit` (real smolagents loop, scripted model, no LLM cost).
 - [x] `tests/test_categorizer_agent.py` — unit tests with mocked smolagents agent (no real LLM calls); covers: normal categorization, fallback to "Other" on empty output, non-numeric CONFIDENCE falls back to 0.5, 502-propagating exception re-raise
   > Verified: `pytest tests/test_categorizer_agent.py` — 5/5 pass.
 - [x] HF Agents Course Units 1–2 read; active-retrieval notes written in [progress.md](../../../docs/mentor/progress.md)
@@ -1194,7 +1199,30 @@ cd services/ai-service && PYTHONPATH=. pytest tests/test_categorizer_agent.py -v
 
 > **Why mock `ToolCallingAgent` at the class level?** smolagents' `ToolCallingAgent.__init__` may attempt to validate or initialize the LiteLLM model, which fails in CI without API keys. Patching the class at import prevents that initialization. Same pattern as mocking `anthropic.AsyncAnthropic` in the extraction tests — per `.claude/rules/ai-service.md`.
 
-### [!] STEP 7 — Write + run the 5-transaction smoke test
+### [x] STEP 7 — Write + run the 5-transaction smoke test
+
+> **2026-12-20: 5/5 on real data (pass).** 4,458 transactions, `claude-haiku-5-5`, about 55,800 input and 1,500 output tokens.
+>
+> | Transaction | Got | `tool_calls_count` | Latency |
+> |---|---|---|---|
+> | Monthly salary payment | Salary | 3 | 8.4 s |
+> | Electricity bill payment | Electricity | 4 | 5.0 s |
+> | Food and drinks purchase | Food | 3 | 4.0 s |
+> | KTA installment payment | Loan Repayment | 4 | 4.2 s |
+> | Emergency fund transfer | Emergency Fund | 4 | 4.4 s |
+>
+> What changed for this run:
+> - The electricity row now expects `Electricity` (owner decision). Of 22 transactions that mention electricity, PLN or listrik, 19 are filed there and 1 under `Bill`.
+> - The step limit went from 3 to 4. smolagents counts the final answer as a step, so three tool calls left no room for it and the answer was forced. The salary run used all four.
+> - `tool_calls_count` now counts tool calls (without `final_answer`), so the `≥ 1` check can fail. It counted memory steps before.
+> - A row also fails when the run is cut off at the step limit, and the script then stops and exits 1.
+> - The repeated-tool-failure case is a pytest case, because the script cannot make a tool fail from outside the service.
+>
+> **What the pass does not show:** `category_rules` was empty, so rule matching was not exercised. The descriptions nearly repeat the labels, and all five answers came from history search (confidence 0.70).
+>
+> **Deferred follow-ups:** add harder rows (e.g. `GOFOOD JKT`, `PLN PREPAID`); test with rules present; STEP 8.
+>
+> The notes below are the earlier attempts.
 
 > **Failure (partial): 1/5 exact matches confirmed live, not 5/5 — blocked by Gemini's free-tier daily quota (20 req/day), not a code defect.** `scripts/test_agent.py` built and runs correctly. The local dev DB's actual vocabulary (5 categories: `Bill`, `Emergency Fund`, `Food & Drinks`, `Loan`, `Salary`; only 5 `category_rules` rows) is far thinner than the plan's Starbucks/Tokopedia/Grab placeholder fixtures assume — rewrote the 5 test transactions around the DB's real categories per the plan's own script comment ("check GET /search results or the DB"). `transaction_embeddings` was also empty (a prior `supabase db reset` wiped the PF-AI003 backfill) — ran `backfill_embeddings.py --yes` (24 txns) first so Tool 2 had real vectors, otherwise it would have been dead weight by construction.
 >

@@ -395,7 +395,7 @@
       chips: ["rules → presets → history → LLM fallback", "LLM fallback = the black box"] },
     { id: "agent-core", x: 660, y: 220, w: 272, h: 134, icon: "🤖", color: "#e879f9", status: "live",
       title: "CategorizerAgent", subtitle: "ToolCallingAgent · ONE loop, run up to 3×",
-      chips: ["one tool per iteration — not one pass per tool", "instructions= (not additional_args=)", "max_steps=3 · LiteLLMModel gemini / anthropic"] },
+      chips: ["one tool per iteration — not one pass per tool", "instructions= (not additional_args=)", "max_steps=4 · LiteLLMModel gemini / anthropic"] },
     { id: "tools", x: 1020, y: 60,  w: 272, h: 138, icon: "🛠️", color: "#e0a851", status: "live",
       title: "3 Tools", subtitle: "a menu the loop picks ONE from each pass",
       chips: ["search_category_rules — use FIRST", "find_similar_transactions — pgvector", "list_all_categories — no invented names"] },
@@ -583,7 +583,7 @@
       badges: ["confirmed pitfall", "smolagents 1.26"],
       detail: "additional_args is for task variables, not system instructions. Put the tool-ordering strategy there and smolagents accepts it silently and ignores it — no exception, the agent just calls tools in the wrong order. Shipped code passes instructions=_SYSTEM_PROMPT at construction (MultiStepAgent, smolagents 1.26).",
       files: ["services/ai-service/app/agents/categorizer_agent.py"], tickets: ["PF-AI007"] },
-    { id: "D3", parent: "agent-core", x: 660, y: 400, w: 272, h: 142, icon: "🔢", title: "max_steps=3", subtitle: "a step budget — NOT one step per tool", status: "live",
+    { id: "D3", parent: "agent-core", x: 660, y: 400, w: 272, h: 142, icon: "🔢", title: "max_steps=4", subtitle: "a step budget — NOT one step per tool", status: "live",
       badges: ["easy to misread", "timeout=30 bounds each call"],
       detail: "A cap on how many times the loop may run, sized to the intended rules → history → vocabulary strategy. It is not one step allocated per tool: a rule hit can end the run at step 1, and the LLM may spend two steps on the same tool with different keywords. The 3-tools/3-steps match is design intent, not a mechanism.",
       files: ["services/ai-service/app/agents/categorizer_agent.py"], tickets: ["PF-AI007"] },
@@ -677,7 +677,7 @@
     { from: "D3", to: "D4" },
     { from: "D1", to: "D5" },
     // The fan-out to the tools deliberately originates at D6 ("pick ONE tool
-    // per pass"), NOT at D3 ("max_steps=3"). Drawn from D3 it reads as
+    // per pass"), NOT at D3 ("max_steps=4"). Drawn from D3 it reads as
     // "3 steps → 3 tools, one each", which is the single most common
     // misreading of this diagram and is simply not how the loop works.
     { from: "D3", to: "D6" },
