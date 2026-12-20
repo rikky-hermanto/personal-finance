@@ -146,7 +146,7 @@ Domain judgment routes to `/cio` (is the finance sound), `/risk-officer` (limits
 | Prompt engineering (topic) | [mentor/topics/03-prompt-engineering.md](mentor/topics/03-prompt-engineering.md) | Iteration, testing, versioning — error analysis loop, golden sets + two-tier testing, prompt registries and the templating trap |
 | RAG + agents roadmap | [ideas/rag-and-agents-roadmap.md](ideas/rag-and-agents-roadmap.md) | PF-AI003/004 design thinking |
 | Loop engineering (interactive) | [mentor/resources/diagram-loop-engineering.html](mentor/resources/diagram-loop-engineering.html) | Node-graph of Addy Osmani's "Loop Engineering": the five primitives + memory, the reference loop, and the three risks; click a group to drill in, open in a browser |
-| PF-AI008 — LangGraph advisor sequence | [services/ai-service/docs/advisor/diagram-journey-advisor-sequence.html](../services/ai-service/docs/advisor/diagram-journey-advisor-sequence.html) | Implemented graph/tool flow; user acceptance and deferred checks documented separately |
+| PF-AI008 — LangGraph advisor sequence | [services/ai-service/docs/advisor/diagram-journey-advisor-sequence.html](../services/ai-service/docs/advisor/diagram-journey-advisor-sequence.html) | Implemented graph/tool flow; live checks run 2026-12-20, recorded in the plan |
 | PF-AI009 — AI security use-case sequences | [services/ai-service/docs/diagram-ai-security-governance-sequence.html](../services/ai-service/docs/diagram-ai-security-governance-sequence.html) | Design for PF-AI009 (merged 2026-10-21): six sequences — direct injection, indirect via transfer memo, output guard, PII masking, red-team eval, secrets check |
 
 ---

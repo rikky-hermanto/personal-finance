@@ -38,9 +38,9 @@ The entire path on one screen. Follow the numbers. The build + positioning layer
 | 6 | Ch6 | ✅ | **Advanced RAG**: hybrid search (shipped and measured; vector won). Sentence-window + auto-merging deferred (PF-AI006-PART2) | Squeeze accuracy; measure the lift on P@5 + faithfulness (MRR is already saturated) | Google Cloud / LlamaIndex courses (advanced sections) | [PF-AI006](../../plans/done/learning/PF-AI006-advanced-rag-patterns-todo.md) · [PART2 (cancelled)](../../plans/cancelled/learning/PF-AI006-PART2-sentence-window-automerging-todo.md) |
 | 7 | Ch7 | ✅ | **Tool-calling agents** (smolagents) — smoke test 5/5 on real data (2026-12-20) | Smallest agent surface — grok the Thought-Action-Observation loop first | Hugging Face: *Agents Course* | [PF-AI007](../../plans/done/learning/PF-AI007-tool-calling-agents-smolagents-todo.md) |
 | 8 | Ch8 | ✅ | **Stateful orchestration** (LangGraph) | State, routing, memory, error handling — "industrial smolagents" | LangGraph docs · Coursera (IBM): *RAG & Agentic AI* | [PF-AI008](../../plans/done/learning/PF-AI008-langgraph-financial-advisor.md) |
-| 9 | Ch8 | 🔄 | **Agent evaluation** — scenarios written, **never run** (deferred at PF-AI008 close) | Tool-call accuracy + trajectory — closes the "how do you eval an agent?" gap | RAGAS · HF Agents Course (eval units) | [PF-AI008](../../plans/done/learning/PF-AI008-langgraph-financial-advisor.md) · [PF-AI008b](../../plans/done/learning/PF-AI008b-categorization-eval-harness-todo.md) |
+| 9 | Ch8 | ✅ | **Agent evaluation** — five scenarios run live 2026-12-20: 4 passed, graded by hand | Tool-call accuracy + trajectory — closes the "how do you eval an agent?" gap | RAGAS · HF Agents Course (eval units) | [PF-AI008](../../plans/done/learning/PF-AI008-langgraph-financial-advisor.md) · [PF-AI008b](../../plans/done/learning/PF-AI008b-categorization-eval-harness-todo.md) |
 | 12 | Ch9 | ✅ | **AI security + guardrails**: prompt injection, PII masking, input/output guards, threat model (PF-AI009) | AI chat runs on real data with no guard; guardrails appear in AI Eng JDs. **Runs before Ch10** | OWASP Top 10 for LLM Applications · Langfuse docs | [PF-AI009](../../plans/done/learning/PF-AI009-ai-security-governance-todo.md) |
-| 10 | Ch10 | ✅ | **Model Context Protocol (MCP)** (PF-AI010) — server shipped; `get_pyramid_scores` route fix is a follow-up | Interop frontier signal; server + client | Anthropic Academy: *The MCP Series* | [PF-AI010](../../plans/done/learning/PF-AI010-mcp-personal-finance-server-todo.md) |
+| 10 | Ch10 | 🔄 | **Model Context Protocol (MCP)** (PF-AI010) — server shipped; never tested from a real client, and `get_pyramid_scores` needs a route fix first | Interop frontier signal; server + client | Anthropic Academy: *The MCP Series* | [PF-AI010](../../plans/done/learning/PF-AI010-mcp-personal-finance-server-todo.md) |
 | 11 | Ch10 | ⏳ | Multi-agent over MCP (stretch), run as a measured single-agent vs orchestrator-worker comparison | Orchestration over a standard protocol, and a "when not to use multi-agent" answer with numbers. Required only if you target Agentic titles | Anthropic *MCP Series* | [PF-AI010](../../plans/done/learning/PF-AI010-mcp-personal-finance-server-todo.md) (stretch) |
 | 15 | Ch10 | ⏳ | **Tool design**: descriptions, typed schemas, errors the model can recover from, how many tools to expose. Done as a tool-selection pass on the four MCP tools | The model only sees the tool description, and mocked tests can't tell you it picked the wrong tool | Anthropic: *Writing effective tools for AI agents* · Anthropic *MCP Series* | [PF-AI010](../../plans/done/learning/PF-AI010-mcp-personal-finance-server-todo.md) (section G2) |
 | 16 | Ch11 | ⏳ | **Human-in-the-loop**: a LangGraph `interrupt` that asks for approval before the categorizer agent writes, plus a read-only vs write split for MCP tools | An agent that writes to real data needs a point where you say yes or no | LangGraph docs (human-in-the-loop) | [PF-AI011](../../plans/backlog/learning/PF-AI011-human-in-the-loop-category-approval-todo.md) |
@@ -156,7 +156,7 @@ Hybrid search (pgvector + Postgres `tsvector`) directly targets the terse bank-c
 
 ## The Specialization Layer (Agents & Orchestration) — Chapters 7, 8, 10 and 11
 
-**Status:** 🎯 Critical path — Chapters 7, 8, 10 and 11. The Tier 3 → Tier 4 jump. As of 2026-12-20: Ch8 ✅. Ch7 🔄 (code shipped, smoke test 4 of 5 on synthetic data). Agent evaluation (#9) is 🔄 and **has never run**. Ch10 MCP server ✅ (your review checklist is still open).
+**Status:** 🎯 Critical path — Chapters 7, 8, 10 and 11. The Tier 3 → Tier 4 jump. As of 2026-12-20: Ch7 ✅ (smoke test 5/5). Ch8 ✅, including agent evaluation (#9): 4 of 5 scenarios passed. Ch10 🔄 (MCP server shipped; the real-client test and your review checklist are open).
 
 Move from reactive apps (answer a question) to agentic apps (take an action). The order is smallest-surface-first: tool-calling loops in smolagents (grok the Thought→Action→Observation cycle in a day), then LangGraph as "industrial smolagents" (state, routing, memory), then how to *evaluate* an agent, then MCP to expose your tools over a standard protocol. Everything you build here is logged to the Langfuse you installed in Chapter 1 — the traces are your demo material.
 
@@ -175,7 +175,7 @@ State machines for multi-step workflows: a state object, conditional routing, ch
 
 **9. Agent evaluation** — *Chapter 8.*
 Beyond extraction accuracy: tool-call accuracy (right tool, right args?) and a trajectory check over fixture scenarios, logged to Langfuse. This is the answer to *"how do you eval an agent?"* — a question most candidates can't answer. Reuses the Chapter-2 harness.
-> **Open debt (2026-10-17):** PF-AI008 closed with the five scenarios in `evals/advisor_scenarios.json` written but never run. Until they run, this topic is not claimable. The PF-AI007 smoke test passed 5/5 on 2026-12-20. Add two realistic rows (e.g. `GOFOOD JKT`, `PLN PREPAID`) so the smoke test proves categorization, not string matching.
+> **Run 2026-12-20:** the five scenarios in `evals/advisor_scenarios.json` ran live, 4 passed and S2 failed, graded by hand ([evidence](resources/evidence/PF-AI008-advisor-live.json)). Claim it as a hand-graded scenario run, not an automated eval. The PF-AI007 smoke test passed 5/5 the same day. Still to add: two realistic rows (e.g. `GOFOOD JKT`, `PLN PREPAID`) so the smoke test proves categorization, not string matching.
 → *Resources:* the Chapter-2 eval harness + **RAGAS**; **HF Agents Course** evaluation units.
 → *Plan:* [PF-AI008](../../plans/done/learning/PF-AI008-langgraph-financial-advisor.md) · [PF-AI008b](../../plans/done/learning/PF-AI008b-categorization-eval-harness-todo.md)
 
@@ -319,7 +319,7 @@ The path was checked against a list of ten agentic AI concepts ("10 Essential Ag
 | Memory architecture | Topic 8 (checkpointer) + topic 17 write-up | 🟡 practiced, not written |
 | Orchestration patterns | Topics 8 and 11 + topic 17 write-up | 🟡 |
 | Guardrails & permissions | Topic 12 (Ch9). Permissions: RLS and the signed owner token (PF-S15) | ✅ |
-| Evals for agents | Topic 9 | 🔄 scenarios never run |
+| Evals for agents | Topic 9 | ✅ 4/5 scenarios, 2026-12-20 |
 | Human-in-the-loop | Topic 16 | ⏳ |
 | Observability & tracing | Topic 1 | ✅ |
 
@@ -339,7 +339,7 @@ The path was checked against the AI Engineering Field Guide (job postings, inter
 | Timed greenfield take-home | Topic 22 (Ch14) | ⏳ |
 | Python live coding without AI tools | Topic 23 (background, from now) | 🔄 |
 | LLM fundamentals and the fine-tuning answer | Topic 24 (skim) | ⏳ |
-| Agent evaluation | Topic 9, still the first thing to close | 🔄 scenarios never run |
+| Agent evaluation | Topic 9, still the first thing to close | ✅ 4/5 scenarios, 2026-12-20 |
 | Multi-agent, measured | Topic 11 (stretch, required for Agentic titles) | ⏳ |
 | Agent reliability (retries, idempotency) | Topics 7 and 16 | ⏳ |
 | Public proof | Ch13 case-study page and the first published post | ⏳ |
@@ -360,7 +360,7 @@ Still skipped on purpose: fine-tuning projects, PyTorch and training-side MLOps,
 6. **Use-case mapping lives in Personal Finance**, not in this doc. Each layer gets a "what we built and why" page in that repo, with links back to the commits and the curriculum item that motivated them.
 7. **Budget the LLM calls.** A curriculum built on measured numbers can't run on a free tier of 20 requests a day. In October 2026 that cap blocked three evals at once. Keep a small paid budget (Gemini billing or an Anthropic key) with a hard spend alert, and size every eval run in calls before starting it.
 8. **Re-audit a plan before executing it if the platform changed after it was written.** PF-AI009 was written before auth landed, and would have broken if run as written. Check the plan's date against the last platform change (auth, schema, provider) first.
-9. **A chapter isn't done until its live gate ran.** Mocked tests prove wiring. Only a live run proves the claim. Close a chapter with its live gate deferred only explicitly, and keep that gate visible in the Topic Index (as with agent evaluation, #9).
+9. **A chapter isn't done until its live gate ran.** Mocked tests prove wiring. Only a live run proves the claim. Close a chapter with its live gate deferred only explicitly, and keep that gate visible in the Topic Index (agent evaluation, #9, sat that way from September to December).
 
 ---
 
@@ -370,7 +370,7 @@ The original 90-day clock ran out at Day 90 (~2026-08-24). This replaces it. The
 
 | Order | Chapter | Work | Plan | Target finish |
 |---|---|---|---|---|
-| 1 | Ch7 + #9 | Smoke test closed 2026-12-20 (5/5); run the five agent scenarios | PF-AI007, PF-AI008 follow-up | 2026-10-24 |
+| 1 | Ch7 + #9 | ✅ Done 2026-12-20: smoke test 5/5, agent scenarios 4 of 5 | PF-AI007, PF-AI008 follow-up | 2026-10-24 |
 | 2 | Ch9 | AI security + guardrails | PF-AI009 (Done 2026-10-21) | 2026-11-07 |
 | — | Ch13 (early) | Publish the eval-harness blog post, in parallel | `docs/ideas/blogs/` | 2026-11-07 |
 | 3 | Ch10–11 | MCP server + client, with the tool-design pass (#15), the human-in-the-loop approval step on the categorizer agent with a retry-safe write (#16), and the feedback loop (#18). Multi-agent stays a stretch | PF-AI010 (checklist section G2), PF-AI011 (#16), PF-AI011b (#18) | 2026-11-28 |
@@ -379,6 +379,6 @@ The original 90-day clock ran out at Day 90 (~2026-08-24). This replaces it. The
 | 6 | Ch15 | Active applications | PF-AI015 (work happens in career-ops) | from 2027-01 |
 | background | Ch14 | Python live coding without AI tools (#23), two 45-minute sessions a week | PF-AI014 Phase 1 | from 2026-11-10 |
 
-Dates for rows 3–6 moved on 2026-11-10 to absorb topics 18–24 (about four build days and roughly twenty hours of interview practice). Row 1 is past its target and is still the first thing to close.
+Dates for rows 3–6 moved on 2026-11-10 to absorb topics 18–24 (about four build days and roughly twenty hours of interview practice). Row 1 closed on 2026-12-20, eight weeks past its target.
 
-**As of 2026-12-20:** the targets for rows 1, 3 and 4 have passed (row 1 by eight weeks). The dates above have not been re-planned; do that at the next weekly review.
+**As of 2026-12-20:** rows 1 and 2 are done, and the targets for rows 3 and 4 have passed. The dates above have not been re-planned; do that at the next weekly review.

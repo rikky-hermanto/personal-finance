@@ -1,6 +1,6 @@
 # Mentor Progress Log
 
-> **Current implementation pointer (2026-12-20):** [STATUS.md](../STATUS.md) and the [use-case map](ai-engineering-usecase-map.md) reflect the current code. Entries and Day-0 baseline below are dated historical learning records, not current missing-feature claims. PF-AI008 acceptance retains deferred checks; PF-AI007 smoke validation passed on 2026-12-20. Curriculum, targets and learning preferences are preserved.
+> **Current implementation pointer (2026-12-20):** [STATUS.md](../STATUS.md) and the [use-case map](ai-engineering-usecase-map.md) reflect the current code. Entries and Day-0 baseline below are dated historical learning records, not current missing-feature claims. PF-AI007 smoke validation passed and PF-AI008's deferred live checks ran on 2026-12-20 (4 of 5 agent scenarios passed). Curriculum, targets and learning preferences are preserved.
 
 **Pivot goal:** Backend Engineer → AI Engineering / Backend AI Engineering
 **Started:** 2026-05-27
@@ -92,7 +92,7 @@
 - [x] Pick the winning combination as the production default (vector)
 - [ ] Write a 1-paragraph "what I learned" note for each technique (feeds future blog post)
 
-### Chapter 7: First Agent — smolagents
+### Chapter 7: First Agent — smolagents ✅ DONE (2026-12-20; course units still open)
 - [ ] Complete relevant units of Hugging Face Agents Course
 - [x] Build "Transaction Categorizer Agent" with smolagents (tools: `search_existing_rules`, `lookup_similar_transactions`, `suggest_category`) — smoke test 5 of 5 on real data (2026-12-20)
 - [x] Wire as an optional endpoint in personal-finance AI service
@@ -104,10 +104,11 @@
 - [x] Implement tools: `get_cashflow_summary`, `get_pyramid_scores`, `get_spending_by_category` — plus a 4th, `get_investment_summary` (2026-08-21)
 - [x] Build LangGraph graph: `agent` ⇄ `tools` ReAct loop + `fallback` node, conditional routing via `should_continue` (2026-08-21)
 - [x] Add conversation memory (session-scoped) — `MemorySaver` + `thread_id` (2026-08-21)
-- [ ] Test 5 financial scenarios with expected agent behavior — deferred follow-up by chapter closure decision (2026-09-15); definitions written, full live suite not run
+- [x] Test 5 financial scenarios with expected agent behavior — run 2026-12-20: 4 of 5 passed, graded by hand (S2 failed)
 - [x] Provider-agnostic advisor with Gemini defaults and bounded calls/tokens/timeouts/retries
-- [x] AdvisorService ACT accepted with live second-turn verification deferred
-- [x] Langfuse ACT accepted: persisted live trace includes steps, token usage and node latency; browser visual check deferred
+- [x] AdvisorService ACT accepted (2026-09-15); the live second turn passed on 2026-12-20
+- [x] Langfuse ACT accepted: persisted live trace includes steps, token usage and node latency
+- [x] Look at the 2026-12-20 traces in the Langfuse dashboard — S1 and the S4 follow-up viewed, both as expected
 
 ## Phase 3 Task Checklist (Days 61–90)
 
@@ -1144,3 +1145,25 @@ The user then requested a live check. Ran the opt-in `scripts/smoke_advisor_gemi
 
 **Retros (blockers & surprises):**
 - **`category_rules` is empty:** the rules tool always answers "No rules matched", so the 5 of 5 does not test rule matching. → **Follow-up:** add harder rows and rerun with rules present.
+
+**Later the same day: ran the deferred PF-AI008 checks**
+
+- Ran the two-turn conversation and the five agent scenarios on Claude Haiku 5.5 through the real .NET API, with made-up data on the throwaway database: two turns passed, 4 of 5 scenarios passed, 15 model calls, $0.0078 at list price. ([evidence](resources/evidence/PF-AI008-advisor-live.json))
+- Fixed three defects: the cashflow and spending tools reported six months as one month, `steps_taken` counted the whole conversation, and turns were not grouped into one Langfuse session.
+- The full AI service suite passed (600 tests). Not committed yet.
+
+**Chapter 8 checklist progress:**
+- [x] Five agent scenarios run and graded
+- [x] Live second turn
+- [x] Visual check of the traces in Langfuse
+
+**Concept learned:** mocked tool tests only prove the code matches the response you invented. The six-month bug passed every test, and it showed only when the real API answered. An agent eval needs the real data source and a ground truth recorded from it.
+
+**Retros (blockers & surprises):**
+- **Langfuse removed `/api/public/traces` on 2026-11-16:** the first run got no traces back. → **Fix:** read `/api/public/v2/observations` and re-read the same run without new model calls.
+- **A stale harness:** Temp cleanup had removed the harness config, and one leftover folder used the development ports. → **Fix:** generated a fresh folder, then stopped and restarted the harness, keeping its volume.
+
+**Remaining for tomorrow:**
+- Decide on S2 (the answer never mentions the 100 mastery mark), then the account-balance gap in the tools.
+
+**Streak: 2 days** (2026-12-19 and 2026-12-20)

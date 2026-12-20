@@ -1226,7 +1226,7 @@ Then add the model's block to `models.toml` from the vendor's own pricing page (
 
 - **Data leaves to new processors.** Extraction sends full statement text. DeepSeek processes in China, DashScope international in Singapore. Run `/compliance` before real data goes to a new vendor.
 - **Not converted:** the `llm` / `jev` switch in `app/services/categorization_factory.py`. It chooses between two categorization algorithms, not between LLM vendors.
-- **Gemini-only by design:** `scripts/smoke_advisor_gemini.py` and `scripts/verify_advisor_langfuse.py`.
+- **Gemini-only probes removed (2026-12-20):** the two advisor probes were replaced by `scripts/pf_ai008_advisor_live.py`, which follows `AI_PROVIDER`.
 - `claude-sonnet-5-5` and `claude-opus-5-5` reject forced `tool_choice`, so the native Anthropic adapter cannot use them. Moving it to structured outputs is a separate ticket.
 - `ChatLiteLLM` also sets the key on the `litellm` module. This is safe with one active vendor per process.
 - Changing `EMBEDDING_PROVIDER` or `EMBEDDING_MODEL` needs `scripts/backfill_embeddings.py`: vectors from different models are not comparable.

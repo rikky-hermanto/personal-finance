@@ -80,7 +80,7 @@ This file is the shared local snapshot. GitHub Project #4 remains the source of 
 | PF-139 | _(no issue)_ | Contextual chat follow-ups — done 2026-10-16. `/ask/followups`, FollowUpSuggester, per-answer chips with static fallback; pytest 296 passed, lint 0 errors, build clean, manual check by owner. [Plan](done/PF-139-contextual-chat-followup-suggestions-todo.md). |
 | PF-142 | _(no issue)_ | CI workflow for the existing CI-01 gates — done 2026-10-14. PR #85 merged; green `CI` push run on main at 3f684146 (https://github.com/rikky-hermanto/personal-finance/actions/runs/38564814430). Pre-existing PII regex test failure fixed. [Plan](done/PF-142-ci-workflow-existing-gates-todo.md). |
 | PF-AI007 | _(no issue)_ | First Agent — smolagents (Transaction Categorizer) — done 2026-12-20: smoke test 5/5 on real data. [Plan](done/learning/PF-AI007-tool-calling-agents-smolagents-todo.md) |
-| PF-AI008 | _(no issue)_ | LangGraph Financial Health Advisor — completed 2026-09-15 by user acceptance. Gemini-default factory and bounded execution; AdvisorService and Langfuse ACTs accepted. 41 advisor tests passed; full suite 193 passed/1 prior failure. Live turn 2, scenario suite and visual dashboard check deferred; dependency issues retained. [Plan](done/learning/PF-AI008-langgraph-financial-advisor.md). |
+| PF-AI008 | _(no issue)_ | LangGraph Financial Health Advisor — completed 2026-09-15 by user acceptance. Gemini-default factory and bounded execution; AdvisorService and Langfuse ACTs accepted. 41 advisor tests passed; full suite 193 passed/1 prior failure. Deferred checks run 2026-12-20: live turn 2 passed, 4 of 5 scenarios passed; visual dashboard check passed. Dependency issues retained. [Plan](done/learning/PF-AI008-langgraph-financial-advisor.md). |
 | PF-AI008b | _(no issue)_ | Categorization Eval Harness — implemented; plan marked Done, August 5 baseline recorded in services/ai-service/evals/results/20260805-categorize-eval.md. Local reconciliation 2026-10-08. |
 | PF-AI003b | _(no issue)_ | Embedding Provider Toggle (OpenAI ⇄ Gemini) |
 | PF-AI004 | _(no issue)_ | RAG Phase 2 — Chunking, Re-ranking, Generation |
@@ -287,7 +287,7 @@ The former ~45% overall counter and sprint ratios were stale and are retired. Us
 
 - Setup/schema, EF removal, sign-in and owner-only data (PF-S08/S09, PF-S15) are implemented.
 - RAG/reranking/SSE/SQL routing, transaction INSERT realtime, categorization evaluation, Buckets and Macro Lab are implemented.
-- PF-AI007 is done; PF-AI005-PART2 is done; PF-AI008 is accepted with deferred checks.
+- PF-AI007 is done; PF-AI005-PART2 is done; PF-AI008 is accepted and its live checks ran on 2026-12-20 (4 of 5 scenarios).
 - PF-141 remains opt-in/default-disabled pending live evaluation and promotion.
 - PF-134 is reserved for Trading Desk Pre-Trade/Journal; PF-135 for deferred risk rules.
 

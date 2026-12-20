@@ -457,3 +457,18 @@ Real POST `/advisor` via in-process ASGI, synthetic financial HTTP responses, re
 | Dashboard UI | Still Loading in Chrome after reload; visual confirmation pending, server-side trace/data verified |
 
 Langfuse tracing works end-to-end for this request. The separate local OTEL metrics exporter could not reach localhost:4317; this did not block Langfuse trace persistence. No p50/p95, billing, multi-turn quality, or universal reliability claim is inferred from this one request. Probe script now waits for the expected number of generation observations plus a completed HTTP root rather than accepting a partially ingested trace.
+
+### Full live run — 2026-12-20
+
+Supersedes the pending rows above. Claude Haiku 5.5, `POST /api/chat/advisor` through the real .NET API on the disposable PF-S08 harness, made-up transactions. [Evidence JSON](../mentor/resources/evidence/PF-AI008-advisor-live.json).
+
+| Metric | Value |
+|--------|-------|
+| Two-turn conversation | Passed; turn 2 made no tool call |
+| Scenario pass rate (graded by hand) | 4 of 5 (S2 failed) |
+| Session memory (S4 turn 2) | Spending was not fetched again |
+| Tool calls on a first turn (6 conversations) | 2.8 on average |
+| Model calls per turn | 15 over 8 turns |
+| Response time (8 turns) | median 7.9 s, slowest 11.1 s; too few for a p95 |
+| Tokens (8 turns) | 27,855 input, 10,095 output; largest single output 1,677 of the 2,048 cap |
+| Cost at list price | $0.0078 for all 8 turns |

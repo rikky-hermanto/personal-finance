@@ -2,7 +2,7 @@
 
 > **Implementation status reviewed:** 2026-10-08 · **Status source of truth:** the [Master Table](#helicopter-view--master-table) below. When a UC ships, flip its row there (and only there) — detail sections carry facts and sequencing, not status.
 >
-> **Current implementation (2026-12-20):** RAG/reranking, SSE, SQL routing and hybrid modes are coded; vector remains default, and the answer-accuracy evals pass on real data. Security guardrails and the MCP server are shipped; the MCP client test is open. The categorizer agent's smoke test is still short of 5/5. The LangGraph advisor was accepted September 15 with deferred checks. See [STATUS.md](../STATUS.md) for current facts.
+> **Current implementation (2026-12-20):** RAG/reranking, SSE, SQL routing and hybrid modes are coded; vector remains default, and the answer-accuracy evals pass on real data. Security guardrails and the MCP server are shipped; the MCP client test is open. The categorizer agent's smoke test passed 5/5 and the LangGraph advisor's deferred live checks ran on December 20 (4 of 5 scenarios passed). See [STATUS.md](../STATUS.md) for current facts.
 >
 > **What this doc is:** The companion to [`docs/mentor/ai-engineer-learning-path.md`](../mentor/ai-engineer-learning-path.md).
 > The curriculum doc is curriculum-only — phases, platforms, cadence. This doc answers the other half:
@@ -160,7 +160,7 @@ The PF-AI series is the delivery vehicle for this map (one ticket per chapter). 
 | [PF-AI005](../../plans/done/learning/PF-AI005-streaming-sse-todo.md) | SSE streaming + production UX | UC-2.11, UC-2.13 | Done 2026-07-06; PART2 done 2026-12-20 |
 | [PF-AI006](../../plans/done/learning/PF-AI006-advanced-rag-patterns-todo.md) | Advanced RAG patterns | UC-2.14 | Done hybrid scope; window/merge deferred |
 | [PF-AI007](../../plans/done/learning/PF-AI007-tool-calling-agents-smolagents-todo.md) | smolagents Categorizer Agent | UC-3.1, UC-2.16 (agent half) | Done 2026-12-20; smoke 5/5 on real data |
-| [PF-AI008](../../plans/done/learning/PF-AI008-langgraph-financial-advisor.md) | LangGraph Financial Health Advisor | UC-3.3 | Accepted 2026-09-15; deferred checks retained |
+| [PF-AI008](../../plans/done/learning/PF-AI008-langgraph-financial-advisor.md) | LangGraph Financial Health Advisor | UC-3.3 | Accepted 2026-09-15; live checks run 2026-12-20, 4 of 5 scenarios |
 | [PF-AI009](../../plans/done/learning/PF-AI009-ai-security-governance-todo.md) | AI security and guardrails | UC-2.15 | Done 2026-10-21 |
 | [PF-AI010](../../plans/done/learning/PF-AI010-mcp-personal-finance-server-todo.md) | MCP server | UC-3.6 | Shipped (PR #87); client test open |
 | PF-118 | Semantic categorization fallback | UC-2.7 | Ready ⚠️ board also lists it Obsolete — reconcile |
@@ -452,7 +452,7 @@ Run the eval harness against each variant. Pick the winning combination as the p
 
 **RAG half shipped (PF-AI004, 2026-07-01):** RAGAS faithfulness measured live on `/ask` with a gpt-4o-mini judge — mean **0.900** (target ≥0.80; per-question 1.00/1.00/1.00/0.50/1.00) via `evals/eval_faithfulness.py` (+ a hand-rolled variant). The eval caught 3 real bugs before any user could.
 
-**Agent half pending:** tool-call accuracy (did the agent call the right tool with the right args?) + a trajectory check over 10 fixture scenarios, logged to Langfuse — build alongside the first agent (UC-3.1 / PF-AI007) as `evals/eval_agent.py`.
+**Agent half, first pass (2026-12-20):** the advisor's five scenarios ran live and were graded by hand (4 passed), with tool calls checked in Langfuse traces. **Still pending:** an automated tool-call accuracy and trajectory check over 10 fixture scenarios as `evals/eval_agent.py`.
 
 **Pivot proof point:** "I eval agents and RAG, not just extraction. Faithfulness 0.900 on grounded Q&A — and the eval caught three real bugs. So when you ask 'how do you eval an agent?' I have a real answer with numbers."
 
@@ -541,7 +541,7 @@ Test with: "I want to improve my financial health, where should I start?" → ex
 
 **Staff framing:** Don't present this as "I wired a graph." Present the *decision* — why a state machine over a single mega-prompt, where the failure boundaries sit, how memory scope is bounded. That decision-narrative, backed by your 3 consecutive TL roles, is what reads as Staff rather than senior-IC.
 
-**Status (PF-AI008):** Accepted 2026-09-15; five live scenarios still to run.
+**Status (PF-AI008):** Accepted 2026-09-15; five scenarios run live 2026-12-20, 4 passed.
 
 ---
 
