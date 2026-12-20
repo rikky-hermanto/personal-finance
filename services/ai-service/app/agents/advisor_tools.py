@@ -37,6 +37,10 @@ from app.config import settings
 
 logger = logging.getLogger(__name__)
 
+# One month, or the API sums its six-month default and the model reads that as monthly.
+# The month returned is the latest one that has transactions.
+_DASHBOARD_PATH = "/api/transactions/aggregated?months=1"
+
 # Shared for connection pooling only. It carries no caller identity of its own.
 _CLIENT = httpx.AsyncClient(base_url=settings.net_api_base_url, timeout=10.0)
 
@@ -84,11 +88,12 @@ async def get_pyramid_scores() -> dict:
 
 @tool
 async def get_cashflow_summary() -> dict:
-    """Fetch total income, total expenses, and net for the current month.
+    """Fetch total income, total expenses, and net for one month: the latest month
+    that has transactions, which may be earlier than today's month or incomplete.
 
-    Returns keys: total_income, total_expenses, net, month.
+    Returns keys: total_income, total_expenses, net, month (e.g. "November 2026").
     """
-    resp = await _get("/api/transactions/aggregated")
+    resp = await _get(_DASHBOARD_PATH)
     data = resp.json()
     summary = data.get("summary", {})
     current_month = data.get("currentMonth", {})
@@ -102,13 +107,16 @@ async def get_cashflow_summary() -> dict:
 
 @tool
 async def get_spending_by_category() -> dict:
-    """Fetch the top spending categories for the current month.
+    """Fetch the top spending categories for one month: the latest month that has
+    transactions, which may be earlier than today's month or incomplete.
 
-    Returns a dict of {category_name: total_idr}, highest first.
+    Returns keys: month (e.g. "November 2026"), categories ({name: total_idr}, highest first).
     """
-    resp = await _get("/api/transactions/aggregated")
-    top_categories = resp.json().get("topCategories", [])
-    return {row["category"]: row["amount"] for row in top_categories}
+    data = (await _get(_DASHBOARD_PATH)).json()
+    return {
+        "month": data.get("currentMonth", {}).get("month"),
+        "categories": {row["category"]: row["amount"] for row in data.get("topCategories", [])},
+    }
 
 
 @tool

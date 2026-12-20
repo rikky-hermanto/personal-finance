@@ -101,6 +101,7 @@ async def test_tool_roundtrip_synthesis_callbacks_and_two_turn_memory(harness):
     assert first.answer == "L2: 42.5"
     assert second.answer == "Follow-up"
     assert second.session_id == first.session_id
+    assert (first.steps_taken, second.steps_taken) == (1, 0)   # this turn only, not the whole thread
     get.assert_awaited_once_with("/api/journey/state", headers=AUTH)
     messages = llm.ainvoke.await_args_list[1].args[0]
     assert any(isinstance(m, ToolMessage) and '42.5' in m.content for m in messages)

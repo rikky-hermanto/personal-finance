@@ -32,6 +32,8 @@ class AdvisorService:
         config = {
             "configurable": {"thread_id": thread_id},
             "callbacks": [CallbackHandler()],
+            # Groups a conversation's turns into one Langfuse session.
+            "metadata": {"langfuse_session_id": session_id},
             "recursion_limit": GRAPH_RECURSION_LIMIT,
         }
 
@@ -68,9 +70,10 @@ class AdvisorService:
         last_ai = next((m for m in reversed(messages) if isinstance(m, AIMessage)), None)
         answer = self._answer_text(last_ai.content) if last_ai else "No response generated."
 
-        # Count how many turns actually issued tool calls (steps taken = tool hops).
+        # Tool hops in this turn only: the saved thread also holds earlier turns.
+        this_turn = max((i for i, m in enumerate(messages) if isinstance(m, HumanMessage)), default=0)
         steps_taken = sum(
-            1 for m in messages
+            1 for m in messages[this_turn:]
             if isinstance(m, AIMessage) and m.tool_calls
         )
 
@@ -96,7 +99,7 @@ class AdvisorService:
     def _build_query(request: AdvisorRequest) -> str:
         """Fold an optional date range into the question text. The tools take
         no date arguments of their own (get_cashflow_summary/get_spending_by_category
-        always return the current month — see advisor_tools.py), so a period the user
+        always return the latest month with data — see advisor_tools.py), so a period the user
         asked about travels as part of the prompt instead of as structured tool input."""
         if not request.date_from and not request.date_to:
             return request.query
