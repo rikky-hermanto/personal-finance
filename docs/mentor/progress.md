@@ -1,6 +1,6 @@
 # Mentor Progress Log
 
-> **Current implementation pointer (2026-12-20):** [STATUS.md](../STATUS.md) and the [use-case map](ai-engineering-usecase-map.md) reflect the current code. Entries and Day-0 baseline below are dated historical learning records, not current missing-feature claims. PF-AI008 acceptance retains deferred checks; PF-AI007 smoke validation remains pending. Curriculum, targets and learning preferences are preserved.
+> **Current implementation pointer (2026-12-20):** [STATUS.md](../STATUS.md) and the [use-case map](ai-engineering-usecase-map.md) reflect the current code. Entries and Day-0 baseline below are dated historical learning records, not current missing-feature claims. PF-AI008 acceptance retains deferred checks; PF-AI007 smoke validation passed on 2026-12-20. Curriculum, targets and learning preferences are preserved.
 
 **Pivot goal:** Backend Engineer → AI Engineering / Backend AI Engineering
 **Started:** 2026-05-27
@@ -94,7 +94,7 @@
 
 ### Chapter 7: First Agent — smolagents
 - [ ] Complete relevant units of Hugging Face Agents Course
-- [x] Build "Transaction Categorizer Agent" with smolagents (tools: `search_existing_rules`, `lookup_similar_transactions`, `suggest_category`) — smoke test still open (4 of 5 synthetic, 2 of 5 real)
+- [x] Build "Transaction Categorizer Agent" with smolagents (tools: `search_existing_rules`, `lookup_similar_transactions`, `suggest_category`) — smoke test 5 of 5 on real data (2026-12-20)
 - [x] Wire as an optional endpoint in personal-finance AI service
 - [x] Log every tool call and decision to Langfuse — traces become demo material
 - [ ] Stretch: complete DeepLearning.AI Functions, Tools and Agents with LangChain (~3h)
@@ -771,7 +771,7 @@
 
 - Answered a question about the PF-AI007 walkthrough table (Step / Observe / Reason / Act / Result): for each of the 3 agent tools, does it actually hit a live DB, an LLM, or something else? Traced it in the real code instead of guessing.
 - Confirmed `search_category_rules` (Step 1) and `list_all_categories` (Step 3) both read **in-memory snapshots** — `_CATEGORY_RULES` and `_CATEGORIES`, populated once from Postgres (`SELECT keyword, category FROM category_rules`, and the categories vocabulary) during FastAPI's `lifespan()` startup, never re-queried per request. `find_similar_transactions` (Step 2) is the one live call — it hits `app.state.retriever`, the same pgvector-backed retriever `/search` uses, so newly-ingested transactions are searchable immediately, unlike the other two which only refresh on service restart.
-- Added a **Data source** column to the walkthrough table in [PF-AI007-tool-calling-agents-smolagents-todo.md](../../plans/in-progress/learning/PF-AI007-tool-calling-agents-smolagents-todo.md), documenting this snapshot-vs-live distinction per step with file/line links — the tradeoff (a new category rule needs a service restart to take effect; similarity search doesn't) is now explicit instead of implicit.
+- Added a **Data source** column to the walkthrough table in [PF-AI007-tool-calling-agents-smolagents-todo.md](../../plans/done/learning/PF-AI007-tool-calling-agents-smolagents-todo.md), documenting this snapshot-vs-live distinction per step with file/line links — the tradeoff (a new category rule needs a service restart to take effect; similarity search doesn't) is now explicit instead of implicit.
 - Noted in passing, not fixed: `docs/architecture/diagram-pf-ai007-agent-loop.html` and `docs/mentor/resources/diagram-pf-ai007-agent-loop.html` are both currently tracked in git with the same content — the `docs/architecture/` copy was deleted from the working tree but never staged, so it still shows as a pending deletion. Flagged for cleanup, not touched this session.
 
 **Chapter 7 (PF-AI007) checklist progress:**
@@ -1134,3 +1134,13 @@ The user then requested a live check. Ran the opt-in `scripts/smoke_advisor_gemi
 - PF-AI007 smoke test (not touched today).
 
 **Streak: 2 days** (2026-12-19 and 2026-12-20)
+
+**Later the same day: closed PF-AI007**
+
+- Smoke test 5 of 5 on real data with `claude-haiku-5-5`. The electricity row now expects `Electricity`, which is how my own transactions are filed.
+- Added the stop condition (4 steps, `hit_step_limit`) and a repeated-tool-failure test with a scripted model. The full AI service suite passed (600 tests).
+
+**Concept learned:** in smolagents the final answer is a step of its own. A limit equal to the number of tools forces the answer every time the agent uses them all.
+
+**Retros (blockers & surprises):**
+- **`category_rules` is empty:** the rules tool always answers "No rules matched", so the 5 of 5 does not test rule matching. → **Follow-up:** add harder rows and rerun with rules present.

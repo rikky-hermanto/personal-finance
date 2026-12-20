@@ -159,7 +159,7 @@ The PF-AI series is the delivery vehicle for this map (one ticket per chapter). 
 | [PF-AI004](../../plans/done/learning/PF-AI004-rag-reranking-generation.md) | Chunking + rerank + `/ask` | UC-2.9, UC-2.10, UC-2.16 (RAG half) | ✅ Done 2026-07-03 |
 | [PF-AI005](../../plans/done/learning/PF-AI005-streaming-sse-todo.md) | SSE streaming + production UX | UC-2.11, UC-2.13 | Done 2026-07-06; PART2 done 2026-12-20 |
 | [PF-AI006](../../plans/done/learning/PF-AI006-advanced-rag-patterns-todo.md) | Advanced RAG patterns | UC-2.14 | Done hybrid scope; window/merge deferred |
-| [PF-AI007](../../plans/in-progress/learning/PF-AI007-tool-calling-agents-smolagents-todo.md) | smolagents Categorizer Agent | UC-3.1, UC-2.16 (agent half) | In Progress; implemented, live smoke partial |
+| [PF-AI007](../../plans/done/learning/PF-AI007-tool-calling-agents-smolagents-todo.md) | smolagents Categorizer Agent | UC-3.1, UC-2.16 (agent half) | Done 2026-12-20; smoke 5/5 on real data |
 | [PF-AI008](../../plans/done/learning/PF-AI008-langgraph-financial-advisor.md) | LangGraph Financial Health Advisor | UC-3.3 | Accepted 2026-09-15; deferred checks retained |
 | [PF-AI009](../../plans/done/learning/PF-AI009-ai-security-governance-todo.md) | AI security and guardrails | UC-2.15 | Done 2026-10-21 |
 | [PF-AI010](../../plans/done/learning/PF-AI010-mcp-personal-finance-server-todo.md) | MCP server | UC-3.6 | Shipped (PR #87); client test open |
@@ -485,7 +485,7 @@ Input: uncategorized transaction description. Output: suggested category + confi
 
 **Builds on:** New `app/agents/` directory, new optional endpoint in `main.py`, `services/categorizer.py`, live UC-2.6 pgvector search.
 
-**Status (PF-AI007):** code shipped; smoke test 4/5 on synthetic data, rerun on real data open. Build `eval_agent.py` (UC-2.16 agent half) alongside it.
+**Status (PF-AI007):** done; smoke test 5/5 on real data (2026-12-20). Build `eval_agent.py` (UC-2.16 agent half) alongside it.
 
 ---
 
