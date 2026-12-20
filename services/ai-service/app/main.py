@@ -386,6 +386,7 @@ async def categorize_with_agent(
             confidence=result.confidence,
             reasoning=result.reasoning,
             tool_calls_count=result.tool_calls_count,
+            hit_step_limit=result.hit_step_limit,
         )
     except AgentRateLimitedError as exc:
         # Distinct from llm_parse_error: the provider's own quota is exhausted,

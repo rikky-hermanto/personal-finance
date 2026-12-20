@@ -10,11 +10,17 @@ Since PF-S15 the endpoint is owner-scoped: the script signs a 60-second owner
 token with OWNER_SIGNING_SECRET and sends INTERNAL_API_KEY (both read from .env).
 The owner is PF_OWNER_ID if set, else the single user_id found in `transactions`.
 Prints: description | category | confidence | reasoning (truncated) | tool count
+
+A row passes when the category matches, the agent called at least one tool, and it
+finished by itself. A run cut off at the step limit stops the script, so a looping
+agent does not keep spending quota. Exit code is 0 only when every row passes.
+The repeated-tool-failure case needs a fake model: tests/test_categorizer_agent.py.
 """
 import argparse
 import asyncio
 import hashlib
 import hmac
+import sys
 import time
 
 import httpx
@@ -30,7 +36,7 @@ TEST_TRANSACTIONS = [
     {"description": "Monthly salary payment", "wallet": "BCA",
      "amount_idr": 8000000, "expected": "Salary"},
     {"description": "Electricity bill payment", "wallet": "BCA",
-     "amount_idr": 300000, "expected": "Bill"},
+     "amount_idr": 300000, "expected": "Electricity"},
     {"description": "Food and drinks purchase", "wallet": "BCA",
      "amount_idr": 500000, "expected": "Food"},
     {"description": "KTA installment payment", "wallet": "BCA",
@@ -64,7 +70,7 @@ def auth_headers(owner_id: str) -> dict[str, str]:
 REQUEST_TIMEOUT_S = 30.0
 
 
-async def main(pace: float) -> None:
+async def main(pace: float) -> int:
     passed = 0
     owner_id = str(await resolve_owner_id(settings.database_url))
     async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT_S) as client:
@@ -106,20 +112,26 @@ async def main(pace: float) -> None:
             elapsed = time.perf_counter() - t0
             r = resp.json()
 
-            ok = r["category"] == tx["expected"]
+            ok = (r["category"] == tx["expected"] and r["tool_calls_count"] >= 1
+                  and not r["hit_step_limit"])
             passed += ok
             print(f"\n{'-' * 70}")
             print(f"  Description : {tx['description']}")
             print(f"  Expected    : {tx['expected']}")
-            print(f"  Got         : {r['category']}  {'OK' if ok else 'MISMATCH'}"
+            print(f"  Got         : {r['category']}  {'OK' if ok else 'FAIL'}"
                   f"  (confidence={r['confidence']:.2f})")
             print(f"  Reasoning   : {r['reasoning'][:120]}...")
             print(f"  Tool calls  : {r['tool_calls_count']}    Latency: {elapsed:.2f}s")
+            if r["hit_step_limit"]:
+                print("  STUCK: the agent hit its step limit and the answer was forced.")
+                print("\nStopping - fix the loop before spending more quota.")
+                break
 
-    print(f"\n{'=' * 70}\n  {passed}/{len(TEST_TRANSACTIONS)} correct")
+    print(f"\n{'=' * 70}\n  {passed}/{len(TEST_TRANSACTIONS)} passed")
+    return 0 if passed == len(TEST_TRANSACTIONS) else 1
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Categorizer agent smoke test")
     parser.add_argument("--pace", type=float, default=0.0, help="Seconds to wait between transactions")
-    asyncio.run(main(parser.parse_args().pace))
+    sys.exit(asyncio.run(main(parser.parse_args().pace)))
