@@ -278,6 +278,19 @@ What changed:
 - **Citations** are `[n]` markers on both paths. The model no longer sees database ids.
 - **The evals and the backfill script** pass `owner_id` again and need no wrapper.
 
+**Rerun on real data (2026-12-20).** The owner re-imported the spreadsheet: 4,458 transactions
+(2024-01-01 to 2026-12-01, 45 categories), all embedded again. Same model and judge as above.
+
+| Metric | Result |
+|---|---|
+| Numeric exact-match / routing | 10/10 (target ≥ 9/10), 11/11 |
+| End-to-end `/ask` latency, median of the 11 numeric questions | 2,282 ms |
+| RAGAS faithfulness | **0.943** (target ≥ 0.80): 0.71 on the food total, 1.00 on the other four |
+| `/ask/stream` verified-rate, lookup questions | 9/10, no errors. The unverified one asks about a loan instalment, matched no rows and was refused |
+| Coffee, empty-period and no-data questions | zero with no sources; the chat shows its "no relevant transaction" text |
+
+The lookup questions are not the set used on 2026-12-19, so the verified-rates are not like for like.
+
 **The transferable pattern:** money rides in the response/`done` payload (`total_idr`, straight from
 SQL); the prose is decoration. Even a disobedient narration ("Rp 999.999") cannot corrupt what the
 UI renders, because the UI reads the payload field — the trust boundary is structural, not a prompt
