@@ -4,7 +4,6 @@ import logging
 from contextlib import asynccontextmanager
 import datetime
 import json
-import re
 import secrets
 import uuid
 
@@ -22,7 +21,9 @@ from app.models import HealthResponse, ParseImageRequest, ParseRequest, ParseRes
 from app.services.embedder import EmbeddingService, EmbedItem as EmbedItemInternal
 from app.services.retriever import RetrievalService
 from app.services.reranker import RerankerService
-from app.services.answerer import AnswerService, SYSTEM_PROMPT, NARRATE_PROMPT, _format_context
+from app.services.answerer import (
+    NARRATE_PROMPT, SYSTEM_PROMPT, AnswerService, check_markers, lookup_contexts, lookup_prompt, narration_prompt,
+)
 from app.services.query_planner import QueryPlanner
 from app.services.aggregator import AggregationService
 from app.services.followup_suggester import FollowUpSuggester
@@ -548,7 +549,7 @@ async def ask_stream(
     A temperature-0 planner classifies intent first, then the stream splits:
       aggregate → SQL total computed FIRST, sent in `metadata` + `done` as `total_idr`;
                   the LLM only narrates the number, so the prose can never define it.
-      lookup    → retrieve→rerank→cite funnel; tokens are buffered WHILE forwarded
+      lookup    → SQL-sorted rows for superlatives, else retrieve→rerank; tokens are buffered WHILE forwarded
                   (zero TTFT cost), then `[n]` markers are validated post-stream.
 
     Event protocol:
@@ -587,11 +588,7 @@ async def ask_stream(
                  "total_idr": total_idr, "count": agg.count})}
 
             flag_context_rows(agg.rows)
-            user_prompt = (
-                f"VERIFIED TOTAL: Rp {agg.total_idr:,.0f} from {agg.count} transactions\n"
-                f"Filters: categories={plan.categories} {plan.date_from}..{plan.date_to} flow={plan.flow}\n"
-                f"Largest rows:\n{_format_context(agg.rows)}\n\nQuestion: {request.query}"
-            )
+            user_prompt = narration_prompt(plan, agg, request.query)
             narration: list[str] = []
             try:
                 async for token in app.state.provider.stream_generate(NARRATE_PROMPT, user_prompt):
@@ -614,21 +611,10 @@ async def ask_stream(
                 {"confident": True, "verified": True, "intent": "aggregate", "total_idr": total_idr})}
             return
 
-        # ── lookup: PART 1 funnel + planner-extracted filters ─────────────────
-        category = request.category or (plan.categories[0] if plan.categories else None)
-        date_from = request.date_from or plan.date_from
-        date_to = request.date_to or plan.date_to
-
-        candidates = await app.state.retriever.search(
-            query=request.query, top_k=10,
-            category=category, account=request.account,
-            date_from=date_from, date_to=date_to,
-            # search_mode intentionally omitted — the Ch6 eval measured "vector"
-            # (the default) beating "hybrid" on this corpus; see advanced-rag-notes.md
-            owner_id=owner_id,
-        )
-        contexts = await app.state.reranker.rerank(
-            request.query, candidates, top_k=request.top_k or 3
+        # ── lookup: SQL order for superlatives, the PART 1 funnel for the rest ──
+        contexts = await lookup_contexts(
+            request, plan, owner_id=owner_id, retriever=app.state.retriever,
+            reranker=app.state.reranker, aggregator=app.state.aggregator,
         )
 
         if not contexts:
@@ -641,10 +627,7 @@ async def ask_stream(
             {"contexts": _context_payload(contexts), "intent": "lookup"})}
 
         flag_context_rows(contexts)
-        user_prompt = (
-            f"Context transactions:\n{_format_context(contexts)}\n\n"
-            f"Question: {request.query}"
-        )
+        user_prompt = lookup_prompt(plan, contexts, request.query)
 
         # Buffer WHILE forwarding — the guard costs zero time-to-first-token.
         buffer: list[str] = []
@@ -667,11 +650,7 @@ async def ask_stream(
             logger.warning("lookup stream leaked the prompt scaffold: ending with output_flagged")
             yield {"event": "error", "data": json.dumps({"detail": "output_flagged"})}
             return
-        markers = {int(m) for m in re.findall(r"\[(\d+)\]", text)}
-        valid = set(range(1, len(contexts) + 1))
-        verified = bool(markers) and markers <= valid
-        if markers - valid:
-            logger.warning("stream cited unknown markers %s — flagged unverified", markers - valid)
+        _, verified = check_markers(text, len(contexts))
 
         yield {"event": "done", "data": json.dumps(
             {"confident": True, "verified": verified, "intent": "lookup"})}

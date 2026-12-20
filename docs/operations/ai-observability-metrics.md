@@ -197,20 +197,99 @@ harness with its own independent SQL — never asserted against `AggregationServ
 and matched on integer rupiah (money is right or wrong; there is no "close"). Run:
 `PYTHONPATH=. python evals/eval_numeric_accuracy.py`.
 
-> **⏳ Live measurement pending (2026-07-09).** Code + unit tests are complete and green
-> (`test_query_planner.py`, `test_aggregator.py`, `test_answerer.py`, `test_streaming.py` — 25
-> passed, no real LLM/DB). The before/after numeric run, planner-latency p50, `/ask/stream`
-> verified-rate, and the Langfuse two-GENERATION-per-trace confirmation require the Supabase stack
-> up (unavailable in this session). Fill the numbers below on the next run with infra up.
+> **Live measurement (2026-12-19).** `claude-haiku-5-5` as planner and narrator, 4,458
+> transactions. The numeric question set was first re-pointed at this data.
+> `eval_numeric_accuracy.py`, `eval_faithfulness.py` and `scripts/backfill_embeddings.py` no longer
+> match the services (they do not pass `owner_id`), so each ran through a temporary wrapper that
+> supplies it.
 
 | Metric | Value | Notes |
 |--------|-------|-------|
-| Numeric exact-match (before) | _pending_ | expect ~0/10 — the pinned baseline (STEP 0) |
-| Numeric exact-match (after) | _pending_ | target ≥ 9/10 |
-| Routing correct (intent) | _pending_ | 11/11 expected incl. the lookup control |
-| Planner latency p50 | _pending_ | added cost of routing — expect ~300–600 ms (one Flash/Haiku-class call) |
-| `/ask/stream` verified-rate | _pending_ | share of lookup answers whose `[n]` markers all map to sent contexts |
-| RAGAS faithfulness (re-run) | _pending_ | should hold ≥ 0.90 — aggregate answers are now grounded by construction |
+| Numeric exact-match (before) | not measured | ~0/10 by construction: the lookup path returns no `total_idr`, and the old code was not run |
+| Numeric exact-match (after) | **9/10** | target ≥ 9/10 met; the miss is a planner error (defect 1) |
+| Routing correct (intent) | 10/11 | the same miss |
+| Planner latency p50 | 1,092 ms | n=11, range 816 to 2,135 ms; higher than the expected 300 to 600 ms |
+| `/ask/stream` verified-rate | 3/8 (38%) | 10 lookup-style questions, of which 2 failed with `planner_failed` |
+| RAGAS faithfulness (re-run) | **0.583** (was 0.900) | below the 0.80 target; not like for like, see below |
+
+One `POST /ask` trace in Langfuse shows two GENERATION observations (planner, then narration), as
+designed.
+
+Per question (amounts left out on purpose, because they are the owner's real figures):
+
+| Question id | Routed as | Result | Latency |
+|---|---|---|---|
+| `food-mar-2025` | aggregate | exact | 3,561 ms |
+| `bill-jul-2025` | aggregate | exact | 2,781 ms |
+| `loan-repayment-may-2025` | error | **fail** | 1,006 ms |
+| `emergency-fund-jan-mar-2024` | aggregate | exact | 2,349 ms |
+| `salary-year-2025` | aggregate | exact | 2,762 ms |
+| `salary-aug-2025-single-row` | aggregate | exact | 2,121 ms |
+| `all-spending-sep-2025-no-category` | aggregate | exact | 2,687 ms |
+| `food-year-2025-english` | aggregate | exact | 2,155 ms |
+| `bill-apr-2023-before-data-starts` | aggregate | exact (empty) | 1,057 ms |
+| `groceries-last-month-relative` | aggregate | exact | 2,793 ms |
+| `lookup-loan-last` (routing control) | lookup | routed correctly | 4,077 ms |
+
+**Why faithfulness fell** (judge: `gpt-4o-mini`; the 0.900 run used Gemini, before the router, on
+earlier data):
+
+- The two aggregate answers scored 0.25 and 0.00. The judge sees only the top 5 rows as context, so
+  the SQL total and row count in the narration count as unsupported. The food total and row count
+  match SQL.
+- The coffee question is a real miss. There is no coffee category, the planner mapped it to `Food`,
+  and the response carried the whole Food total as `total_idr` with `verified: true`. Only the prose
+  says it is not specific to coffee.
+- "Biggest expense in March 2025" (0.67) is wrong. It picked a small transfer fee from the 3 rows
+  that retrieval returned, while that month has far larger debits. On `/ask/stream` the same
+  question came back `verified: true`, which only means the markers were valid.
+- Both 1.00 scores were treated as refusals. The PLN answer did state figures, but it returned no
+  citations, so it was never judged.
+
+**Defects found** (fixed the same day, see the next section)
+
+1. `PLAN_SCHEMA` in `query_planner.py` marks `flow` as `"nullable": True`, which is not JSON Schema.
+   Haiku 5.5 sends the string `"null"`, `QueryPlan` rejects it and the request fails (1 of 11
+   numeric questions, 2 of 10 streamed lookups).
+2. All 5 unverified streamed answers cite database ids such as `[52904]` instead of context markers
+   such as `[1]`. The lookup prompt was written for the JSON path.
+
+**After the fixes (2026-12-19, synthetic data).** The local database was emptied by another
+repository's test suite at 20:57 that day, so the rerun used 934 made-up transactions in 15
+categories in a throwaway Postgres. These numbers show that the fixes work. They are not comparable
+with the table above, and the run on real data is still to be done.
+
+| Metric | Result |
+|---|---|
+| Numeric exact-match / routing | 10/10, 11/11 |
+| Planner, 17 questions × 5 repeats | 85/85 plans as expected |
+| "Biggest" and "last time" questions, first row against SQL | 9/9 |
+| `/ask/stream` verified-rate | 14/14, no errors |
+| RAGAS faithfulness | 0.914 (the judge now sees the full context the narrator got) |
+| Categorizer agent (`scripts/test_agent.py`) | 4/5 (`Electricity` against the expected `Bill`) |
+
+What changed:
+
+- **Optional planner fields** are left out instead of null, and `QueryPlan` reads the word `"null"` as none.
+- **Narrow questions** ("kopi") use a new `keywords` filter on the transaction text. The answer names
+  the words it matched, so a shop whose name lacks them is not counted. An invented category becomes
+  a keyword instead of silently dropping the filter.
+- **Superlatives** use a new `sort` field, and SQL orders every matching row.
+- **Citations** are `[n]` markers on both paths. The model no longer sees database ids.
+- **The evals and the backfill script** pass `owner_id` again and need no wrapper.
+
+**Rerun on real data (2026-12-20).** The owner re-imported the spreadsheet: 4,458 transactions
+(2024-01-01 to 2026-12-01, 45 categories), all embedded again. Same model and judge as above.
+
+| Metric | Result |
+|---|---|
+| Numeric exact-match / routing | 10/10 (target ≥ 9/10), 11/11 |
+| End-to-end `/ask` latency, median of the 11 numeric questions | 2,282 ms |
+| RAGAS faithfulness | **0.943** (target ≥ 0.80): 0.71 on the food total, 1.00 on the other four |
+| `/ask/stream` verified-rate, lookup questions | 9/10, no errors. The unverified one asks about a loan instalment, matched no rows and was refused |
+| Coffee, empty-period and no-data questions | zero with no sources; the chat shows its "no relevant transaction" text |
+
+The lookup questions are not the set used on 2026-12-19, so the verified-rates are not like for like.
 
 **The transferable pattern:** money rides in the response/`done` payload (`total_idr`, straight from
 SQL); the prose is decoration. Even a disobedient narration ("Rp 999.999") cannot corrupt what the

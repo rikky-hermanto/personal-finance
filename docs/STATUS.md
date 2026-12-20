@@ -1,7 +1,7 @@
 # Project Status
 
 > **Code reviewed:** 2026-10-08 (Asia/Makassar)
-> **Updated:** 2026-10-31 — PF-153 (Monthly Harvest) accepted and merged locally. 2026-10-16 — PF-S08/S09 (sign-in and owner-only data) and PF-S15 (owner-scoped AI chat, RAG, advisor and categorizer agent) are done and accepted by the owner. Sections on auth, chat and agents below reflect that; the rest is still the 2026-10-08 review.
+> **Updated:** 2026-12-20 — AI learning track statuses reconciled (PF-AI005-PART2, PF-AI009, PF-AI010). 2026-10-31 — PF-153 (Monthly Harvest) accepted and merged locally. 2026-10-16 — PF-S08/S09 (sign-in and owner-only data) and PF-S15 (owner-scoped AI chat, RAG, advisor and categorizer agent) are done and accepted by the owner. Sections on auth, chat and agents below reflect that; the rest is still the 2026-10-08 review.
 > Current implementation reference. “Implemented” means source and wiring exist; it does not mean deployed, live-tested today, or production-ready. Historical results retain their original dates.
 
 ## Current phase
@@ -35,11 +35,13 @@ The latest recorded feature before that was **PF-141 — opt-in Jev residual cat
 - **Extraction:** Gemini or Anthropic through the provider factory; PDF text via PyMuPDF, image vision, structured extraction. BCA CSV, NeoBank PDF and standard CSV have deterministic parsers. Unmatched readable PDFs fall back to LLM extraction. No dedicated Wise+FX parser or YAML bank-profile loader exists.
 - **Superbank:** Python prompt/dispatch exist, but .NET `LlmPdfParser` sends `bankHint: null`. The specialized prompt requires a direct Python caller supplying `bank_hint`; normal bank detection does not select it.
 - **RAG (PF-AI003/003b/004):** embeddings, backfill, model-aware retrieval, local FlashRank reranking and grounded `/ask` exist. Embeddings default to Gemini; OpenAI is selectable independently of generation. Each transaction is the indexed unit. Chunking helpers exist; statement-level sentence-window retrieval and auto-merging are deferred.
-- **Streaming / routing (PF-AI005 + PART2):** `/ask/stream` routes aggregates to parameterized SQL SUM/COUNT and lookups to vector retrieval/reranking. Arithmetic uses Decimal; existing responses still convert money to JSON numbers. Citation-marker checks do not prove every sentence true. Formal numeric evaluation remains deferred in the July 14 record after quota exhaustion; current quota was not rechecked.
+- **Streaming / routing (PF-AI005 + PART2):** `/ask/stream` routes aggregates to parameterized SQL SUM/COUNT and lookups to vector retrieval/reranking. Arithmetic uses Decimal; existing responses still convert money to JSON numbers. Citation-marker checks do not prove every sentence true. Measured 2026-12-20 on `claude-haiku-5-5` and real data: numeric 10/10, faithfulness 0.943, `/ask/stream` verified 9/10. PART2 is done.
 - **Hybrid retrieval (PF-AI006):** vector, PostgreSQL full-text (`bm25` mode name), and RRF hybrid modes exist. Recorded July 24 benchmark favored vector (MRR@5 0.771 vs hybrid 0.750); coded default remains vector. This is corpus-specific historical evidence.
-- **Categorizer agent (PF-AI007):** separate `/categorize-agent` endpoint with smolagents rules/history/vocabulary tools. Does not replace upload categorization. Since PF-S15 each request binds the caller's own rules (private rules over shared presets), categories and owner-scoped similarity search, and gets a fresh agent. Gated by `AI_AGENTS_ENABLED`; internal only, with no .NET or UI caller. The PF-AI007 plan remains in progress with partial, quota-limited live smoke evidence.
+- **Categorizer agent (PF-AI007):** separate `/categorize-agent` endpoint with smolagents rules/history/vocabulary tools. Does not replace upload categorization. Since PF-S15 each request binds the caller's own rules (private rules over shared presets), categories and owner-scoped similarity search, and gets a fresh agent. Gated by `AI_AGENTS_ENABLED`; internal only, with no .NET or UI caller. The PF-AI007 plan remains in progress: the 2026-12-19 smoke test on `claude-haiku-5-5` scored 4/5 on synthetic data after a parser fix, against a 5/5 criterion.
 - **Financial advisor (PF-AI008):** separate `/advisor` LangGraph endpoint, four .NET-backed tools, process-memory sessions, bounded calls/timeouts and fallback. Since PF-S15 it is reached through `POST /api/chat/advisor` (gated by `AiChat:AgentsEnabled` and `AI_AGENTS_ENABLED`); its tools call the API with the caller's own token and its memory is keyed by user plus session. No UI calls it yet. On Gemini 3 models it returns its fallback reply, because the installed `langchain-google-genai` drops thought signatures. Closed by user acceptance September 15; second-turn/scenario/visual dashboard checks were deferred. Requested dates enter prompts rather than structured tool filters.
 - **Categorization evaluator (PF-AI008b):** implemented with recorded August 5 baseline in `services/ai-service/evals/results/20260805-categorize-eval.md`; its plan says Done despite the old board's To Do entry.
+- **AI security (PF-AI009, PF-157):** input scanner, spotlighting of retrieved data, output guard and PII masking on the chat paths, with an injection eval and a [threat model](operations/ai-threat-model.md).
+- **MCP server (PF-AI010):** mounted on the AI service and merged; not yet tested from a real MCP client.
 - **Jev (PF-141):** independent opt-in `/categorize` backend, closed vocabulary, explicit threshold, abstention, bounded timeout and .NET rule-seeding guard. Never allows automatic Jev rule creation. A versioned evaluator with 100 held-out cases plus 20 tuning cases exists; live evaluation, calibrated threshold, rollout and savings evidence remain pending. Bulk preview Suggest and agent endpoint are unaffected.
 
 ## Ingestion boundaries
@@ -66,14 +68,14 @@ Development uses Supabase CLI (Postgres 17, API 54321, DB 54322, Studio 54323). 
 
 ## Remaining scope
 
-- AI security/governance and deployment work (PF-AI009/012) remain planned. Authentication and per-user isolation are done locally (PF-S08/S09, PF-S15); public signup and the cloud rollout are not.
+- Deployment work (PF-AI012) remains planned. Authentication and per-user isolation are done locally (PF-S08/S09, PF-S15); public signup and the cloud rollout are not.
 - PF-S15 follow-ups: decimal chat totals end to end (FIN-01), the advisor on Gemini 3, the API-to-AI keep-alive race, agent stdout logging, and checking the agent's category against the caller's vocabulary.
 - Durable webhook extraction and upload-status realtime completion (PF-S11/S12).
 - Trading Desk Pre-Trade/Journal and gated trade-plan persistence (PF-134), deferred risk rules (PF-135).
-- Formal numeric evaluation, remaining agent/advisor live checks, Jev evaluation/promotion.
+- Remaining agent/advisor live checks, Jev evaluation/promotion.
 - Dedicated Wise+FX parser, YAML bank profiles, statement-level sentence-window/auto-merging retrieval.
 - Full bills/subscription management, savings-goal workflows, debt repayment management, general reporting, standalone FIRE/passive-income/estate/succession/tax planning. Existing liabilities, insights and Journey indicators cover only parts of these domains.
-- MCP is the next recorded learning milestone; no application MCP server is implemented in reviewed service code.
+- MCP follow-ups (PF-AI010): the manual Claude Desktop test, and `get_pyramid_scores`, which calls `/api/journey/scores` although the API serves no such route.
 
 ## Current debt and verification limits
 

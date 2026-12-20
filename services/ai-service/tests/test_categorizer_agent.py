@@ -59,6 +59,18 @@ def test_parse_result_survives_non_numeric_confidence():
     assert _parse_result(raw_bad).confidence == pytest.approx(0.5)
 
 
+@pytest.mark.parametrize("raw", [
+    "**Category: Food**\n**Confidence: 0.7**\n**Reasoning: history match**",
+    "**CATEGORY:** Food\n**CONFIDENCE:** 0.7\n**REASONING:** history match",
+    "CATEGORY: `Food`\nCONFIDENCE: `0.7`\nREASONING: history match",
+])
+def test_parse_result_strips_markdown_around_the_value(use_categories, raw):
+    # `**Category: Food**` became "Food**", failed the vocabulary check and turned into Other (2026-12-19).
+    use_categories(["Food", "Loan Repayment"])
+    result = _parse_result(raw)
+    assert (result.category, result.confidence, result.reasoning) == ("Food", 0.7, "history match")
+
+
 def test_parse_result_scans_prose_when_model_ignores_the_format(use_categories):
     # Reproduces the live 2026-08-08 smoke-test failure: the model answered in
     # prose instead of the demanded `CATEGORY:` line for 3 of 5 transactions.

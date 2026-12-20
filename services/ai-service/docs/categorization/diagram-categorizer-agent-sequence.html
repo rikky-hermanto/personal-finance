@@ -83,7 +83,7 @@
 </style>
 </head>
 <body>
-<p class="code-status-note" style="font-size:12px;line-height:1.5;padding:8px 12px;margin:0;border-bottom:1px solid currentColor">Code review 2026-10-08: The smolagents endpoint/tools are implemented separately from import categorization. Live smoke validation remains partial in the original plan; this example does not establish a complete measured run. Diagram “live” labels mean implemented source, not verified runtime. <a href="../../STATUS.md">Current status</a>.</p>
+<p class="code-status-note" style="font-size:12px;line-height:1.5;padding:8px 12px;margin:0;border-bottom:1px solid currentColor">Code review 2026-10-08: The smolagents endpoint/tools are implemented separately from import categorization. Live smoke validation remains partial in the original plan; this example does not establish a complete measured run. Diagram “live” labels mean implemented source, not verified runtime. <a href="../../../../docs/STATUS.md">Current status</a>.</p>
 <div id="app">
 <header>
   <div>
@@ -119,7 +119,7 @@
   <code>tool_calls_count</code> is read from the agent's own <code>agent.memory.steps</code> — never hardcoded.</p>
   <div class="warn">⚠️ <strong>No frontend or .NET caller wired up yet</strong> — <code>POST /categorize-agent</code>
   is a fully standalone Python endpoint (confirmed in
-  <code>docs/architecture/sequences/diagram-transaction-categorizer-sequence.html</code>'s own footer warning),
+  <code>services/ai-service/docs/categorization/diagram-transaction-categorizer-sequence.html</code>'s own footer warning),
   so the "Caller" lane here is <code>scripts/test_agent.py</code> / curl, not a UI. Also:
   <code>instrument_smolagents()</code> does not exist on the installed smolagents 1.26.0 — the Observer spans
   shown here are the plan's documented fallback (manual Langfuse <code>as_type="agent"</code> /

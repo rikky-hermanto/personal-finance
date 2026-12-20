@@ -183,6 +183,18 @@ async def test_ask_stream_no_markers_is_unverified():
     assert done["verified"] is False
 
 
+@pytest.mark.anyio
+async def test_ask_stream_superlative_streams_the_sql_sorted_rows():
+    app.state.planner.plan = AsyncMock(return_value=QueryPlan(intent="lookup", flow="DB", sort="largest"))
+    app.state.aggregator.top_rows = AsyncMock(return_value=[_make_result(7)])
+
+    events = await _collect("what was my biggest expense in March 2025?")
+
+    app.state.retriever.search.assert_not_called()
+    assert _metadata_payload(events)["contexts"][0]["transaction_id"] == 7
+    assert _done_payload(events)["verified"] is True
+
+
 # ── STEP 4: aggregate path streams the SQL total, not model arithmetic ───────
 
 @pytest.mark.anyio

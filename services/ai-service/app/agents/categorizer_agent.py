@@ -141,15 +141,15 @@ def _parse_result(raw: str, tool_calls_count: int = 0) -> CategorizationResult:
 
     Line-exact `KEY: value` matching alone silently defaulted every prose-only
     answer to "Other" with no way to tell a genuine "uncertain" from a format
-    miss. Strip a leading run of `*` from parsed keys (models bold the label,
-    e.g. `**CATEGORY:** Bill`) and fall back to a vocabulary-checked prose scan
-    before giving up.
+    miss. Strip markdown from both sides of keys and values (models bold the label,
+    `**CATEGORY:** Bill`, or the whole line, `**Category: Food**`) and fall back to
+    a vocabulary-checked prose scan before giving up.
     """
     lines = {}
     for line in raw.strip().splitlines():
         if ":" in line:
             key, _, value = line.partition(":")
-            lines[key.strip("* ").upper()] = value.strip()
+            lines[key.strip("*` ").upper()] = value.strip("*` ")
     category = lines.get("CATEGORY") or _scan_prose_for_category(raw) or "Other"
     confidence = _safe_float(lines.get("CONFIDENCE", ""))
     canonical = _canonical_category(category)

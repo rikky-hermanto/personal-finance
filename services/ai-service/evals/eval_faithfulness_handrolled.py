@@ -20,7 +20,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-import asyncpg
 
 from app.config import settings
 from app.models import AskRequest
@@ -31,17 +30,8 @@ from app.services.answerer import AnswerService
 from app.services.query_planner import QueryPlanner
 from app.services.reranker import RerankerService
 from app.services.retriever import RetrievalService
+from evals.owner import load_categories, resolve_owner_id
 
-
-async def _load_categories(db_url: str) -> list[str]:
-    conn = await asyncpg.connect(db_url)
-    try:
-        rows = await conn.fetch(
-            "SELECT DISTINCT category FROM transactions WHERE category <> '' ORDER BY category"
-        )
-    finally:
-        await conn.close()
-    return [r["category"] for r in rows]
 
 QUESTIONS_FILE = Path(__file__).parent / "ask_questions.json"
 
@@ -76,13 +66,13 @@ VERIFY_SCHEMA = {
 }
 
 
-async def score_one(answerer: AnswerService, provider, question: dict) -> float:
+async def score_one(answerer: AnswerService, provider, question: dict, owner_id, categories: list[str]) -> float:
     request = AskRequest(
         query=question["query"],
         date_from=question.get("date_from"),
         date_to=question.get("date_to"),
     )
-    response = await answerer.ask(request)
+    response = await answerer.ask(request, owner_id=owner_id, categories=categories)
 
     print(f"  Answer: {response.answer[:120]}")
     print(f"  Citations: {len(response.citations)} | Confident: {response.confident}")
@@ -143,8 +133,9 @@ async def run() -> None:
         retriever, reranker, llm_provider,
         planner=QueryPlanner(provider=llm_provider),
         aggregator=AggregationService(db_url=settings.database_url),
-        categories=await _load_categories(settings.database_url),
     )
+    owner_id = await resolve_owner_id(settings.database_url)
+    categories = await load_categories(settings.database_url, owner_id)
 
     print(f"Provider : {settings.ai_provider} | Model: {settings.ai_model}")
     print(f"Judge    : same provider (self-preference caveat — see module docstring)")
@@ -154,7 +145,7 @@ async def run() -> None:
     scores = []
     for i, q in enumerate(questions, 1):
         print(f"\n[{i}/{len(questions)}] Q: {q['query']}")
-        score = await score_one(answerer, llm_provider, q)
+        score = await score_one(answerer, llm_provider, q, owner_id, categories)
         scores.append(score)
         print(f"  faithfulness = {score:.2f}")
 

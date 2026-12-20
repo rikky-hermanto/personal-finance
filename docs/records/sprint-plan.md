@@ -19,7 +19,7 @@
 
 Implemented under PF-AI003/003b/004/005/006: embeddings, pgvector storage, model-aware retrieval, optional full-text/hybrid modes, FlashRank reranking, grounded answers, SSE UI, SQL aggregate routing and transaction INSERT realtime notifications. Vector remains default after the recorded hybrid comparison.
 
-PF-AI005-PART2 code is complete; formal numeric evaluation/metrics remain deferred in its latest record. Sentence-window helpers exist, but statement-level indexing/retrieval and auto-merging remain deferred to PF-AI006-PART2.
+PF-AI005-PART2 is done; its numeric and faithfulness evals passed on real data on 2026-12-20. Sentence-window helpers exist, but statement-level indexing/retrieval and auto-merging remain deferred to PF-AI006-PART2.
 
 ## Sprint 3 — Agents
 

@@ -1,7 +1,7 @@
 # PF-AI003 — RAG Phase 1: Embeddings + Semantic Search
 
 > **Learning Phase:** Phase 1 · Week 3 of 12 · Day ~10 of 90
-> **Status:** IN PROGRESS
+> **Status:** ✅ Done (2026-06-15)
 > **Started:** 2026-06-06
 > **Pivot goal:** Close the "can you build a RAG pipeline?" gap — the #1 applied AI skill in current job descriptions. After this week, `POST /search { "query": "belanja makan Maret" }` returns the right transactions ranked by semantic similarity, with MRR measured. You can answer "how did you build your retrieval layer?" with numbers and a working endpoint.
 

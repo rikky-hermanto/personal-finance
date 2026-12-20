@@ -111,6 +111,48 @@ async def test_aggregate_returns_display_rows_as_search_results(mock_asyncpg):
 
 
 @pytest.mark.asyncio
+async def test_aggregate_keywords_filter_text_as_bound_patterns(mock_asyncpg):
+    service = AggregationService(db_url="postgresql://test")
+    plan = QueryPlan(intent="aggregate", keywords=["kopi", "air", "a.b+c"])
+
+    await service.aggregate(plan, owner_id=OWNER)
+
+    sql, *params = mock_asyncpg.fetchrow.call_args.args
+    assert "(t.description ~* ANY($2) OR t.remarks ~* ANY($2))" in sql
+    assert params[1] == [r"\mkopi", r"\mair\M", r"\ma\.b\+c"]
+    assert "kopi" not in sql
+
+
+@pytest.mark.asyncio
+async def test_aggregate_unusable_keywords_match_nothing_instead_of_everything(mock_asyncpg):
+    service = AggregationService(db_url="postgresql://test")
+
+    await service.aggregate(QueryPlan(intent="aggregate", keywords=["  ", "%"]), owner_id=OWNER)
+
+    sql, *params = mock_asyncpg.fetchrow.call_args.args
+    assert "~* ANY($2)" in sql
+    assert params[1] == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("sort, order", [
+    ("largest", "ORDER BY t.amount_idr DESC"), ("smallest", "ORDER BY t.amount_idr ASC"),
+    ("latest", "ORDER BY t.date DESC"), ("earliest", "ORDER BY t.date ASC"),
+])
+async def test_top_rows_orders_every_matching_row_in_sql(mock_asyncpg, sort, order):
+    service = AggregationService(db_url="postgresql://test")
+    plan = QueryPlan(intent="lookup", flow="DB", sort=sort, date_from="2025-03-01")
+
+    rows = await service.top_rows(plan, limit=3, account="BCA", owner_id=OWNER)
+
+    sql, *params = mock_asyncpg.fetch.call_args.args
+    assert order in sql and "LIMIT 3" in sql
+    assert "t.user_id = $1" in sql and "a.name ILIKE $3" in sql
+    assert params == [OWNER, "DB", "BCA", date(2025, 3, 1)]
+    assert rows[0].transaction_id == 1
+
+
+@pytest.mark.asyncio
 async def test_aggregate_closes_connection(mock_asyncpg):
     service = AggregationService(db_url="postgresql://test")
 

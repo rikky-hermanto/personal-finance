@@ -1,7 +1,7 @@
 # PF-AI005 PART 2 — Answer Accuracy: Query Routing, Deterministic Aggregation, Grounded Streaming
 
 > **Learning Phase:** Phase 2 · Chapter 5 addendum (PART 2 of 2) · Day ~42 of 90
-> **Status:** Code complete (2026-07-09) — recalibrated 2026-10-16 for the reset 2026 dataset; live eval + metrics pending only an LLM quota/paid tier (see [Recalibration](#recalibration-2026-10-16))
+> **Status:** ✅ Done (2026-12-20). Rerun on real data with `claude-haiku-5-5`: numeric 10/10, routing 11/11, faithfulness 0.943, `/ask/stream` verified 9/10. Details in [the metrics doc](../../../docs/operations/ai-observability-metrics.md#rag-answer-accuracy-pf-ai005-part-2--query-routing--deterministic-aggregation)
 > **Started:** 2026-07-08
 > **Planned from branch:** main
 > **Depends on:** PF-AI005 PART 1 (SSE streaming, `/ask/stream`, ChatPage) — shipped 2026-07-06
@@ -115,12 +115,12 @@ Chat answers about money must be **provably correct or explicitly unverified** �
   > Verification: `test_aggregate_total_comes_from_sql_not_prose` (answerer) and `test_ask_stream_aggregate_carries_sql_total_in_payload` (streaming) — provider mocked to say "Rp 999.999", payload still carries the SQL total.
 - [x] `/ask/stream` lookup path buffers the streamed text and validates `[n]` markers post-stream; `done` payload carries `{confident, verified, intent, total_idr?}`; a test where the mocked provider cites `[7]` (not in context) must yield `verified: false`
   > Verification: `test_ask_stream_unknown_marker_is_unverified` + `test_ask_stream_valid_marker_is_verified` + `test_ask_stream_no_markers_is_unverified` in [test_streaming.py](../../../services/ai-service/tests/test_streaming.py).
-- [ ] The failure class from 2026-07-08 is fixed on the current dataset (the original 2024 queries can no longer be replayed — that data was reset): an aggregate question returns exactly the SQL total (e.g. "pengeluaran makan bulan Juli 2026" → Rp 2,000,000, 2 rows); a question about a period or category with no rows (April 2026, "listrik") returns an honest zero/refusal instead of a fabricated figure; no answer ever displays sources unrelated to its claim
-  > Not met (live): correct by construction (aggregate → SQL `SUM`; sources come from the same filtered rows) and encoded as eval fixtures `food-jul-2026` / `bill-apr-2026-before-data-starts`; live confirmation pending the eval run (LLM quota). The original 2024 incident figures (43 rows, Rp 2,309,954) stay in the Introduction as history only.
+- [x] The failure class from 2026-07-08 is fixed on the current dataset (the original 2024 queries can no longer be replayed — that data was reset): an aggregate question returns exactly the SQL total (e.g. "pengeluaran makan bulan Juli 2026" → Rp 2,000,000, 2 rows); a question about a period or category with no rows (April 2026, "listrik") returns an honest zero/refusal instead of a fabricated figure; no answer ever displays sources unrelated to its claim
+  > Verification (2026-12-20, real data, 4,458 transactions): numeric eval 10/10 exact against SQL. Coffee in March 2025 (Indonesian and English), electricity in April 2023, PLN in February 2025 and rent in 2031 each returned zero with no sources. All sources shown across 16 streamed questions exist in the database and match their claim. A coffee purchase whose text lacks "kopi" or "coffee" is not counted. The 2026-12-19 run had failed on coffee (whole `Food` total); the keyword filter fixed it.
 - [x] [ChatPage.tsx](../../../apps/frontend/src/pages/ChatPage.tsx) — contexts stored per-message; sources rendered under their own message only; label distinguishes cited vs considered; stream errors show a visible message; `verified: false` answers show a badge
   > Verification: read the file — `Message.contexts` per-message, `sourceLabel()` distinguishes cited/considered, `⚠ tidak terverifikasi` badge on `verified === false`, error branch renders the failure text; `npm run build` + scoped eslint pass. Not visually verified (no live UI this session).
-- [ ] [eval_numeric_accuracy.py](../../../services/ai-service/evals/eval_numeric_accuracy.py) over [ask_numeric_questions.json](../../../services/ai-service/evals/ask_numeric_questions.json) (10 questions): **exact-match ≥ 9/10** on the aggregate set (was ~0/10 by design before); results recorded in [ai-observability-metrics.md](../../../docs/operations/ai-observability-metrics.md)
-  > Partial: harness + 10-aggregate/1-lookup question set created and import-verified; a pending-numbers section is scaffolded in the metrics doc. Fixtures re-pointed 2026-10-16 at the reset 2026 dataset (5 real categories). The ≥ 9/10 live run is blocked only by LLM quota (Gemini free-tier daily cap) — pending.
+- [x] [eval_numeric_accuracy.py](../../../services/ai-service/evals/eval_numeric_accuracy.py) over [ask_numeric_questions.json](../../../services/ai-service/evals/ask_numeric_questions.json) (10 questions): **exact-match ≥ 9/10** on the aggregate set (was ~0/10 by design before); results recorded in [ai-observability-metrics.md](../../../docs/operations/ai-observability-metrics.md)
+  > Verification (2026-12-19): **9/10**, routing 10/11, on questions re-pointed at the current data. The miss is the planner sending `flow: "null"`. The harness ran through a temporary wrapper because it did not pass `owner_id`; both are fixed since.
 - [x] All new services Langfuse-visible (planner + narration calls appear as GENERATION observations — free via the existing provider abstraction)
   > Verification: `QueryPlanner.plan` calls `provider.generate_json` and the narration calls `generate_json`/`stream_generate` — all three wrap `langfuse.start_observation(as_type="generation")` in [gemini.py](../../../services/ai-service/app/providers/gemini.py). Tracing is structural (zero new code); live dashboard confirmation pending infra.
 - [x] `pytest` green: `test_query_planner.py`, `test_aggregator.py`, updated `test_streaming.py`, `test_answerer.py` — no real LLM/DB calls in unit tests
@@ -625,9 +625,13 @@ rupiah: money is right or it's wrong; there is no 'close'.
 
 Run before STEP 4 lands (expect ~0/9 numeric — the pinned baseline) and after (target ≥ 9/10 incl. the routing control). Failures are diagnostic: a planner mis-extraction (wrong month) fails differently than a narration disobedience (payload right, prose wrong — still a pass numerically, note it separately).
 
-### [!] STEP 8 — Record metrics, close the loop
+### [x] STEP 8 — Record metrics, close the loop
 
 > **Skipped (partial), now explicitly deferred (2026-07-14):** The recordable-without-infra parts are done — a "RAG Answer Accuracy (PF-AI005 PART 2)" section was added to [ai-observability-metrics.md](../../../docs/operations/ai-observability-metrics.md) with the before/after design, the by-construction ~0/10 baseline, the ≥ 9/10 target, and a pending-numbers table; the [BOARD.md](../../BOARD.md) row was updated. **No longer an infra problem** — Supabase was confirmed up and the eval retried live 2026-07-14; it still hit Gemini's `GenerateRequestsPerDayPerProjectPerModel-FreeTier` daily cap (20/day, `gemini-2.5-flash`). **Deferred pending a paid-tier subscription** — numeric exact-match before/after, planner-latency p50, `/ask/stream` verified-rate, the Langfuse two-GENERATION-per-trace confirmation, and the `eval_faithfulness.py` re-run all resume then (both faithfulness harnesses already updated to the new constructor so they run cleanly once unblocked). `/mentor log` left as a user follow-up.
+>
+> **2026-12-19:** items 1 to 3 below were run on the Anthropic paid tier. The numbers are in the metrics doc; the "before" figure was not measured. Faithfulness fell from 0.900 to 0.583, so it did not "hold or rise". `/mentor log` is still open.
+>
+> **2026-12-20:** rerun on real data passed, and `/mentor log` was written.
 
 1. [ai-observability-metrics.md](../../../docs/operations/ai-observability-metrics.md): numeric exact-match before/after table, planner latency p50 (the added cost of routing — expect ~300–600 ms), `/ask/stream` verified-rate.
 2. Confirm Langfuse shows the planner call + narration call as separate GENERATION observations per `/ask` trace (zero new tracing code — same PF-AI001 rails; note the per-question cost now includes one extra small call).
@@ -779,6 +783,8 @@ The database was reset and now holds only the owner's 24 transactions (2026-05-0
 - Infra is no longer a blocker (Supabase is up). The only remaining blocker is LLM quota: the Gemini free tier allows 20 requests/day on `gemini-2.5-flash`, and the eval spends two calls per question (planner + narration), so 11 questions need about 22 calls.
 
 **Known weak spots of the new set:** with 24 rows the totals are small and several months repeat the same amounts, so a wrong-month plan could still pass by coincidence (Food & Drinks is Rp 1,000,000 in both May and June). The fixtures avoid that by asking about distinguishable periods (July Food = Rp 2,000,000, Salary and Loan across months), but this is a weaker discriminator than the old 43-row month. If the eval ever needs a harder test, seed a separate synthetic dataset in a throwaway schema instead of reusing owner data.
+
+**2026-12-19:** the database now holds 4,458 transactions (2024-01-01 → 2026-12-01, 47 categories), so the two paragraphs above about 24 rows are out of date. The numeric questions were rewritten for this data, `transaction_embeddings` was filled, and the steps below were run.
 
 **What to do next (in order)**
 1. Resolve quota: wait for the daily reset, or set `ANTHROPIC_API_KEY` and run with the Anthropic provider, or enable Gemini billing.

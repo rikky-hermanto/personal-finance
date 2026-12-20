@@ -3,7 +3,7 @@
 Operational guide for the PF-AI003/PF-AI003b retrieval pipeline: embedding transactions, backfilling, semantic search, and running the MRR@5 benchmark.
 
 > **What this covers:** the `transaction_embeddings` pipeline — `EMBEDDING_PROVIDER` (OpenAI or Gemini) → pgvector cosine search.
-> Extraction (PDF/image → transactions) is a separate flow — see [LLM-endpoint-test.md](LLM-endpoint-test.md).
+> Extraction (PDF/image → transactions) is a separate flow — see [LLM-endpoint-test.md](../LLM-endpoint-test.md).
 
 ---
 
@@ -37,7 +37,7 @@ query text ──► RetrievalService.search()  ──► ranked SearchResult[]
 | Venv installed | `openai`, `google-genai`, `asyncpg`, `pgvector` deps | `pip install -e ".[dev]"` |
 | Transactions exist in DB | Nothing to embed otherwise | Supabase Studio → `transactions` |
 
-`services/ai-service/.env` keys used by this pipeline (see [app/config.py](../app/config.py)):
+`services/ai-service/.env` keys used by this pipeline (see [app/config.py](../../app/config.py)):
 
 ```ini
 # Gemini (default — same key as AI_PROVIDER=gemini)
@@ -162,7 +162,7 @@ The **Provider / Model** header line makes MRR@5 numbers attributable to a speci
 
 ## Step 5 — Log the numbers
 
-Record MRR@5 + p50/p95 latency in [docs/operations/ai-observability-metrics.md](../../../docs/operations/ai-observability-metrics.md):
+Record MRR@5 + p50/p95 latency in [docs/operations/ai-observability-metrics.md](../../../../docs/operations/ai-observability-metrics.md):
 
 - Provider + model name
 - MRR@5 (macro avg)
@@ -251,8 +251,8 @@ Returns ranked `SearchResult[]` with `transaction_id`, `description`, `wallet`, 
 
 ## Related docs
 
-- [LLM-endpoint-test.md](LLM-endpoint-test.md) — extraction endpoint testing
-- [langfuse-integration.md](langfuse-integration.md) — AI cost/latency tracing
-- [evals/README.md](../evals/README.md) — embedding mental model + eval harness notes
-- [plans/done/learning/PF-AI003-rag-embeddings-retrieval.md](../../../plans/done/learning/PF-AI003-rag-embeddings-retrieval.md) — PF-AI003 build plan
-- [plans/done/learning/PF-AI003b-embedding-provider-toggle.md](../../../plans/done/learning/PF-AI003b-embedding-provider-toggle.md) — PF-AI003b provider toggle plan
+- [LLM-endpoint-test.md](../LLM-endpoint-test.md) — extraction endpoint testing
+- [langfuse-integration.md](../langfuse-integration.md) — AI cost/latency tracing
+- [evals/README.md](../../evals/README.md) — embedding mental model + eval harness notes
+- [plans/done/learning/PF-AI003-rag-embeddings-retrieval.md](../../../../plans/done/learning/PF-AI003-rag-embeddings-retrieval.md) — PF-AI003 build plan
+- [plans/done/learning/PF-AI003b-embedding-provider-toggle.md](../../../../plans/done/learning/PF-AI003b-embedding-provider-toggle.md) — PF-AI003b provider toggle plan

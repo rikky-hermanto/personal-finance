@@ -34,9 +34,9 @@ The entire path on one screen. Follow the numbers. The build + positioning layer
 | 2 | Ch2 | ✅ | **LLM eval harness** (golden sets, accuracy, faithfulness) | "How do you know it's correct?" — must exist before you can claim any RAG number | RAGAS docs · Promptfoo docs | [PF-AI002](../../plans/done/learning/PF-AI002-llm-evaluation-framework.md) |
 | 3 | Ch3 | ✅ | **Embeddings + vector search** | The retrieval foundation everything in RAG stands on | Google Cloud Skills Boost: *Vector Search and Embeddings* | [PF-AI003](../../plans/done/learning/PF-AI003-rag-embeddings-retrieval.md) · [PF-AI003b](../../plans/done/learning/PF-AI003b-embedding-provider-toggle.md) |
 | 4 | Ch3–4 | ✅ | **RAG core**: chunk → retrieve → re-rank → grounded generation | The #1 applied AI-Eng skill | Coursera (LlamaIndex): *RAG with LlamaIndex* · NVIDIA: *Building RAG Agents with LLMs* | [PF-AI004](../../plans/done/learning/PF-AI004-rag-reranking-generation.md) |
-| 5 | Ch5 | ✅ 🔄 | **Streaming (SSE)** — plus the answer-accuracy addendum (PF-AI005-PART2, in progress) | Production UX; cheap once RAG works | FastAPI docs (`StreamingResponse` / `sse-starlette`) | [PF-AI005](../../plans/done/learning/PF-AI005-streaming-sse-todo.md) · [PART2](../../plans/in-progress/learning/PF-AI005-PART2-answer-accuracy-todo.md) |
+| 5 | Ch5 | ✅ | **Streaming (SSE)** — plus the answer-accuracy addendum (PF-AI005-PART2) | Production UX; cheap once RAG works | FastAPI docs (`StreamingResponse` / `sse-starlette`) | [PF-AI005](../../plans/done/learning/PF-AI005-streaming-sse-todo.md) · [PART2](../../plans/done/learning/PF-AI005-PART2-answer-accuracy-todo.md) |
 | 6 | Ch6 | ✅ | **Advanced RAG**: hybrid search (shipped and measured; vector won). Sentence-window + auto-merging deferred (PF-AI006-PART2) | Squeeze accuracy; measure the lift on P@5 + faithfulness (MRR is already saturated) | Google Cloud / LlamaIndex courses (advanced sections) | [PF-AI006](../../plans/done/learning/PF-AI006-advanced-rag-patterns-todo.md) · [PART2 (cancelled)](../../plans/cancelled/learning/PF-AI006-PART2-sentence-window-automerging-todo.md) |
-| 7 | Ch7 | 🔄 | **Tool-calling agents** (smolagents) — code shipped, smoke gate at 2 of 5 | Smallest agent surface — grok the Thought-Action-Observation loop first | Hugging Face: *Agents Course* | [PF-AI007](../../plans/in-progress/learning/PF-AI007-tool-calling-agents-smolagents-todo.md) |
+| 7 | Ch7 | 🔄 | **Tool-calling agents** (smolagents) — code shipped, smoke gate at 4 of 5 on synthetic data (2026-12-19) | Smallest agent surface — grok the Thought-Action-Observation loop first | Hugging Face: *Agents Course* | [PF-AI007](../../plans/in-progress/learning/PF-AI007-tool-calling-agents-smolagents-todo.md) |
 | 8 | Ch8 | ✅ | **Stateful orchestration** (LangGraph) | State, routing, memory, error handling — "industrial smolagents" | LangGraph docs · Coursera (IBM): *RAG & Agentic AI* | [PF-AI008](../../plans/done/learning/PF-AI008-langgraph-financial-advisor.md) |
 | 9 | Ch8 | 🔄 | **Agent evaluation** — scenarios written, **never run** (deferred at PF-AI008 close) | Tool-call accuracy + trajectory — closes the "how do you eval an agent?" gap | RAGAS · HF Agents Course (eval units) | [PF-AI008](../../plans/done/learning/PF-AI008-langgraph-financial-advisor.md) · [PF-AI008b](../../plans/done/learning/PF-AI008b-categorization-eval-harness-todo.md) |
 | 12 | Ch9 | ✅ | **AI security + guardrails**: prompt injection, PII masking, input/output guards, threat model (PF-AI009) | AI chat runs on real data with no guard; guardrails appear in AI Eng JDs. **Runs before Ch10** | OWASP Top 10 for LLM Applications · Langfuse docs | [PF-AI009](../../plans/done/learning/PF-AI009-ai-security-governance-todo.md) |
@@ -93,7 +93,7 @@ API setup, system-prompt design, few-shot formatting, multimodal inputs (text, i
 
 ## The Application Layer (RAG, Evals & Observability) — Chapters 1–6
 
-**Status:** ✅ Chapters 1–6 shipped and measured (as of 2026-10-17). One open addendum: PF-AI005-PART2 (numeric answer accuracy). Its questions were rewritten for the 2026 data, and the eval is waiting on LLM quota.
+**Status:** ✅ Chapters 1–6 shipped and measured (as of 2026-10-17). The PF-AI005-PART2 addendum (numeric answer accuracy) closed on 2026-12-20: numeric 10/10 and faithfulness 0.943 on real data.
 
 You're going to give an LLM access to your own data (RAG) **and** instrument the whole loop so every claim is a measured number. The order is forced by one rule: **install the measuring tools before the thing you measure.** So observability and the eval harness come first (a few hours each), then RAG is built on top — which means every chapter of RAG work produces a quotable metric ("extraction costs $X/doc at Yms p95", "faithfulness scores 0.90 on cited answers", "hybrid search lifted P@5 from X to Y") instead of a vibe.
 
@@ -125,7 +125,7 @@ The end-to-end pipeline: chunking strategies, top-K retrieval, re-ranking the ca
 **5. Streaming responses (SSE)** — *Chapter 5.*
 Server-sent events / async generators so the answer renders token-by-token. A production-UX *pattern*, not a feature — and cheap to add once RAG works. Same chapter: swap polling status for event-driven updates (Supabase Realtime).
 → *Resource:* **FastAPI docs** — `StreamingResponse` / `sse-starlette`.
-→ *Plan:* [PF-AI005](../../plans/done/learning/PF-AI005-streaming-sse-todo.md) · [PART2](../../plans/in-progress/learning/PF-AI005-PART2-answer-accuracy-todo.md)
+→ *Plan:* [PF-AI005](../../plans/done/learning/PF-AI005-streaming-sse-todo.md) · [PART2](../../plans/done/learning/PF-AI005-PART2-answer-accuracy-todo.md)
 
 **6. Advanced RAG: hybrid search, sentence-window, auto-merging** — *Chapter 6.*
 Three accuracy techniques, each benchmarked with the harness from #2 — but **not on MRR@5.** The Chapter-3 baseline is already saturated at 1.000, so there is no MRR headroom to show. The real levers, straight from the Chapter 3–4 findings:
@@ -156,7 +156,7 @@ Hybrid search (pgvector + Postgres `tsvector`) directly targets the terse bank-c
 
 ## The Specialization Layer (Agents & Orchestration) — Chapters 7, 8, 10 and 11
 
-**Status:** 🎯 Critical path — Chapters 7, 8, 10 and 11. The Tier 3 → Tier 4 jump. As of 2026-10-17: Ch8 ✅. Ch7 🔄 (code shipped, smoke test 2 of 5). Agent evaluation (#9) is 🔄 and **has never run**. Ch10 MCP ⏳ runs after Ch9.
+**Status:** 🎯 Critical path — Chapters 7, 8, 10 and 11. The Tier 3 → Tier 4 jump. As of 2026-12-20: Ch8 ✅. Ch7 🔄 (code shipped, smoke test 4 of 5 on synthetic data). Agent evaluation (#9) is 🔄 and **has never run**. Ch10 MCP server ✅ (your review checklist is still open).
 
 Move from reactive apps (answer a question) to agentic apps (take an action). The order is smallest-surface-first: tool-calling loops in smolagents (grok the Thought→Action→Observation cycle in a day), then LangGraph as "industrial smolagents" (state, routing, memory), then how to *evaluate* an agent, then MCP to expose your tools over a standard protocol. Everything you build here is logged to the Langfuse you installed in Chapter 1 — the traces are your demo material.
 
@@ -229,7 +229,7 @@ Until now everything ran locally, and you were the only user. This layer covers 
 **12. AI security + guardrails** — *Chapter 9 (PF-AI009). Runs before Chapter 10.*
 Red-team your own `/ask` and categorizer agent first, then add defences. Direct and indirect prompt injection (a poisoned transfer memo retrieved by RAG), spotlighting retrieved data so the model treats it as data, input and output guards that also work on streamed answers, PII masking (NIK, phone, account, email) before text reaches the LLM, and a threat-model doc. The target is to block at least 80% of attacks, reported separately on held-out attacks, with zero false alarms on 20 normal Indonesian queries.
 Why it jumps ahead of MCP: AI chat went live on real transactions on 2026-10-16, and an MCP server would add another untrusted entry point. Secure the existing surface before opening a new one.
-→ *Resources:* **OWASP Top 10 for LLM Applications** · Langfuse docs (tagging flagged requests) · sequence diagrams in `docs/architecture/sequences/diagram-ai-security-governance-sequence.html`.
+→ *Resources:* **OWASP Top 10 for LLM Applications** · Langfuse docs (tagging flagged requests) · sequence diagrams in `services/ai-service/docs/diagram-ai-security-governance-sequence.html`.
 → *Plan:* [PF-AI009](../../plans/done/learning/PF-AI009-ai-security-governance-todo.md)
 
 **13. Deployment + LLMOps** — *Chapter 12 (PF-AI012).*
@@ -370,7 +370,7 @@ The original 90-day clock ran out at Day 90 (~2026-08-24). This replaces it. The
 
 | Order | Chapter | Work | Plan | Target finish |
 |---|---|---|---|---|
-| 1 | Ch7 + #9 | Close the smoke test (5 of 5) and run the five agent scenarios; finish the PF-AI005-PART2 numeric eval | PF-AI007, PF-AI008 follow-up, PF-AI005-PART2 | 2026-10-24 |
+| 1 | Ch7 + #9 | Close the smoke test (4 of 5 on 2026-12-19) and run the five agent scenarios | PF-AI007, PF-AI008 follow-up | 2026-10-24 |
 | 2 | Ch9 | AI security + guardrails | PF-AI009 (Done 2026-10-21) | 2026-11-07 |
 | — | Ch13 (early) | Publish the eval-harness blog post, in parallel | `docs/ideas/blogs/` | 2026-11-07 |
 | 3 | Ch10–11 | MCP server + client, with the tool-design pass (#15), the human-in-the-loop approval step on the categorizer agent with a retry-safe write (#16), and the feedback loop (#18). Multi-agent stays a stretch | PF-AI010 (checklist section G2), PF-AI011 (#16), PF-AI011b (#18) | 2026-11-28 |
@@ -380,3 +380,5 @@ The original 90-day clock ran out at Day 90 (~2026-08-24). This replaces it. The
 | background | Ch14 | Python live coding without AI tools (#23), two 45-minute sessions a week | PF-AI014 Phase 1 | from 2026-11-10 |
 
 Dates for rows 3–6 moved on 2026-11-10 to absorb topics 18–24 (about four build days and roughly twenty hours of interview practice). Row 1 is past its target and is still the first thing to close.
+
+**As of 2026-12-20:** the targets for rows 1, 3 and 4 have passed (row 1 by eight weeks). The dates above have not been re-planned; do that at the next weekly review.
