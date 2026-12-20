@@ -283,7 +283,8 @@ class CategorizeAgentResponse(BaseModel):
     category: str
     confidence: float
     reasoning: str
-    tool_calls_count: int
+    tool_calls_count: int       # tools the agent called, final_answer excluded
+    hit_step_limit: bool = False  # the answer was forced at the step limit
 
 
 # ── Chapter 8: LangGraph Financial Advisor ────────────────────────────────────
