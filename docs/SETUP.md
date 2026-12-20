@@ -114,7 +114,7 @@ rtk proxy npx supabase db push --local
 
 Applying migrations is a separate operation from writing a migration or running a build. Do not substitute an unqualified remote push for local setup. Seed configuration is in `supabase/config.toml` and `supabase/seed.sql`. Database reset removes local data and is not a routine upgrade step.
 
-Embedding storage is `vector(1536)`. Changing embedding provider/model requires compatible vectors and a backfill for the selected model; retrieval filters by model. See the [embedding guide](../services/ai-service/docs/rag-embeddings-howto.md).
+Embedding storage is `vector(1536)`. Changing embedding provider/model requires compatible vectors and a backfill for the selected model; retrieval filters by model. See the [embedding guide](../services/ai-service/docs/semantic-search/rag-embeddings-howto.md).
 
 ## Docker-only boundary
 
