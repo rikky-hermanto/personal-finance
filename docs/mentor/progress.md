@@ -1,6 +1,6 @@
 # Mentor Progress Log
 
-> **Current implementation pointer (2026-10-08):** [STATUS.md](../STATUS.md) and the [use-case map](ai-engineering-usecase-map.md) reflect the current code. Entries and Day-0 baseline below are dated historical learning records, not current missing-feature claims. PF-AI008 acceptance retains deferred checks; PF-AI007 smoke validation remains pending. Curriculum, targets and learning preferences are preserved.
+> **Current implementation pointer (2026-12-20):** [STATUS.md](../STATUS.md) and the [use-case map](ai-engineering-usecase-map.md) reflect the current code. Entries and Day-0 baseline below are dated historical learning records, not current missing-feature claims. PF-AI008 acceptance retains deferred checks; PF-AI007 smoke validation remains pending. Curriculum, targets and learning preferences are preserved.
 
 **Pivot goal:** Backend Engineer → AI Engineering / Backend AI Engineering
 **Started:** 2026-05-27
@@ -76,27 +76,27 @@
 
 ## Phase 2 Task Checklist (Days 31–60)
 
-### Chapter 5: Streaming + Production UX
-- [ ] Implement SSE streaming in FastAPI for the chat endpoint (`StreamingResponse` + `EventSourceResponse`)
-- [ ] Implement chunked streaming in React (EventSource API or `@microsoft/fetch-event-source`)
-- [ ] Wire the RAG `/ask` endpoint to stream tokens as they arrive
-- [ ] Replace polling-based upload status with Supabase Realtime subscription
-- [ ] Test under load: verify no buffering, proper error handling for dropped connections
-- [ ] Build minimal React chat UI on `/chat` route consuming the streaming endpoint
+### Chapter 5: Streaming + Production UX ✅ DONE except upload-status Realtime
+- [x] Implement SSE streaming in FastAPI for the chat endpoint (`StreamingResponse` + `EventSourceResponse`)
+- [x] Implement chunked streaming in React (EventSource API or `@microsoft/fetch-event-source`)
+- [x] Wire the RAG `/ask` endpoint to stream tokens as they arrive
+- [ ] Replace polling-based upload status with Supabase Realtime subscription ← open (PF-S12); only transaction inserts use Realtime
+- [x] Test under load: verify no buffering, proper error handling for dropped connections
+- [x] Build minimal React chat UI on `/chat` route consuming the streaming endpoint
 
-### Chapter 6: Advanced RAG Patterns
-- [ ] Implement sentence-window retrieval (small chunks indexed, expanded window returned)
-- [ ] Implement auto-merging retrieval (hierarchical chunks, merge siblings when threshold hit)
-- [ ] Add hybrid search: combine pgvector similarity with PostgreSQL full-text search (BM25-ish)
-- [ ] Run eval harness against each variant — capture MRR / answer-faithfulness deltas
-- [ ] Pick the winning combination as the production default
+### Chapter 6: Advanced RAG Patterns ✅ DONE for hybrid search (2026-07-24)
+- [ ] Implement sentence-window retrieval (small chunks indexed, expanded window returned) ← cancelled 2026-10-24
+- [ ] Implement auto-merging retrieval (hierarchical chunks, merge siblings when threshold hit) ← cancelled 2026-10-24
+- [x] Add hybrid search: combine pgvector similarity with PostgreSQL full-text search (BM25-ish)
+- [ ] Run eval harness against each variant — capture MRR / answer-faithfulness deltas ← done for vector, BM25 and hybrid; other variants cancelled
+- [x] Pick the winning combination as the production default (vector)
 - [ ] Write a 1-paragraph "what I learned" note for each technique (feeds future blog post)
 
 ### Chapter 7: First Agent — smolagents
 - [ ] Complete relevant units of Hugging Face Agents Course
-- [ ] Build "Transaction Categorizer Agent" with smolagents (tools: `search_existing_rules`, `lookup_similar_transactions`, `suggest_category`)
-- [ ] Wire as an optional endpoint in personal-finance AI service
-- [ ] Log every tool call and decision to Langfuse — traces become demo material
+- [x] Build "Transaction Categorizer Agent" with smolagents (tools: `search_existing_rules`, `lookup_similar_transactions`, `suggest_category`) — smoke test still open (4 of 5 synthetic, 2 of 5 real)
+- [x] Wire as an optional endpoint in personal-finance AI service
+- [x] Log every tool call and decision to Langfuse — traces become demo material
 - [ ] Stretch: complete DeepLearning.AI Functions, Tools and Agents with LangChain (~3h)
 
 ### Chapter 8: LangGraph — State, Routing, Multi-Step ✅ COMPLETED (2026-09-15, accepted scope)
@@ -995,7 +995,7 @@ The user then requested a live check. Ran the opt-in `scripts/smoke_advisor_gemi
   - Four code samples were corrected (Langfuse v3 API, the `+62` phone regex, a case-insensitive delimiter strip, and the step 10 commands).
   - Four held-out attacks were added, so the 80% block rate isn't measured only on the attacks the patterns were written for.
   - Marked Ready for the loop (size L, opus/high).
-- Built sequence diagrams for the six PF-AI009 use cases: [diagram-ai-security-governance-sequence.html](../architecture/sequences/diagram-ai-security-governance-sequence.html).
+- Built sequence diagrams for the six PF-AI009 use cases: [diagram-ai-security-governance-sequence.html](../../services/ai-service/docs/diagram-ai-security-governance-sequence.html).
 - Catch-up: logged Sep 26 to Oct 16 from Claude and Codex history (entries above).
 
 **Retros (blockers & surprises):**

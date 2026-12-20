@@ -252,7 +252,7 @@ The sequencing is deliberate, and was finalized 2026-05-28 against the compiled 
 
 **Resources:**
 - OWASP Top 10 for LLM Applications: https://genai.owasp.org/llm-top-10/
-- Sequence diagrams: [diagram-ai-security-governance-sequence.html](../../../docs/architecture/sequences/diagram-ai-security-governance-sequence.html)
+- Sequence diagrams: [diagram-ai-security-governance-sequence.html](../../../services/ai-service/docs/diagram-ai-security-governance-sequence.html)
 
 ---
 

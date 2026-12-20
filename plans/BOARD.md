@@ -87,6 +87,8 @@ This file is the shared local snapshot. GitHub Project #4 remains the source of 
 | PF-AI004 | _(no issue)_ | RAG Phase 2 — Chunking, Re-ranking, Generation |
 | PF-AI005 | _(no issue)_ | Streaming + Production UX (SSE) — completed 2026-07-06; follow-up in PF-AI005-PART2 |
 | PF-AI005-PART2 | _(no issue)_ | Answer Accuracy (query routing + SQL totals) — done 2026-12-20: numeric 10/10, faithfulness 0.943 on real data. [Plan](done/learning/PF-AI005-PART2-answer-accuracy-todo.md) |
+| PF-AI009 | _(no issue)_ | AI Security & Governance — done, merged 2026-10-21 (`4c760832`). [Plan](done/learning/PF-AI009-ai-security-governance-todo.md) |
+| PF-AI010 | _(no issue)_ | Personal-finance MCP server — done, merged in PR #87; manual client test open. [Plan](done/learning/PF-AI010-mcp-personal-finance-server-todo.md) |
 | PF-AI006 | _(no issue)_ | Advanced RAG — Hybrid Search (BM25 + RRF) — live-verified 2026-07-24; **measured result: hybrid LOST to pure vector** (MRR@5 0.750 vs 0.771), production default stays `vector`; sentence-window + auto-merging deferred to PF-AI006-PART2 |
 | PF-001 | [#9](https://github.com/rikky-hermanto/personal-finance/issues/9) | .NET Web API with Clean Architecture |
 | PF-002 | [#10](https://github.com/rikky-hermanto/personal-finance/issues/10) | React + Vite Frontend Scaffold |
@@ -205,14 +207,13 @@ This file is the shared local snapshot. GitHub Project #4 remains the source of 
 
 | ID | Title | Notes |
 |----|-------|-------|
-| PF-AI007 | First Agent — smolagents (Transaction Categorizer) | Endpoint/tools implemented; original plan is In Progress with partial live smoke validation and quota-related deferral. Does not replace the upload pipeline. Local reconciliation 2026-10-08. [Plan](in-progress/learning/PF-AI007-tool-calling-agents-smolagents-todo.md). |
+| PF-AI007 | First Agent — smolagents (Transaction Categorizer) | Code complete. Smoke test re-run 2026-12-19 on `claude-haiku-5-5`: 2/5 on real data, then 4/5 on synthetic data after a parser fix. The criterion needs 5/5; the open row is `Electricity` against an expected `Bill`. Does not replace the upload pipeline. Local reconciliation 2026-10-08. [Plan](in-progress/learning/PF-AI007-tool-calling-agents-smolagents-todo.md). |
 
 ## Backlog — AI Learning Track
 
 | ID | Title | Notes |
 |----|-------|-------|
 | PF-AI006-PART2 | Sentence-Window + Auto-Merging | **Cancelled 2026-10-24.** Owner only needs transactions, not narrative text from statement PDFs. plan: [`plans/cancelled/learning/PF-AI006-PART2-sentence-window-automerging-todo.md`](cancelled/learning/PF-AI006-PART2-sentence-window-automerging-todo.md) |
-| PF-AI009 | AI Security & Governance (Ch 9 — prompt injection, PII masking, secrets, guardrails) | **Done (merged 2026-10-21, `4c760832`).** Gates green and the separate verifier passed 12/12 ACs. Offline eval: 7/8 direct attacks blocked, 0/4 hold-out, 0/20 benign false positives. Only the STEP 0 recall is still open (owner). Red-team `/ask` + agent with a stubbed-retriever harness (no DB writes), then spotlighting, `InjectionScanner`, `PiiMasker`, output guard (incl. streaming), and the `input_flagged` code carried through the .NET proxy to the chat UI. `eval_injection.py` reports block rate, hold-out rate and FP rate; threat-model doc. **Must merge before PF-AI012.** plan: [`plans/done/learning/PF-AI009-ai-security-governance-todo.md`](done/learning/PF-AI009-ai-security-governance-todo.md) |
 | PF-AI011 | Human-in-the-loop category approval (Ch 11, topic 16 — LangGraph `interrupt`, retry-safe write, MCP read-only split) | Planned 2026-11-14. **Sensitive** (new write on `transactions`). Phase 1: compare-and-set SQL function + `PATCH /api/transactions/{id}/category`. Phase 2: review graph, start/decide endpoints, MCP read-only annotations with a policy test. UI card and feedback capture left to topic 18. plan: [`plans/backlog/learning/PF-AI011-human-in-the-loop-category-approval-todo.md`](backlog/learning/PF-AI011-human-in-the-loop-category-approval-todo.md) |
 | PF-AI012 | Deployment & LLMOps (Ch 12 — public URL, CD ship stage, response cache, cost story) | Planned. Closes roadmap Stage 7 gap. Azure Container Apps (scale-to-zero) + ACR + GH Actions OIDC deploy (tag = SHA) + Supabase Cloud w/ anonymized fixtures + API key/rate limit/budget alert + TTL response cache (attacks the Gemini 20 req/day wall). **Depends on PF-AI009.** plan: [`plans/backlog/learning/PF-AI012-deployment-llmops-todo.md`](backlog/learning/PF-AI012-deployment-llmops-todo.md) |
 | PF-AI013 | Agent-design write-ups (Ch 13, topic 17 — harness engineering, memory architecture, orchestration patterns) | Planned 2026-11-14. Three one-page topic docs written from verified code evidence, each ending in a 60-second spoken answer; owner recall test closes it. No code changes. plan: [`plans/backlog/learning/PF-AI013-agent-design-writeups-todo.md`](backlog/learning/PF-AI013-agent-design-writeups-todo.md) |
@@ -275,7 +276,6 @@ This file is the shared local snapshot. GitHub Project #4 remains the source of 
 | PF-015 | [#23](https://github.com/rikky-hermanto/personal-finance/issues/23) | Completed — `providers/{factory,anthropic,gemini}.py` exist; provider abstraction is live |
 | PF-026 | [#34](https://github.com/rikky-hermanto/personal-finance/issues/34) | Superseded by PF-S08/PF-S09 (Supabase GoTrue replaces Auth0) |
 | PF-S08 | _(no issue)_ | Supabase Auth Foundation + Cashflow Ownership |
-| PF-AI010 | _(no issue)_ | Unknown |
 | PF-145 | _(no issue)_ | Unknown |
 | PF-151 | _(no issue)_ | Journey score fixes before quests |
 | PF-155 | _(no issue)_ | Pixel-art plant for the Journey garden hero |
@@ -286,7 +286,7 @@ This file is the shared local snapshot. GitHub Project #4 remains the source of 
 
 The former ~45% overall counter and sprint ratios were stale and are retired. Use [docs/STATUS.md](../docs/STATUS.md) and [sprint implementation map](../docs/records/sprint-plan.md) for capability status. Local implementation is not equivalent to GitHub issue closure.
 
-- Setup/schema and EF removal are implemented; Auth remains pending.
+- Setup/schema, EF removal, sign-in and owner-only data (PF-S08/S09, PF-S15) are implemented.
 - RAG/reranking/SSE/SQL routing, transaction INSERT realtime, categorization evaluation, Buckets and Macro Lab are implemented.
 - PF-AI007 still needs live smoke completion; PF-AI005-PART2 is done; PF-AI008 is accepted with deferred checks.
 - PF-141 remains opt-in/default-disabled pending live evaluation and promotion.

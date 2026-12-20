@@ -32,7 +32,7 @@ run:
 # PF-AI010 — Model Context Protocol (MCP) Server
 
 > **Learning Phase:** Phase 3 · Chapter 10 of 15 · Day ~60 of 90
-> **Status:** Ready to review (merged in PR #87; manual Claude Desktop test pending)
+> **Status:** ✅ Done (merged in PR #87). Open: manual Claude Desktop test, and `get_pyramid_scores` calls a route the API does not serve
 > **Started:** —
 > **Planned from branch:** main
 > **Revised:** 2026-07-07 — mentor-skill audit revisions applied (ladder-first Introduction + Table of Contents added, Implementation wrapped under one H1, C# equivalents added for every tool/test code block, Knowledge Check answers reshuffled off all-B, `---` dividers removed)

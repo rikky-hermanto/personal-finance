@@ -1,7 +1,7 @@
 # PF-AI007 — Chapter 7: First Agent — smolagents (Transaction Categorizer)
 
 > **Learning Phase:** Phase 2 · Chapter 7 of 12 · Day ~37 of 90
-> **Status:** In Progress — STEPs 0–6 and 9 done; STEP 7 (5-transaction smoke test) blocked at 1/5 on Gemini free-tier daily quota (20 req/day, exhausted) — see [progress.md](../../../docs/mentor/progress.md) 2026-08-05 (Day 71) entry
+> **Status:** In Progress · STEPs 0–6 and 9 done. STEP 7 (5-transaction smoke test) is at 2/5 on real data and 4/5 on synthetic data (`claude-haiku-5-5`, 2026-12-19); it needs 5/5. The real data is back (2026-12-20), so the rerun is unblocked
 > **Started:** 2026-08-05
 > **Planned from branch:** main
 > **Pivot goal:** Close the single biggest gap on current AI Eng JDs. "Agentic systems" is the hard one to fake. smolagents is the minimum-surface entry: one LLM, a set of tools, a loop. Grok the ReAct loop here — the state machines, routing, and multi-agent patterns in Chapter 8 (LangGraph) make sense only after you've seen what they're abstracting. After this chapter you can say: "I built a tool-calling agent that categorizes transactions by iterating over rule-matching, semantic similarity search, and spending-pattern context — every tool call is traced in Langfuse."

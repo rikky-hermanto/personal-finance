@@ -36,7 +36,7 @@ The entire path on one screen. Follow the numbers. The build + positioning layer
 | 4 | Ch3–4 | ✅ | **RAG core**: chunk → retrieve → re-rank → grounded generation | The #1 applied AI-Eng skill | Coursera (LlamaIndex): *RAG with LlamaIndex* · NVIDIA: *Building RAG Agents with LLMs* | [PF-AI004](../../plans/done/learning/PF-AI004-rag-reranking-generation.md) |
 | 5 | Ch5 | ✅ | **Streaming (SSE)** — plus the answer-accuracy addendum (PF-AI005-PART2) | Production UX; cheap once RAG works | FastAPI docs (`StreamingResponse` / `sse-starlette`) | [PF-AI005](../../plans/done/learning/PF-AI005-streaming-sse-todo.md) · [PART2](../../plans/done/learning/PF-AI005-PART2-answer-accuracy-todo.md) |
 | 6 | Ch6 | ✅ | **Advanced RAG**: hybrid search (shipped and measured; vector won). Sentence-window + auto-merging deferred (PF-AI006-PART2) | Squeeze accuracy; measure the lift on P@5 + faithfulness (MRR is already saturated) | Google Cloud / LlamaIndex courses (advanced sections) | [PF-AI006](../../plans/done/learning/PF-AI006-advanced-rag-patterns-todo.md) · [PART2 (cancelled)](../../plans/cancelled/learning/PF-AI006-PART2-sentence-window-automerging-todo.md) |
-| 7 | Ch7 | 🔄 | **Tool-calling agents** (smolagents) — code shipped, smoke gate at 2 of 5 | Smallest agent surface — grok the Thought-Action-Observation loop first | Hugging Face: *Agents Course* | [PF-AI007](../../plans/in-progress/learning/PF-AI007-tool-calling-agents-smolagents-todo.md) |
+| 7 | Ch7 | 🔄 | **Tool-calling agents** (smolagents) — code shipped, smoke gate at 4 of 5 on synthetic data (2026-12-19) | Smallest agent surface — grok the Thought-Action-Observation loop first | Hugging Face: *Agents Course* | [PF-AI007](../../plans/in-progress/learning/PF-AI007-tool-calling-agents-smolagents-todo.md) |
 | 8 | Ch8 | ✅ | **Stateful orchestration** (LangGraph) | State, routing, memory, error handling — "industrial smolagents" | LangGraph docs · Coursera (IBM): *RAG & Agentic AI* | [PF-AI008](../../plans/done/learning/PF-AI008-langgraph-financial-advisor.md) |
 | 9 | Ch8 | 🔄 | **Agent evaluation** — scenarios written, **never run** (deferred at PF-AI008 close) | Tool-call accuracy + trajectory — closes the "how do you eval an agent?" gap | RAGAS · HF Agents Course (eval units) | [PF-AI008](../../plans/done/learning/PF-AI008-langgraph-financial-advisor.md) · [PF-AI008b](../../plans/done/learning/PF-AI008b-categorization-eval-harness-todo.md) |
 | 12 | Ch9 | ✅ | **AI security + guardrails**: prompt injection, PII masking, input/output guards, threat model (PF-AI009) | AI chat runs on real data with no guard; guardrails appear in AI Eng JDs. **Runs before Ch10** | OWASP Top 10 for LLM Applications · Langfuse docs | [PF-AI009](../../plans/done/learning/PF-AI009-ai-security-governance-todo.md) |
@@ -156,7 +156,7 @@ Hybrid search (pgvector + Postgres `tsvector`) directly targets the terse bank-c
 
 ## The Specialization Layer (Agents & Orchestration) — Chapters 7, 8, 10 and 11
 
-**Status:** 🎯 Critical path — Chapters 7, 8, 10 and 11. The Tier 3 → Tier 4 jump. As of 2026-10-17: Ch8 ✅. Ch7 🔄 (code shipped, smoke test 2 of 5). Agent evaluation (#9) is 🔄 and **has never run**. Ch10 MCP ⏳ runs after Ch9.
+**Status:** 🎯 Critical path — Chapters 7, 8, 10 and 11. The Tier 3 → Tier 4 jump. As of 2026-12-20: Ch8 ✅. Ch7 🔄 (code shipped, smoke test 4 of 5 on synthetic data). Agent evaluation (#9) is 🔄 and **has never run**. Ch10 MCP server ✅ (your review checklist is still open).
 
 Move from reactive apps (answer a question) to agentic apps (take an action). The order is smallest-surface-first: tool-calling loops in smolagents (grok the Thought→Action→Observation cycle in a day), then LangGraph as "industrial smolagents" (state, routing, memory), then how to *evaluate* an agent, then MCP to expose your tools over a standard protocol. Everything you build here is logged to the Langfuse you installed in Chapter 1 — the traces are your demo material.
 
@@ -229,7 +229,7 @@ Until now everything ran locally, and you were the only user. This layer covers 
 **12. AI security + guardrails** — *Chapter 9 (PF-AI009). Runs before Chapter 10.*
 Red-team your own `/ask` and categorizer agent first, then add defences. Direct and indirect prompt injection (a poisoned transfer memo retrieved by RAG), spotlighting retrieved data so the model treats it as data, input and output guards that also work on streamed answers, PII masking (NIK, phone, account, email) before text reaches the LLM, and a threat-model doc. The target is to block at least 80% of attacks, reported separately on held-out attacks, with zero false alarms on 20 normal Indonesian queries.
 Why it jumps ahead of MCP: AI chat went live on real transactions on 2026-10-16, and an MCP server would add another untrusted entry point. Secure the existing surface before opening a new one.
-→ *Resources:* **OWASP Top 10 for LLM Applications** · Langfuse docs (tagging flagged requests) · sequence diagrams in `docs/architecture/sequences/diagram-ai-security-governance-sequence.html`.
+→ *Resources:* **OWASP Top 10 for LLM Applications** · Langfuse docs (tagging flagged requests) · sequence diagrams in `services/ai-service/docs/diagram-ai-security-governance-sequence.html`.
 → *Plan:* [PF-AI009](../../plans/done/learning/PF-AI009-ai-security-governance-todo.md)
 
 **13. Deployment + LLMOps** — *Chapter 12 (PF-AI012).*
@@ -380,3 +380,5 @@ The original 90-day clock ran out at Day 90 (~2026-08-24). This replaces it. The
 | background | Ch14 | Python live coding without AI tools (#23), two 45-minute sessions a week | PF-AI014 Phase 1 | from 2026-11-10 |
 
 Dates for rows 3–6 moved on 2026-11-10 to absorb topics 18–24 (about four build days and roughly twenty hours of interview practice). Row 1 is past its target and is still the first thing to close.
+
+**As of 2026-12-20:** the targets for rows 1, 3 and 4 have passed (row 1 by eight weeks). The dates above have not been re-planned; do that at the next weekly review.
