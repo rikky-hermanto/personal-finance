@@ -91,8 +91,8 @@ public sealed class SpendingAnalysisServiceTests
         var request = Assert.Single(fake.Requests);
         var query = Query(request);
         Assert.Contains($"user_id=eq.{TestCaller.Id}", query);
-        Assert.Contains($"date=gte.{CurrentMonth.AddMonths(-3):yyyy-MM-dd}T00:00:00", query);
-        Assert.Contains($"date=lte.{Today:yyyy-MM-dd}T00:00:00", query);
+        Assert.Contains($"date=gte.{CurrentMonth.AddMonths(-3):yyyy-MM-dd}T00:00:00.0000000Z", query);
+        Assert.Contains($"date=lt.{Today.AddDays(1):yyyy-MM-dd}T00:00:00.0000000Z", query);
         Assert.Equal("0-999", request.Headers["Range"]);
     }
 
@@ -300,6 +300,24 @@ public sealed class SpendingAnalysisServiceTests
         Assert.Equal(1_050_000m, dto.CurrentMonthTotal);
         Assert.Equal(624_000m, dto.TrailingAvgTotal);
         Assert.Equal(ExpectedDrivers, dto.Drivers);
+    }
+
+    [Fact]
+    public async Task GetVarianceExplainerAsync_DateRange_CoversTheWholeOfTodayOnAnyHost()
+    {
+        // Arrange: the fake does not filter, so this checks the bounds the service sends. Both carry
+        // a Z: a local midnight would be yesterday afternoon in UTC on a UTC+8 host.
+        var (fake, service) = await StartAsync();
+        await using var _ = fake;
+        fake.On("GET", "transactions", "[]");
+
+        // Act
+        await service.GetVarianceExplainerAsync();
+
+        // Assert
+        var query = Query(Assert.Single(fake.Requests));
+        Assert.Contains($"date=gte.{CurrentMonth.AddMonths(-3):yyyy-MM-dd}T00:00:00.0000000Z", query);
+        Assert.Contains($"date=lt.{Today.AddDays(1):yyyy-MM-dd}T00:00:00.0000000Z", query);
     }
 
     [Fact]
