@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ArrowLeftRight, CreditCard, PawPrint, Tag, Wallet, TrendingUp } from 'lucide-react';
-import { amountTone, formatRp, formatRpCell, formatSignedRp, movementTone } from './money';
+import { amountTone, formatMoney, formatRp, formatRpCell, formatSignedRp, movementTone } from './money';
 import { dayKey, formatDay, formatDayHeading, formatDayShort } from './dates';
 import { categoryIcon } from './categoryIcon';
 
@@ -24,8 +24,16 @@ describe('money', () => {
     expect(formatRpCell(-2000)).toBe('−2.000');
   });
 
+  it('keeps another currency’s code', () => {
+    expect(formatMoney(1500.5, 'USD')).toBe(`USD${NBSP}1.500,5`);
+    expect(formatMoney(-20, 'USD')).toBe(`−USD${NBSP}20`);
+    expect(formatMoney(1500, 'IDR')).toBe(`Rp${NBSP}1.500`);
+  });
+
   it('keeps transfers neutral whichever way they flow', () => {
-    expect(movementTone('Transfer', 'CR')).toBe('neutral');
+    for (const type of ['Transfer', 'Asset Transfer', 'Asset Trar']) {
+      expect([movementTone(type, 'CR'), movementTone(type, 'DB')]).toEqual(['neutral', 'neutral']);
+    }
     expect(movementTone('Income', 'CR')).toBe('in');
     expect(movementTone('Expense', 'DB')).toBe('out');
     expect([amountTone(10), amountTone(-10), amountTone(0)]).toEqual(['in', 'out', 'neutral']);
