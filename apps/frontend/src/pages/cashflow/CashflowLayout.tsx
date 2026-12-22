@@ -22,7 +22,7 @@ const CashflowLayout = () => {
   return (
     <div className="flex flex-col h-full bg-transparent">
       {/* Tab bar */}
-      <div className="flex items-center px-6 pt-6 pb-5 gap-6">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-6 pb-5 pt-6">
         <div className="flex items-baseline gap-3">
           <h1 className="text-2xl font-bold text-foreground tracking-tight">Cashflow</h1>
         </div>
@@ -30,7 +30,7 @@ const CashflowLayout = () => {
           const tab = TABS.find((t) => t.value === v);
           if (tab) navigate(tab.path);
         }}>
-          <TabsList className="bg-transparent h-auto p-0 gap-2 rounded-none border-none">
+          <TabsList className="h-auto flex-wrap justify-start gap-2 rounded-none border-none bg-transparent p-0">
             {TABS.map((tab) => (
               <TabsTrigger
                 key={tab.value}

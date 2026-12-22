@@ -17,9 +17,18 @@ export const formatSignedRp = (amount: number): string =>
 export const formatRpCell = (amount: number): string =>
   Math.round(amount) === 0 ? '–' : `${isNegative(amount) ? '−' : ''}${digits(amount)}`;
 
+/** An amount in the account's own currency. Another currency keeps its code, so it never reads as rupiah. */
+export const formatMoney = (amount: number, currency: string): string =>
+  currency === 'IDR'
+    ? formatRp(amount)
+    : `${amount < 0 ? '−' : ''}${currency}\u00a0${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(Math.abs(amount))}`;
+
+/** "Transfer", "Asset Transfer", or "Asset Trar" in rows imported from the owner's old spreadsheet. */
+export const isTransferType = (type: string): boolean => /transfer|trar/i.test(type);
+
 /** Transfers between own accounts are neither income nor spending, so they stay neutral. */
 export const movementTone = (type: string, flow: string): MoneyTone =>
-  type.toLowerCase().includes('transfer') ? 'neutral' : flow === 'CR' ? 'in' : 'out';
+  isTransferType(type) ? 'neutral' : flow === 'CR' ? 'in' : 'out';
 
 export const amountTone = (amount: number): MoneyTone =>
   Math.round(amount) === 0 ? 'neutral' : amount > 0 ? 'in' : 'out';
