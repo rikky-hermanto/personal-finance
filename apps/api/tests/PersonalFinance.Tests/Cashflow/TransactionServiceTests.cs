@@ -279,6 +279,26 @@ public sealed class TransactionServiceTests
     }
 
     [Fact]
+    public async Task GetTransactionPageAsync_LateEveningRow_KeepsTheStatementsDay()
+    {
+        // Arrange: 31 Oct 23:30 on the statement. On a host ahead of UTC the SDK reads it as 1 Nov.
+        var (fake, service) = await StartAsync();
+        await using var _ = fake;
+        fake.On("GET", "transactions", "[]", contentRange: "0-0/1");
+        fake.On("GET", "v_transactions_with_balance", Json(
+            Tx(1, new DateTime(2026, 10, 31), "Expense", "Food", 1_000m, runningBalance: 1_000m, time: "23:30:00")));
+        fake.On("GET", "accounts", "[]");
+
+        // Act
+        var page = await service.GetTransactionPageAsync(1, 50);
+
+        // Assert: UTC kind too, so the JSON carries the same day.
+        var date = Assert.Single(page.Items).Date;
+        Assert.Equal(new DateTime(2026, 10, 31, 23, 30, 0), date);
+        Assert.Equal(DateTimeKind.Utc, date.Kind);
+    }
+
+    [Fact]
     public async Task GetTransactionPageAsync_AscendingSort_OrdersOldestFirst()
     {
         // Arrange

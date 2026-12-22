@@ -100,7 +100,12 @@ public class SpendingAnalysisService : ISpendingAnalysisService
         return result;
     }
 
-    private async Task<List<Transaction>> FetchTransactionsAsync(DateTime start, DateTime end, Guid? accountId)
+    /// <summary>
+    /// Every row from the first day through the whole last day. Stored dates are the statement's own
+    /// clock time marked UTC (see StatementDate), so both bounds are UTC midnights and the upper one is
+    /// the day after. A local midnight would drop today's rows on a host ahead of UTC.
+    /// </summary>
+    private async Task<List<Transaction>> FetchTransactionsAsync(DateTime firstDay, DateTime lastDay, Guid? accountId)
     {
         var all = new List<Transaction>();
         int pageSize = 1000;
@@ -111,8 +116,8 @@ public class SpendingAnalysisService : ISpendingAnalysisService
         {
             var query = _supabase.From<Transaction>()
                 .Filter("user_id", Operator.Equals, _caller.UserId.ToString())
-                .Filter("date", Operator.GreaterThanOrEqual, start)
-                .Filter("date", Operator.LessThanOrEqual, end)
+                .Filter("date", Operator.GreaterThanOrEqual, DateTime.SpecifyKind(firstDay, DateTimeKind.Utc))
+                .Filter("date", Operator.LessThan, DateTime.SpecifyKind(lastDay.AddDays(1), DateTimeKind.Utc))
                 .Order("date", Ordering.Descending)
                 .Range(offset, offset + pageSize - 1);
 
