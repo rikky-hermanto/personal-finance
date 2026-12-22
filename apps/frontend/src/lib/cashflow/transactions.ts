@@ -9,9 +9,10 @@ export const TRANSACTIONS_PAGE_SIZE = 50;
 // which is exact up to this many rows and only the query planner's guess above it.
 export const EXACT_COUNT_LIMIT = 1000;
 
-// The API matches the stored type exactly, capitals included. These are the values the importer
-// writes itself (TransactionTypeClassifier); a CSV or a category rule can add others.
-export const IMPORTED_TYPES = ['Income', 'Expense', 'Asset Transfer'] as const;
+// The API matches the stored type exactly, capitals included. These are the values an
+// import through the app stores (TransactionPreview). Older rows and category rules can hold others,
+// such as "Asset Transfer", which join the list once a loaded row has them.
+export const IMPORTED_TYPES = ['Income', 'Expense', 'Transfer'] as const;
 
 type TransactionPage = PagedResult<TransactionDto>;
 type Movement = Pick<TransactionDto, 'amountIdr' | 'flow' | 'type'>;
