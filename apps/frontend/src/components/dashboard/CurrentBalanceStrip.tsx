@@ -2,16 +2,10 @@ import { useQuery } from '@tanstack/react-query';
 import { ChevronDown } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
-import { getAccountBalances, type AccountBalance } from '@/api/accountsApi';
+import { getAccountBalances } from '@/api/accountsApi';
 import { formatDay } from '@/lib/cashflow/dates';
-import { formatRp } from '@/lib/cashflow/money';
+import { formatMoney, formatRp } from '@/lib/cashflow/money';
 import { cn } from '@/lib/utils';
-
-/** Another currency keeps its own code: it must not read as rupiah. */
-const formatBalance = ({ currency, currentBalance }: AccountBalance): string =>
-  currency === 'IDR'
-    ? formatRp(currentBalance)
-    : `${currency}\u00a0${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(currentBalance)}`;
 
 const CurrentBalanceStrip = () => {
   const { data, isLoading, isError } = useQuery({
@@ -24,7 +18,10 @@ const CurrentBalanceStrip = () => {
   if (isError || !data) return <p className="text-sm text-expense">Balance unavailable</p>;
   if (data.length === 0) return <p className="text-sm text-muted-foreground">No accounts yet</p>;
 
-  const total = data.reduce((sum, a) => sum + a.currentBalance, 0);
+  // Amounts in other currencies cannot be added to rupiah. Bank Accounts leaves them out too.
+  const rupiah = data.filter((a) => a.currency === 'IDR');
+  const foreign = data.length - rupiah.length;
+  const total = rupiah.reduce((sum, a) => sum + a.currentBalance, 0);
 
   return (
     <Popover>
@@ -47,11 +44,16 @@ const CurrentBalanceStrip = () => {
                 <p className="text-xs text-muted-foreground">as of {formatDay(a.asOf)}</p>
               </div>
               <span className={cn('whitespace-nowrap font-mono text-sm tabular-nums', a.currentBalance < 0 ? 'text-expense' : 'text-foreground')}>
-                {formatBalance(a)}
+                {formatMoney(a.currentBalance, a.currency)}
               </span>
             </li>
           ))}
         </ul>
+        {foreign > 0 && (
+          <p className="mt-4 text-xs text-muted-foreground">
+            The total leaves out {foreign} {foreign === 1 ? 'account' : 'accounts'} in another currency.
+          </p>
+        )}
       </PopoverContent>
     </Popover>
   );
