@@ -1,5 +1,6 @@
 import { todayIso } from '@/lib/accounts';
 import { dayKey } from './dates';
+import { isTransferType } from './money';
 import { sumRupiah } from './sum';
 
 export interface ActivityRow {
@@ -40,9 +41,6 @@ export interface MonthMovements {
   out: Movement;
 }
 
-/** "Asset Transfer", or "Asset Trar" in rows imported from the owner's old spreadsheet. */
-const isTransfer = (type: string): boolean => /transfer|trar/i.test(type);
-
 /** Money in and out during a month, or null when not every row of that month was downloaded. */
 export const monthMovements = ({ rows, loadedAll }: Loaded, month: string): MonthMovements | null => {
   const oldest = rows[rows.length - 1];
@@ -53,7 +51,7 @@ export const monthMovements = ({ rows, loadedAll }: Loaded, month: string): Mont
     const own = inMonth.filter((row) => row.flow === flow);
     return {
       total: sumRupiah(own.map((row) => row.amountIdr)),
-      transfers: sumRupiah(own.filter((row) => isTransfer(row.type)).map((row) => row.amountIdr)),
+      transfers: sumRupiah(own.filter((row) => isTransferType(row.type)).map((row) => row.amountIdr)),
     };
   };
   return { count: inMonth.length, in: side('CR'), out: side('DB') };
@@ -68,7 +66,7 @@ interface MonthEndInput extends Loaded {
   /** The API's balance after every transaction. */
   currentBalance: number;
   openingDate: string;
-  /** The latest month with data in any account. */
+  /** The month of the account's own last transaction. */
   lastMonth: string;
   maxMonths: number;
 }

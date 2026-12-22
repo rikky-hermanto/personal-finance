@@ -16,7 +16,7 @@ const monthLabel = (month: string, style: 'short' | 'long'): string =>
 
 interface MonthEndChartProps {
   ends: MonthEnd[];
-  /** The data's last day: the newest bar is the balance on that day, not at the end of its month. */
+  /** The day of the account's last transaction: the newest bar is the balance on that day, not at the end of its month. */
   lastDay: string;
 }
 

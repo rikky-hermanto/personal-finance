@@ -1,7 +1,7 @@
 import type { AccountView } from '@/hooks/use-accounts';
 import type { ShownBalance } from '@/lib/cashflow/accountBalance';
 import { formatDay } from '@/lib/cashflow/dates';
-import { formatRp } from '@/lib/cashflow/money';
+import { formatMoney, formatRp } from '@/lib/cashflow/money';
 import { sumRupiah } from '@/lib/cashflow/sum';
 import { cn } from '@/lib/utils';
 
@@ -23,11 +23,16 @@ const totalOf = (rows: AccountRow[]): string => {
   return values.length < rows.length ? 'Not available' : formatRp(sumRupiah(values));
 };
 
+/** Amounts in other currencies cannot be added to rupiah, so they are left out of every total. */
+const isRupiah = ({ balance }: AccountRow): boolean => !balance || balance.currency === 'IDR';
+
 export const AccountList = ({ rows, selectedId, onSelect }: AccountListProps) => {
   const groups = [
     { label: 'In your cashflow', rows: rows.filter((r) => r.account.includeInCashflow) },
     { label: 'Balance only', rows: rows.filter((r) => !r.account.includeInCashflow) },
   ].filter((group) => group.rows.length > 0);
+
+  const foreign = rows.filter((row) => !isRupiah(row)).length;
 
   return (
     <>
@@ -35,13 +40,18 @@ export const AccountList = ({ rows, selectedId, onSelect }: AccountListProps) =>
         Total balance, {rows.length} {rows.length === 1 ? 'account' : 'accounts'}
       </p>
       <p className="mt-1 whitespace-nowrap font-data text-2xl font-semibold tracking-tight text-foreground">
-        {totalOf(rows)}
+        {totalOf(rows.filter(isRupiah))}
       </p>
+      {foreign > 0 && (
+        <p className="mt-1 text-xs text-muted-foreground">
+          Without {foreign} {foreign === 1 ? 'account' : 'accounts'} in another currency
+        </p>
+      )}
       {groups.map((group) => (
         <section key={group.label} className="mt-8" aria-label={group.label}>
           <div className="flex items-baseline justify-between gap-4 border-b border-border pb-2">
             <h3 className="text-xs font-medium text-muted-foreground">{group.label}</h3>
-            <span className="pr-2 font-data text-xs text-muted-foreground">{totalOf(group.rows)}</span>
+            <span className="pr-2 font-data text-xs text-muted-foreground">{totalOf(group.rows.filter(isRupiah))}</span>
           </div>
           <ul className="mt-2 flex flex-col gap-1">
             {group.rows.map(({ account, balance }) => {
@@ -76,7 +86,7 @@ export const AccountList = ({ rows, selectedId, onSelect }: AccountListProps) =>
                       </span>
                     </span>
                     {balance && (
-                      <span className="whitespace-nowrap font-data text-sm text-foreground">{formatRp(balance.value)}</span>
+                      <span className="whitespace-nowrap font-data text-sm text-foreground">{formatMoney(balance.value, balance.currency)}</span>
                     )}
                   </button>
                 </li>

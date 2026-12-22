@@ -8,7 +8,7 @@ import type { AccountView } from '@/hooks/use-accounts';
 import { monthEndBalances, monthKey, monthMovements, type Movement } from '@/lib/cashflow/accountActivity';
 import type { ShownBalance } from '@/lib/cashflow/accountBalance';
 import { formatDay } from '@/lib/cashflow/dates';
-import { formatRp, formatSignedRp, movementTone, TONE_TEXT } from '@/lib/cashflow/money';
+import { formatMoney, formatRp, formatSignedRp, movementTone, TONE_TEXT } from '@/lib/cashflow/money';
 import { cn } from '@/lib/utils';
 import { ArrowLink } from './ArrowLink';
 import { MonthEndChart } from './MonthEndChart';
@@ -98,6 +98,8 @@ const Activity = ({ account, balance }: { account: AccountView; balance: ShownBa
   const month = monthKey(lastDay);
   const movements = monthMovements(loaded, month);
 
+  // The chart stops at this account's own last transaction: a later month is not known to be flat.
+  const accountLastDay = rows[0].date;
   // Transactions are in rupiah, so month ends can only be worked out for a rupiah account, and only
   // from a balance that comes from those transactions.
   const ends = balance && account.includeInCashflow && account.currency === 'IDR'
@@ -105,7 +107,7 @@ const Activity = ({ account, balance }: { account: AccountView; balance: ShownBa
         ...loaded,
         currentBalance: balance.value,
         openingDate: account.openingDate,
-        lastMonth: month,
+        lastMonth: monthKey(accountLastDay),
         maxMonths: MAX_MONTH_ENDS,
       })
     : [];
@@ -127,7 +129,7 @@ const Activity = ({ account, balance }: { account: AccountView; balance: ShownBa
         </div>
       )}
 
-      {ends.length > 0 && <div className="mt-8"><MonthEndChart ends={ends} lastDay={lastDay} /></div>}
+      {ends.length > 0 && <div className="mt-8"><MonthEndChart ends={ends} lastDay={accountLastDay} /></div>}
 
       <LatestTransactions rows={rows} />
       <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2">
@@ -157,7 +159,7 @@ export const AccountDetail = ({ account, balance, recordedFailed, onRetryBalance
       {balance ? (
         <>
           <p className="mt-2 whitespace-nowrap font-data text-4xl font-semibold leading-none tracking-tight text-foreground">
-            {formatRp(balance.value)}
+            {formatMoney(balance.value, balance.currency)}
           </p>
           <p className={cn('mt-2 text-sm', balance.stale ? 'font-medium text-expense' : 'text-muted-foreground')}>
             {balance.isOpening ? 'Opening balance from' : balance.stale ? 'Last updated' : 'Updated'} {formatDay(balance.updatedOn)}

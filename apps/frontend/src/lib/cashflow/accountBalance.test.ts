@@ -19,9 +19,15 @@ const ledger = (currentBalance: number, asOf: string): AccountBalance => ({
 });
 
 describe('shownBalance, account in the cashflow', () => {
+  it('keeps a foreign balance in its own currency and does not compare it with a rupiah one', () => {
+    const usd = { ...ledger(1_500, '2026-10-01T00:00:00'), currency: 'USD' };
+    const owned = account({ currency: 'USD', ...recorded(24_000_000, '2026-10-20T02:00:00Z') });
+    expect(shownBalance(owned, usd, false, NOW)).toMatchObject({ value: 1_500, currency: 'USD', newerRecorded: null });
+  });
+
   it('shows the ledger balance without a warning when only an opening balance was entered', () => {
     expect(shownBalance(account(), ledger(52_487_000, '2026-10-25T00:00:00'), false, NOW)).toEqual({
-      value: 52_487_000, updatedOn: '2026-10-25', stale: false, isOpening: false, newerRecorded: null,
+      value: 52_487_000, currency: 'IDR', updatedOn: '2026-10-25', stale: false, isOpening: false, newerRecorded: null,
     });
   });
 

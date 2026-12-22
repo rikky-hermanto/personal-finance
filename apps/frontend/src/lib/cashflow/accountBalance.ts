@@ -6,6 +6,8 @@ import { dayKey } from './dates';
 
 export interface ShownBalance {
   value: number;
+  /** What `value` is in. Transactions and recorded balances are rupiah; an opening balance is the account's own. */
+  currency: string;
   /** `YYYY-MM-DD`: the last transaction or the last recorded balance, whichever is later. */
   updatedOn: string;
   stale: boolean;
@@ -33,6 +35,7 @@ export const shownBalance = (
     if (recordedFailed) return null;
     return {
       value: accountValue(account),
+      currency: account.latestValuation ? 'IDR' : account.currency,
       updatedOn: recordedOn,
       stale: isStaleDay(recordedOn, now),
       isOpening: !account.latestValuation,
@@ -48,11 +51,13 @@ export const shownBalance = (
   const hasTransactions = ledger.currentBalance !== ledger.openingBalance || lastDay !== dayKey(account.openingDate);
   return {
     value: ledger.currentBalance,
+    currency: ledger.currency,
     updatedOn,
     stale: isStaleDay(updatedOn, now),
     isOpening: !recorded && !hasTransactions,
     newerRecorded:
-      recorded && recordedOn > lastDay && Math.round(recorded.valueIdr) !== Math.round(ledger.currentBalance)
+      // A recorded balance is in rupiah, so it can only be compared with a rupiah account.
+      ledger.currency === 'IDR' && recorded && recordedOn > lastDay && Math.round(recorded.valueIdr) !== Math.round(ledger.currentBalance)
         ? { value: recorded.valueIdr, day: recordedOn }
         : null,
   };
