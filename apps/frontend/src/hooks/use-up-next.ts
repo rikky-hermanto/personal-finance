@@ -1,6 +1,4 @@
-import { useEffect, useRef } from 'react';
-import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLocation } from 'react-router-dom';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { getAccountBalances, getAccounts, getInstitutions } from '@/api/accountsApi';
 import { getValuations } from '@/api/assetsApi';
 import { getBuckets } from '@/api/bucketsApi';
@@ -11,23 +9,9 @@ import { accountsToCheck, staleAccounts, upcomingBills } from '@/lib/cashflow/up
 // The panel is on every page, so it reuses what other pages loaded and asks again only after this long.
 const STALE_TIME = 5 * 60_000;
 
-// Pages where transactions are added, changed or deleted without refreshing these queries.
-const TRANSACTION_EDITORS = ['/cashflow/upload', '/cashflow/transactions', '/settings/data'];
-
 /** Everything the Up next panel shows. Query keys are the ones the Accounts and Cashflow pages use. */
 export const useUpNext = () => {
-  const queryClient = useQueryClient();
-  const { pathname } = useLocation();
-  const previousPath = useRef(pathname);
   const now = new Date();
-
-  useEffect(() => {
-    const left = previousPath.current;
-    previousPath.current = pathname;
-    if (left === pathname || !TRANSACTION_EDITORS.includes(left)) return;
-    queryClient.invalidateQueries({ queryKey: ['account-balances'] });
-    queryClient.invalidateQueries({ queryKey: ['buckets'] });
-  }, [pathname, queryClient]);
 
   const accounts = useQuery({ queryKey: ['accounts'], queryFn: getAccounts, staleTime: STALE_TIME });
   const balances = useQuery({ queryKey: ['account-balances'], queryFn: getAccountBalances, staleTime: STALE_TIME });

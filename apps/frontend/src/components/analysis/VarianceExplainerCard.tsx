@@ -49,6 +49,11 @@ const VarianceExplainerCard = () => {
       ) : (
         <>
           <Result data={data} monthsAvailable={buckets.data?.monthsAvailable} latestDay={latestTransactionDay(balances.data ?? [])} />
+          {buckets.isError && !buckets.data && (
+            <p className="mt-4 text-xs text-muted-foreground">
+              Could not check that all three earlier months have transactions. If one is missing, your usual reads too low.
+            </p>
+          )}
           {isError && <p role="alert" className="mt-4 text-xs text-muted-foreground">Could not refresh. These are the last figures loaded.</p>}
         </>
       )}

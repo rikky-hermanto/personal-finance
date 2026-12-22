@@ -1,4 +1,5 @@
 import { useState, useMemo, useLayoutEffect, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Transaction } from '@/types/Transaction';
 import { Edit2, Check, Send, Hash, TrendingUp, TrendingDown, Wallet, ChevronsUpDown, Loader2, Sparkles, AlertTriangle } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -151,6 +152,7 @@ const parseAmountInput = (s: string): number =>
   parseFloat(s.replace(/\./g, '').replace(',', '.')) || 0;
 
 const TransactionPreview = ({ transactions, onConfirm, onBack, fileHash, fileName }: TransactionPreviewProps) => {
+  const queryClient = useQueryClient();
   const [{ kept: initialRows, skipped: zeroAmountRows }] = useState(() => splitZeroAmountRows(transactions));
   const [editedTransactions, setEditedTransactions] = useState<Transaction[]>(initialRows);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -343,6 +345,8 @@ const TransactionPreview = ({ transactions, onConfirm, onBack, fileHash, fileNam
       lastSubmissionRef.current = { payload: reviewedPayload, requestId };
       const result = await transactionsApi.submitTransactions(
         payload, requestId, fileHash || undefined, fileName || undefined);
+      // Balances, bills and every total depend on transactions, wherever they are shown next.
+      void queryClient.invalidateQueries();
       onConfirm(result);
     } catch (error: unknown) {
       let message = "Failed to submit transactions";
