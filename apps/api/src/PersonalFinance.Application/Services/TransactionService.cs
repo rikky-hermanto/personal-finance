@@ -345,7 +345,7 @@ public class TransactionService : ITransactionService
     private static TransactionDto MapToDto(Transaction t, Dictionary<Guid, string>? accountNames = null) => new()
     {
         Id = t.Id,
-        Date = t.Date,
+        Date = PersonalFinance.Application.Services.StatementDate.FromSdk(t.Date), // the statement's own day, whatever the host's time zone
         Description = t.Description,
         Remarks = t.Remarks,
         Flow = t.Flow,
