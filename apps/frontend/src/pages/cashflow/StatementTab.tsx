@@ -1,120 +1,124 @@
-import { useState, useEffect } from 'react';
-import { useLocalStorage } from '@/hooks/use-local-storage';
+import { useQuery } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
+import { getAccounts } from '@/api/accountsApi';
 import { getCashflowStatement } from '@/api/transactionsApi';
-import { CashflowStatement } from '@/types/CashflowStatement';
+import { CashflowPage } from '@/components/cashflow/CashflowPage';
+import { LoadProblem } from '@/components/cashflow/LoadProblem';
+import { PillGroup } from '@/components/cashflow/PillGroup';
+import { useDataRange } from '@/components/cashflow/useDataRange';
 import CashflowStatementTable from '@/components/CashflowStatementTable';
-import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useLocalStorage } from '@/hooks/use-local-storage';
+import { PERIODS } from '@/lib/cashflow/periods';
+import { statementColumns } from '@/lib/cashflow/statement';
 import { cn } from '@/lib/utils';
-import { LayoutGrid, Calendar } from 'lucide-react';
 
-const RANGES = [
-  { label: 'Last Month', value: 1 },
-  { label: '3M', value: 3 },
-  { label: '6M', value: 6 },
-  { label: '1Y', value: 12 },
-  { label: '2Y', value: 24 },
-  { label: 'YTD', value: 0 },
-  { label: 'All Time', value: -1 },
-];
+type GroupBy = 'monthly' | 'quarterly';
+
+const ALL_TIME = -1;
+const ALL_ACCOUNTS = 'all';
 
 const StatementTab = () => {
-  const [data, setData] = useState<CashflowStatement | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [params, setParams] = useSearchParams();
   const [range, setRange] = useLocalStorage<number>('pf_statement_range', 6);
-  const [groupBy, setGroupBy] = useLocalStorage<'quarterly' | 'monthly'>('pf_statement_groupby', 'quarterly');
+  const [groupBy, setGroupBy] = useLocalStorage<GroupBy>('pf_statement_groupby', 'monthly');
+  const columnsBy: GroupBy = range === ALL_TIME ? 'quarterly' : groupBy;
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        setIsLoading(true);
-        const effectiveGroupBy = range === -1 ? 'quarterly' : groupBy;
-        const result = await getCashflowStatement(range, undefined, effectiveGroupBy);
-        setData(result);
-      } catch (error) {
-        console.error('Failed to fetch cashflow statement:', error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchData();
-  }, [range, groupBy]);
+  const accountsQuery = useQuery({ queryKey: ['accounts'], queryFn: getAccounts });
+  const requested = params.get('account');
+  // An id that isn't one of the owner's accounts means all accounts, which is also what the filter shows.
+  const known = accountsQuery.data?.some((a) => a.id === requested);
+  const accountId = requested && (known || !accountsQuery.data) ? requested : undefined;
+  const options = (accountsQuery.data ?? []).filter((a) => (a.isActive && a.includeInCashflow) || a.id === accountId);
+
+  const statement = useQuery({
+    queryKey: ['transactions', 'statement', range, columnsBy, accountId ?? ALL_ACCOUNTS],
+    queryFn: () => getCashflowStatement(range, accountId, columnsBy),
+    enabled: !requested || !accountsQuery.isLoading,
+  });
+  const dataRange = useDataRange({ needFirstDay: range === ALL_TIME });
+
+  const selectAccount = (id: string) =>
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      if (id === ALL_ACCOUNTS) next.delete('account');
+      else next.set('account', id);
+      return next;
+    }, { replace: true });
+
+  const content = () => {
+    if (statement.isError) {
+      return <LoadProblem className="mt-12" message="The statement didn’t load." onRetry={() => void statement.refetch()} />;
+    }
+    if (!statement.data || dataRange.isLoading) {
+      return <Skeleton className="bg-secondary mt-6 h-96 rounded-lg" role="status" aria-label="Loading statement" />;
+    }
+    if (!statement.data.sections.some((s) => s.subsections.some((sub) => sub.categories.length > 0))) {
+      return (
+        <p className="mt-12 text-sm text-muted-foreground">
+          {accountId ? 'No transactions in this account in this period.' : 'No transactions in this period.'}
+        </p>
+      );
+    }
+    const columns = statementColumns({
+      periods: statement.data.periods,
+      range,
+      lastDay: dataRange.lastDay,
+      firstDay: dataRange.firstDay,
+    });
+    return (
+      <>
+        {dataRange.isError && (
+          <LoadProblem
+            className="mt-6"
+            message="We couldn’t check which columns are complete, so the first and last may cover only part of their period."
+            onRetry={dataRange.refetch}
+          />
+        )}
+        <div className="mt-6"><CashflowStatementTable statement={statement.data} columns={columns} /></div>
+      </>
+    );
+  };
 
   return (
-    <div className="p-8">
-      <div className="max-w-6xl mx-auto space-y-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <h2 className="text-2xl font-bold text-foreground tracking-tight">Cash Flow Statement</h2>
-            <p className="text-sm text-muted-foreground mt-1">
-              Broken down by operating, investing, and financing activities.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Period Toggle */}
-            <div className="flex items-center gap-1 rounded-md border border-border bg-muted/30 p-0.5">
-              <Button
-                variant="ghost"
-                size="sm"
-                className={cn(
-                  "h-7 px-2.5 text-xs font-medium transition-all gap-1.5 rounded-md",
-                  groupBy === 'quarterly'
-                    ? "bg-secondary text-foreground shadow-none"
-                    : "text-muted-foreground hover:text-foreground hover:bg-foreground/5"
-                )}
-                onClick={() => setGroupBy('quarterly')}
-              >
-                <LayoutGrid size={13} />
-                Quarterly
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                className={cn(
-                  "h-7 px-2.5 text-xs font-medium transition-all gap-1.5 rounded-md",
-                  groupBy === 'monthly'
-                    ? "bg-secondary text-foreground shadow-none"
-                    : "text-muted-foreground hover:text-foreground hover:bg-foreground/5"
-                )}
-                onClick={() => setGroupBy('monthly')}
-              >
-                <Calendar size={13} />
-                Monthly
-              </Button>
-            </div>
-
-            <div className="w-px h-5 bg-border" />
-
-            {/* Range Selector */}
-            <div className="flex items-center gap-0.5">
-              {RANGES.map((r) => (
-                <Button
-                  key={r.label}
-                  variant="ghost"
-                  size="sm"
-                  className={cn(
-                    "h-7 px-2.5 text-xs font-medium transition-all rounded-md",
-                    range === r.value
-                      ? "bg-secondary text-foreground hover:bg-secondary"
-                      : "bg-transparent text-muted-foreground hover:text-foreground hover:bg-foreground/5"
-                  )}
-                  onClick={() => setRange(r.value)}
-                >
-                  {r.label}
-                </Button>
-              ))}
-            </div>
-          </div>
+    <CashflowPage title="Cash flow statement">
+      <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
+        <div className="flex flex-wrap items-center gap-4">
+          <Select value={accountId ?? ALL_ACCOUNTS} onValueChange={selectAccount} disabled={!accountsQuery.data}>
+            <SelectTrigger
+              aria-label="Account"
+              className={cn('h-9 w-48 border-border bg-transparent focus:ring-ring', accountId && 'border-foreground/50 font-medium')}
+            >
+              <SelectValue placeholder="One account" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL_ACCOUNTS}>All accounts</SelectItem>
+              {options.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <PillGroup
+            label="Columns"
+            value={columnsBy}
+            onChange={(value: GroupBy) => setGroupBy(value)}
+            options={[
+              { value: 'monthly', label: 'Monthly', disabled: range === ALL_TIME },
+              { value: 'quarterly', label: 'Quarterly' },
+            ]}
+          />
         </div>
-
-        {range === -1 && groupBy === 'monthly' && (
-          <p className="text-xs text-muted-foreground mb-3">
-            Quarterly view applied — monthly columns would be too wide for All Time.
-          </p>
-        )}
-        <CashflowStatementTable data={data} isLoading={isLoading} />
+        <PillGroup label="Period" value={range} onChange={(value: number) => setRange(value)} options={PERIODS} />
       </div>
-    </div>
+      {accountsQuery.isError && (
+        <LoadProblem className="mt-4" message="Your accounts didn’t load, so you can’t filter by account." onRetry={() => void accountsQuery.refetch()} />
+      )}
+      {range === ALL_TIME && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          All Time is shown by quarter only, because monthly columns would be too wide.
+        </p>
+      )}
+      {content()}
+    </CashflowPage>
   );
 };
 
