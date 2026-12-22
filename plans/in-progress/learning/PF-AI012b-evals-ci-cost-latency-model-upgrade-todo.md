@@ -1,8 +1,8 @@
 # PF-AI012b — Evals in CI, Cost and Latency Engineering, and an Eval-Gated Model Upgrade
 
 > **Learning Phase:** Phase 3 · Chapter 12 · topics 14, 19 and 20 of the learning path (companion to PF-AI012)
-> **Status:** To Do
-> **Started:** —
+> **Status:** In Progress
+> **Started:** 2026-12-21
 > **Planned from branch:** main
 > **Sensitive:** a CI job that uses a paid LLM key (secret handling, spend), and a possible change of the default model
 > **Depends on:** PF-AI002 (eval harness, done), PF-AI008b (categorization eval, done), PF-AI009 (injection eval, done). No hard dependency on PF-AI012; the two can run in either order. Needs paid LLM quota (Execution Rule 7).
@@ -88,8 +88,9 @@ Add a small, budgeted eval gate to CI that blocks a quality regression on `main`
 
 - [ ] One command runs the CI eval subset locally and exits non-zero when any score is below its threshold.
 - [ ] The subset needs no database and makes at most the number of model calls stated in its config; a run that would exceed the cap stops before calling.
-- [ ] A deliberately broken prompt makes the gate fail, locally and in CI, and the evidence (a failed run link or log) is recorded.
-- [ ] On `main`, the eval job is required and blocking. Where the key is not available, the job reports "skipped: no key" in its summary and is never reported as an eval pass.
+- [ ] A deliberately broken prompt makes the gate fail locally (pytest green, gate red, both outputs saved under `evals/results/`) and fails the `ai-evals` job in CI, with the failed run link recorded.
+- [ ] On pushes to `main` that touch `services/ai-service/**`, the `ai-evals` job runs and turns the run red when a score is below its threshold. A skip (exit code 78, no key) also turns it red; it is never reported as an eval pass.
+- [ ] The full `/ci-check` run executes the eval gate before a push when the AI service changed, and fails when the key is missing. When the AI service did not change it says "not needed", never "pass".
 - [ ] The LLM key exists only as a GitHub Actions secret and never appears in logs. `gitleaks` still passes.
 - [ ] A table shows time to first token, total time and per-step latency (p50 and p95) for `/ask/stream` and the advisor, with the sample size.
 - [ ] One change was made because of that table, with before and after numbers. If nothing was worth changing, that is stated with the reason.
@@ -115,7 +116,8 @@ Not in this plan: the full eval suite in CI, semantic caching, a model gateway s
 | `services/ai-service/evals/ci_subset.json` | Create — the case ids per eval, thresholds, and the call cap |
 | `services/ai-service/evals/fixtures/ci/` | Create — stored contexts for the RAG subset, synthetic only |
 | `services/ai-service/tests/test_ci_gate.py` | Create — threshold and budget logic, with the model mocked |
-| `.github/workflows/ci.yml` | Edit — `ai-evals` job |
+| `.github/workflows/ci.yml` | Edit — `ai-evals` job (pushes to `main` touching the AI service, plus `workflow_dispatch`; a skip fails) |
+| `.claude/skills/ci-check/SKILL.md`, `.agents/skills/ci-check/SKILL.md` | Edit — eval gate in the full run; missing key is a failure (the Codex copy is kept in step on purpose) |
 | `services/ai-service/evals/measure_latency.py` | Create — time to first token and per-step latency |
 | `services/ai-service/app/...` | Edit — only the one change the measurements justify, and the fallback if PF-AI012 has not built it |
 | `services/ai-service/evals/results/{date}-latency-cost.md` | Create — the latency and cost tables |
@@ -205,20 +207,26 @@ On a scratch branch, break one prompt in a way a unit test cannot see: remove th
 > **Why:** a gate that has never failed has not been tested. The pair "unit tests green, eval gate red" is also the clearest possible demonstration of why the gate exists.
 > **Check:** both outputs are saved in the results folder or in Notes.
 
-### [ ] STEP 5 — The `ai-evals` job in `ci.yml`
+### [ ] STEP 5 — The `ai-evals` job in `ci.yml`, and the eval gate in `ci-check`
 
-Add the key as a repository secret first (owner action, in GitHub settings). Then add a job:
+> **Changed 2026-12-21 (owner):** the original step made `ai-evals` a required check on pull requests. The owner commits straight to `main` and opens no pull requests, so that check could never stop anything: by the time CI starts, the commit has already landed. The step now has two layers. The local gate in `ci-check` is the only place a regression can still be stopped, because it runs before the push. The CI job on `main` is the audit: it catches what the local run missed and turns `main` red. The branch-protection action is dropped. "Blocking" therefore means "stops the push when `ci-check` is run" and "turns `main` red", not "refuses a merge". Nothing forces `ci-check` to be run, which is a known limit (a `pre-push` hook would close it; out of scope).
+
+**Part A — CI job.** Add the key as a repository secret first (owner action, in GitHub settings; the agent says exactly what to add and waits). Then add a job:
 
 - Runs after `ai-service` succeeds, with a timeout.
-- Runs on pushes to `main`, and on pull requests that change `services/ai-service/**`.
+- Runs on pushes to `main` that touch `services/ai-service/**`, and on `workflow_dispatch`. The path test is made at job level, because the workflow-level trigger is shared by every job in `ci.yml`.
 - Passes the key to the gate step only, through `env`, from `secrets`.
-- Treats the gate's skip code as a neutral result with a visible notice (`::notice::` plus the step summary), and only for pull requests. On `main`, a skip is a failure: the key must be there.
+- Treats the gate's skip code (78) as a failure on `main`: the step prints `::error::`, writes "SKIPPED: no LLM key. Counts as a failure on main." to the step summary, and exits non-zero. No `continue-on-error`.
 - Keeps `permissions: contents: read`.
 
-Then make `ai-evals` a required check for `main` in the branch protection settings (owner action).
+**Part B — local gate.** Add the gate to the `ci-check` skill as a new gate in the full run (not in quick mode, which stays free of model calls):
 
-> **Why:** scoping the job to AI service changes keeps a frontend commit from spending model calls. Failing on a skip on `main` is what makes the check mean something.
-> **Check:** a pull request that touches the AI service shows the job with its table in the summary. Re-push the broken prompt from STEP 4 to a pull request, confirm the job fails, record the run link, and close the pull request unmerged.
+- When `services/ai-service/**` differs from `origin/main`, run `python -m evals.ci_gate` from `services/ai-service`.
+- Exit 0 is a pass and exit 1 is a failure. Exit 78 (no key) is reported as **FAIL: key missing**, not as a skip.
+- When the AI service did not change, report "not needed: no AI service changes", never "pass".
+
+> **Why:** scoping to AI service changes keeps a frontend commit from spending model calls. Failing on a skip is what makes the check mean something, and with no pull requests the local gate is the layer that can actually prevent a bad push.
+> **Check:** a push to `main` that touches the AI service shows the job with its table in the summary, and the full `ci-check` runs the gate and fails with the key removed. To prove the CI job can fail, re-run the broken prompt from STEP 4 through `workflow_dispatch` on a scratch branch, record the run link, and delete the branch. Pushing that branch is outward-facing, so the owner approves it first; `main` never receives the broken prompt.
 
 ## Phase 2 — Cost and latency engineering (topic 19)
 
@@ -366,6 +374,15 @@ Before you start: the newer model's name and price were checked on the provider'
 ```
 /execute plans/in-progress/learning/PF-AI012b-evals-ci-cost-latency-model-upgrade-todo.md phase 3
 ```
+
+### Log
+
+**2026-12-21 — setup (before STEP 0)**
+
+- Moved the plan from `plans/backlog/learning/` to `plans/in-progress/learning/`, set Status and Started, fixed the three links in the mentor docs and the Codex mentor skill, regenerated the board. The copies under `.worktrees/` still point at the old path; they belong to other branches and were left alone.
+- STEP 5 and its acceptance criteria rewritten for direct commits to `main` (see the note under STEP 5).
+- **Open item 1 — PF-AI008 scenario S2** (evidence: `docs/mentor/resources/evidence/PF-AI008-advisor-live.json`). The "never mentions 100" half is a wrong expectation: the made-up user's L2 score is 0, the system prompt asks the advisor to relate a score to 70 (cleared) and says only that 100 proves mastery, and the answer did say the tier is below 70. Mastery is not a useful thing to tell someone at 0. The other half the grader recorded (it told the user to record a savings account that already exists) is not proven by the evidence. What is verified: `get_investment_summary` (`app/agents/advisor_tools.py:130-134`) keeps `netWorthIdr` and drops `liquidIdr`, so the advisor never saw that figure (Rp 7,000,000 in the ground truth). What is not verified: the `liquid_savings_ratio` indicator reads 0.0 / `not_started` although `liquidIdr` is 7,000,000, and `JourneyScoringService.ComputeLiquidSavings` (`:218`) sums only `SavingsAccounts`. So the 7,000,000 may sit in an asset type the indicator does not count, in which case "record it as a savings asset" was correct advice. Settling that needs the asset type of the made-up data, which the evidence file does not hold. Recommendation: fix the S2 criteria (mention 100 only when the score is 70 or more), and keep the balance question as its own open check, not as the reason S2 failed. The advisor is not in the CI subset, so neither half changes a Phase 1 threshold; it changes the advisor baseline used in Phase 2 (4 of 5 becomes 5 of 5 only if the owner accepts the corrected criteria).
+- **Open item 2 — `category_rules` was empty.** The categorization eval (`evals/eval_categorize.py`) passes the closed vocabulary in `categorize_cases.json` straight to the provider and never reads `category_rules` or a database, so it does not depend on rules. Only the PF-AI007 agent smoke test does, through its rules tool. The CI subset will use holdout cases from that file, none with `expected_any` or `expected_abstain`, and `ci_subset.json` will say that rule matching is not covered by the gate. That gap stays open.
 
 ### Stop and ask if
 
