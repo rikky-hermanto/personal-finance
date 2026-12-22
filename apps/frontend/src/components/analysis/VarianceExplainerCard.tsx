@@ -46,22 +46,24 @@ const VarianceExplainerCard = ({ wallet }: VarianceExplainerCardProps) => {
 
   const overall = data.delta >= 0;
   const overallColor = overall ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400';
-  const drivers = showAll ? data.drivers : data.drivers.slice(0, VISIBLE_DRIVERS);
-  const hiddenCount = data.drivers.length - VISIBLE_DRIVERS;
+  // The API also returns categories with no difference yet, for their monthly average.
+  const changed = data.drivers.filter((d) => d.delta !== 0);
+  const drivers = showAll ? changed : changed.slice(0, VISIBLE_DRIVERS);
+  const hiddenCount = changed.length - VISIBLE_DRIVERS;
 
   return (
     <div className="border border-border rounded-lg bg-card">
       {/* Header */}
       <div className="px-6 pt-5 pb-4 border-b border-border">
         <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-3">
-          Variance vs 3-Month Average
+          Variance vs the same days of the last 3 months
         </p>
         <p className="text-sm text-foreground leading-snug">
           You spent{' '}
           <span className={cn('font-mono font-semibold', overallColor)}>
             {fmtDelta(data.delta)}
           </span>{' '}
-          vs your trailing average
+          vs usual by day {data.comparedThroughDay}
           {data.deltaPct !== 0 && (
             <span className={cn('font-mono text-xs ml-1', overallColor)}>
               ({data.deltaPct > 0 ? '+' : ''}{data.deltaPct.toFixed(1)}%)
@@ -71,12 +73,12 @@ const VarianceExplainerCard = ({ wallet }: VarianceExplainerCardProps) => {
         </p>
         <div className="flex gap-4 mt-3">
           <Stat label="This month" value={data.currentMonthTotal} />
-          <Stat label="3-mo avg" value={data.trailingAvgTotal} muted />
+          <Stat label="Usual by now" value={data.usualToDateTotal} muted />
         </div>
       </div>
 
       {/* Driver rows */}
-      {data.drivers.length === 0 ? (
+      {changed.length === 0 ? (
         <p className="px-6 py-4 text-xs text-muted-foreground">No spending variance data yet.</p>
       ) : (
         <div className="divide-y divide-border">
@@ -121,7 +123,7 @@ const DriverRow = ({ driver }: { driver: VarianceDriver }) => {
           )}
         </div>
         <p className="text-[10px] text-muted-foreground font-mono mt-0.5">
-          {fmt(driver.currentMonthSpend)} vs {fmt(driver.trailingAvg)} avg
+          {fmt(driver.currentMonthSpend)} vs {fmt(driver.usualToDate)} usual
         </p>
       </div>
       <span className={cn('font-mono text-xs font-semibold tabular-nums shrink-0', deltaColor)}>

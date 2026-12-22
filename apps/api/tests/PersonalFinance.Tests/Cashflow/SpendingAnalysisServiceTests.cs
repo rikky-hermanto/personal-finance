@@ -19,6 +19,7 @@ public sealed class SpendingAnalysisServiceTests
     private static readonly DateTime Today = DateTime.Today;
     private static readonly DateTime CurrentMonth = new(Today.Year, Today.Month, 1);
     private static DateTime M(int monthsBack) => CurrentMonth.AddMonths(-monthsBack).AddDays(9); // the 10th
+    private static DateTime FirstOf(int monthsBack) => CurrentMonth.AddMonths(-monthsBack);
     private static readonly int DaysRemaining = DateTime.DaysInMonth(Today.Year, Today.Month) - Today.Day + 1;
 
     private static async Task<(FakePostgrest Fake, SpendingAnalysisService Service)> StartAsync()
@@ -234,26 +235,28 @@ public sealed class SpendingAnalysisServiceTests
     /// 786,000, 586,000, 500,000, average 624,000; delta 426,000 = 68.3%. Drivers by |delta|:
     /// Shopping +800,000 (one-off, no trailing month), Food 250,000 − 500,000 = −250,000,
     /// Subscription 0 − 124,000 = −124,000 (2 of 3 months, not one-off).
+    /// Every row sits on the 1st, so the totals are the same whichever day the suite runs; the day
+    /// cut-off itself is covered in VarianceCalculatorTests.
     /// </summary>
     private static List<object> VarianceFixture() =>
     [
         Tx(1, CurrentMonth, "Expense", "Food", 250_000m, "WARUNG C"),
         Tx(2, CurrentMonth, "Expense", "Shopping", 800_000m, "IKEA"),
-        Tx(3, M(1), "Income", "Salary", 9_000_000m, "PAYROLL"),
-        Tx(4, M(1), "Expense", "Subscription", 186_000m, "NETFLIX"),
-        Tx(5, M(1), "Expense", "Food", 600_000m, "WARUNG A"),
-        Tx(6, M(2), "Income", "Salary", 9_000_000m, "PAYROLL"),
-        Tx(7, M(2), "Expense", "Subscription", 186_000m, "NETFLIX"),
-        Tx(8, M(2), "Expense", "Food", 400_000m, "WARUNG B"),
-        Tx(9, M(3), "Income", "Salary", 12_000_000m, "PAYROLL"),
-        Tx(10, M(3), "Expense", "Food", 500_000m, "WARUNG D"),
+        Tx(3, FirstOf(1), "Income", "Salary", 9_000_000m, "PAYROLL"),
+        Tx(4, FirstOf(1), "Expense", "Subscription", 186_000m, "NETFLIX"),
+        Tx(5, FirstOf(1), "Expense", "Food", 600_000m, "WARUNG A"),
+        Tx(6, FirstOf(2), "Income", "Salary", 9_000_000m, "PAYROLL"),
+        Tx(7, FirstOf(2), "Expense", "Subscription", 186_000m, "NETFLIX"),
+        Tx(8, FirstOf(2), "Expense", "Food", 400_000m, "WARUNG B"),
+        Tx(9, FirstOf(3), "Income", "Salary", 12_000_000m, "PAYROLL"),
+        Tx(10, FirstOf(3), "Expense", "Food", 500_000m, "WARUNG D"),
     ];
 
     private static readonly List<VarianceDriverDto> ExpectedDrivers =
     [
-        new("Shopping", 800_000m, 0m, 800_000m, true),
-        new("Food", 250_000m, 500_000m, -250_000m, false),
-        new("Subscription", 0m, 124_000m, -124_000m, false),
+        new("Shopping", 800_000m, 0m, 800_000m, true, 0m),
+        new("Food", 250_000m, 500_000m, -250_000m, false, 500_000m),
+        new("Subscription", 0m, 124_000m, -124_000m, false, 124_000m),
     ];
 
     [Fact]
@@ -271,6 +274,8 @@ public sealed class SpendingAnalysisServiceTests
         Assert.Equal(1_050_000m, dto.CurrentMonthTotal);
         Assert.Equal(624_000m, dto.TrailingAvgTotal);
         Assert.Equal(426_000m, dto.Delta);
+        Assert.Equal(624_000m, dto.UsualToDateTotal);
+        Assert.Equal(Today.Day, dto.ComparedThroughDay);
         Assert.Equal(68.3m, dto.DeltaPct); // 426,000 / 624,000 × 100 = 68.27
         Assert.Equal(ExpectedDrivers, dto.Drivers);
     }
@@ -283,9 +288,9 @@ public sealed class SpendingAnalysisServiceTests
         await using var _ = fake;
         var rows = VarianceFixture();
         rows.Add(Tx(11, CurrentMonth, "Expense", "Mutual Fund", 1_000_000m, "BIBIT"));
-        rows.Add(Tx(12, M(1), "Expense", "Mutual Fund", 1_000_000m, "BIBIT"));
-        rows.Add(Tx(13, M(2), "Expense", "Mutual Fund", 1_000_000m, "BIBIT"));
-        rows.Add(Tx(14, M(3), "Expense", "Mutual Fund", 1_500_000m, "BIBIT"));
+        rows.Add(Tx(12, FirstOf(1), "Expense", "Mutual Fund", 1_000_000m, "BIBIT"));
+        rows.Add(Tx(13, FirstOf(2), "Expense", "Mutual Fund", 1_000_000m, "BIBIT"));
+        rows.Add(Tx(14, FirstOf(3), "Expense", "Mutual Fund", 1_500_000m, "BIBIT"));
         fake.On("GET", "transactions", Json(rows));
 
         // Act

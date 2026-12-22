@@ -91,59 +91,13 @@ public class SpendingAnalysisService : ISpendingAnalysisService
         var transactions = await FetchTransactionsAsync(fetchStart, today, accountId);
 
         // Investment purchases are not spending, so they are never variance drivers.
-        var expenses = transactions
-            .Where(IsSpending)
-            .ToList();
-
-        var currentMonthExpenses = expenses.Where(t => t.Date >= currentMonthStart).ToList();
-        var trailingExpenses = expenses.Where(t => t.Date < currentMonthStart).ToList();
-
-        var trailingMonths = Enumerable.Range(1, 3).Select(i => currentMonthStart.AddMonths(-i)).ToList();
-        var trailingByMonth = trailingMonths
-            .Select(m => trailingExpenses
-                .Where(t => t.Date.Year == m.Year && t.Date.Month == m.Month)
-                .ToList())
-            .ToList();
-
-        var currentMonthTotal = currentMonthExpenses.Sum(t => t.AmountIdr);
-        var trailingAvgTotal = trailingByMonth.Select(g => g.Sum(t => t.AmountIdr)).DefaultIfEmpty(0m).Average();
-
-        var allCategories = expenses.Select(t => t.Category).Distinct();
-
-        var drivers = allCategories
-            .Select(cat =>
-            {
-                var currentSpend = currentMonthExpenses.Where(t => t.Category == cat).Sum(t => t.AmountIdr);
-                var monthlySpends = trailingByMonth
-                    .Select(g => g.Where(t => t.Category == cat).Sum(t => t.AmountIdr))
-                    .ToList();
-                var trailingAvg = monthlySpends.DefaultIfEmpty(0m).Average();
-                var delta = currentSpend - trailingAvg;
-                var monthsWithSpend = monthlySpends.Count(s => s > 0);
-                return new VarianceDriverDto(
-                    cat,
-                    Math.Round(currentSpend, 0),
-                    Math.Round(trailingAvg, 0),
-                    Math.Round(delta, 0),
-                    monthsWithSpend <= 1);
-            })
-            .Where(d => Math.Abs(d.Delta) > 0)
-            .OrderByDescending(d => Math.Abs(d.Delta))
-            .ToList();
-
-        var delta = currentMonthTotal - trailingAvgTotal;
-        var deltaPct = trailingAvgTotal != 0 ? delta / trailingAvgTotal * 100m : 0m;
+        var result = VarianceCalculator.Compute(transactions.Where(IsSpending).ToList(), today);
 
         _logger.LogInformation(
-            "Variance: current={Current} trailingAvg={TrailingAvg} delta={Delta} ({DeltaPct}%)",
-            currentMonthTotal, trailingAvgTotal, delta, deltaPct);
+            "Variance: current={Current} usualToDate={UsualToDate} delta={Delta} ({DeltaPct}%) through day {Day}",
+            result.CurrentMonthTotal, result.UsualToDateTotal, result.Delta, result.DeltaPct, result.ComparedThroughDay);
 
-        return new VarianceExplainerDto(
-            Math.Round(currentMonthTotal, 0),
-            Math.Round(trailingAvgTotal, 0),
-            Math.Round(delta, 0),
-            Math.Round(deltaPct, 1),
-            drivers);
+        return result;
     }
 
     private async Task<List<Transaction>> FetchTransactionsAsync(DateTime start, DateTime end, Guid? accountId)

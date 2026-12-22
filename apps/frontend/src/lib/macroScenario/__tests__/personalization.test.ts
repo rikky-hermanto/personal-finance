@@ -58,16 +58,16 @@ describe('mapPortfolioToWeights', () => {
 
 describe('mapSpendingToWeights', () => {
   it('falls back to the default household basket with too few categories', () => {
-    const drivers: VarianceDriver[] = [{ category: 'Groceries', currentMonthSpend: 1_000_000, trailingAvg: 900_000, delta: 100_000, isOneOff: false }];
+    const drivers: VarianceDriver[] = [{ category: 'Groceries', currentMonthSpend: 1_000_000, trailingAvg: 900_000, usualToDate: 900_000, delta: 100_000, isOneOff: false }];
     const result = mapSpendingToWeights(drivers);
     expect(result.source).toBe('default');
   });
 
   it('derives personal weights from trailing category spend', () => {
     const drivers: VarianceDriver[] = [
-      { category: 'Groceries', currentMonthSpend: 2_000_000, trailingAvg: 2_000_000, delta: 0, isOneOff: false },
-      { category: 'Transportation', currentMonthSpend: 500_000, trailingAvg: 500_000, delta: 0, isOneOff: false },
-      { category: 'Entertainment', currentMonthSpend: 500_000, trailingAvg: 500_000, delta: 0, isOneOff: false },
+      { category: 'Groceries', currentMonthSpend: 2_000_000, trailingAvg: 2_000_000, usualToDate: 2_000_000, delta: 0, isOneOff: false },
+      { category: 'Transportation', currentMonthSpend: 500_000, trailingAvg: 500_000, usualToDate: 500_000, delta: 0, isOneOff: false },
+      { category: 'Entertainment', currentMonthSpend: 500_000, trailingAvg: 500_000, usualToDate: 500_000, delta: 0, isOneOff: false },
     ];
     const result = mapSpendingToWeights(drivers);
     expect(result.source).toBe('personal');
