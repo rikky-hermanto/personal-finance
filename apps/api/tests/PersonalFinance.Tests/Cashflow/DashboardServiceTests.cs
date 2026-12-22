@@ -390,6 +390,28 @@ public sealed class DashboardServiceTests
     }
 
     [Fact]
+    public async Task GetCashflowStatementAsync_RefundInAnExpenseCategory_ReducesTheExpense()
+    {
+        // Arrange: 300,000 spent and 50,000 of it refunded.
+        var (fake, service) = await StartAsync();
+        await using var _ = fake;
+        StubStatement(fake,
+        [
+            Tx(1, new DateTime(2026, 3, 2), "Expense", "Shopping", 300_000m),
+            Tx(2, new DateTime(2026, 3, 9), "Income", "Shopping", 50_000m, "REFUND"),
+            Tx(3, new DateTime(2026, 3, 10), "Expense", "Food", 100_000m),
+        ]);
+
+        // Act
+        var statement = await service.GetCashflowStatementAsync(1, null, "monthly");
+
+        // Assert: −300,000 + 50,000 = −250,000; net −250,000 − 100,000.
+        var expense = statement.Sections.Single(s => s.Id == "operating").Subsections.Single(s => s.Id == "operating_expense");
+        Assert.Equal(-250_000m, expense.Categories.Single(c => c.Category == "Shopping").Values["Mar 26"]);
+        Assert.Equal(-350_000m, statement.GrandTotals["Mar 26"]);
+    }
+
+    [Fact]
     public async Task GetCashflowStatementAsync_Quarterly_GroupsMonthsIntoQuarter()
     {
         // Arrange
