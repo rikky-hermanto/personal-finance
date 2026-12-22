@@ -367,6 +367,29 @@ public sealed class DashboardServiceTests
     }
 
     [Fact]
+    public async Task GetCashflowStatementAsync_TransferBetweenOwnAccounts_AddsNoIncome()
+    {
+        // Arrange: 2,000,000 leaves one account and arrives in another; 500,000 only leaves.
+        var (fake, service) = await StartAsync();
+        await using var _ = fake;
+        StubStatement(fake,
+        [
+            Tx(1, new DateTime(2026, 3, 2), "Income", "Salary", 10_000_000m),
+            Tx(2, new DateTime(2026, 3, 3), "Asset Transfer", "Bank Transfer", 2_000_000m, "TRANSFER KELUAR", flow: "DB"),
+            Tx(3, new DateTime(2026, 3, 3), "Asset Transfer", "Bank Transfer", 2_000_000m, "TRANSFER MASUK", flow: "CR"),
+            Tx(4, new DateTime(2026, 3, 4), "Asset Transfer", "Bank Transfer", 500_000m, "TRANSFER KELUAR", flow: "DB"),
+        ]);
+
+        // Act
+        var statement = await service.GetCashflowStatementAsync(1, null, "monthly");
+
+        // Assert: −2,000,000 + 2,000,000 − 500,000 = −500,000; net 10,000,000 − 500,000.
+        var income = statement.Sections.Single(s => s.Id == "operating").Subsections.Single(s => s.Id == "operating_income");
+        Assert.Equal(-500_000m, income.Categories.Single(c => c.Category == "Bank Transfer").Values["Mar 26"]);
+        Assert.Equal(9_500_000m, statement.GrandTotals["Mar 26"]);
+    }
+
+    [Fact]
     public async Task GetCashflowStatementAsync_Quarterly_GroupsMonthsIntoQuarter()
     {
         // Arrange

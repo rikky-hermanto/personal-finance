@@ -315,10 +315,12 @@ public class DashboardService : IDashboardService
             if (!sectionData[section].ContainsKey(tx.Category))
                 sectionData[section][tx.Category] = periods.ToDictionary(p => p, p => 0m);
 
-            // Operating amounts stay positive here; the expense subsection is negated when built.
-            // Investing and financing carry their sign from the flow (IAS 7 statement of cash flows:
-            // cash out is negative): amount_idr is stored positive, so a DB (money out) row is negated.
-            var signedAmount = section is CashflowSection.Investing or CashflowSection.Financing
+            // Operating expenses stay positive here; that subsection is negated when built. Every other
+            // section takes its sign from the flow (IAS 7 statement of cash flows: cash out is negative):
+            // amount_idr is stored positive, so a DB (money out) row is negated. That includes the
+            // sending side of a "Bank Transfer" typed Asset Transfer, which lands in operating income:
+            // unsigned, both sides of a transfer between own accounts would count as income.
+            var signedAmount = section is not CashflowSection.OperatingExpense
                                && tx.Flow.Equals("DB", StringComparison.OrdinalIgnoreCase)
                 ? -tx.AmountIdr
                 : tx.AmountIdr;
