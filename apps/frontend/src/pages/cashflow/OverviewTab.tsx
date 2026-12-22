@@ -13,7 +13,7 @@ import NetCashflowCard from '@/components/dashboard/widgets/NetCashflowCard';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useLocalStorage } from '@/hooks/use-local-storage';
-import { hasFullPreviousPeriod, periodLabel, periodStart, withoutLeadingGap } from '@/lib/cashflow/overview';
+import { endsInRunningMonth, hasFullPreviousPeriod, periodLabel, periodStart, withoutLeadingGap } from '@/lib/cashflow/overview';
 import { PERIODS } from '@/lib/cashflow/periods';
 
 const OverviewTab = () => {
@@ -31,12 +31,14 @@ const OverviewTab = () => {
   const months = data ? withoutLeadingGap(data.cashFlow) : [];
   const label = data ? periodLabel(months, data.currentMonth.month) : '';
 
-  // A change against a period that was only partly recorded reads as growth that never happened.
+  // A change against a period that was only partly recorded, or from one that is not over, never happened.
   const { data: oldest } = useQuery({
     queryKey: ['transactions', 'oldest'],
     queryFn: () => getTransactionPage({ pageSize: 1, sortOrder: 'asc' }),
   });
-  const canCompare = data !== undefined && hasFullPreviousPeriod(data.cashFlow, oldest?.items[0]?.date);
+  const canCompare = data !== undefined
+    && hasFullPreviousPeriod(data.cashFlow, oldest?.items[0]?.date)
+    && !endsInRunningMonth(data.cashFlow, new Date());
 
   return (
     <CashflowPage title="Overview">

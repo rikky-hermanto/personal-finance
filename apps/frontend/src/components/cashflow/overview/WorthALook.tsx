@@ -7,7 +7,7 @@ import { getDashboardData, type TransactionDto } from '@/api/transactionsApi';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatDayShort } from '@/lib/cashflow/dates';
 import { formatRp } from '@/lib/cashflow/money';
-import { insightBody, insightsState, insightTitle, notableDrivers, paymentsThisMonth } from '@/lib/cashflow/overview';
+import { insightBody, insightsState, insightTitle, notableDrivers, paymentsThisMonth, trustedDrivers } from '@/lib/cashflow/overview';
 import { cn } from '@/lib/utils';
 import { CardGrid } from './CardGrid';
 import { LoadError } from './LoadError';
@@ -37,7 +37,7 @@ const Insights = () => {
   const [showAll, setShowAll] = useState(false);
 
   // The key Spend Pulse uses, so both tabs read the same answer.
-  const variance = useQuery({ queryKey: ['variance-explainer', undefined], queryFn: () => getVarianceExplainer() });
+  const variance = useQuery({ queryKey: ['variance-explainer'], queryFn: () => getVarianceExplainer() });
   const months = useQuery({
     queryKey: ['dashboard', 'overview', COMPARED_MONTHS],
     queryFn: () => getDashboardData(undefined, undefined, undefined, COMPARED_MONTHS),
@@ -57,7 +57,7 @@ const Insights = () => {
       </div>
     );
   }
-  if (!variance.data || !months.data) {
+  if (!variance.data || !months.data || latest.isLoading) {
     return (
       <div aria-busy="true" className="mt-6">
         <CardGrid>
@@ -78,14 +78,16 @@ const Insights = () => {
     return <Note>Nothing to compare yet. This needs spending in each of the last three months, so it appears once those statements are in.</Note>;
   }
 
-  const notable = notableDrivers(variance.data.drivers);
+  const { shown: notable, behindSince } = trustedDrivers(notableDrivers(variance.data.drivers), latest.data?.items[0]?.date, today);
+  const lag = behindSince ? `Your latest expense is from ${formatDayShort(behindSince)}, so spending after that is not counted yet.` : null;
   const left = notable.filter((d) => !dismissed.includes(d.category));
-  if (notable.length === 0) return <Note>Nothing stands out this month. Loan and credit card payments are not checked here.</Note>;
+  if (notable.length === 0) return <Note>{`Nothing stands out this month. Loan and credit card payments are not checked here.${lag ? ` ${lag}` : ''}`}</Note>;
   if (left.length === 0) return <Note>You have been through everything for this month.</Note>;
 
   return (
     <>
       <p className="mt-1 text-sm text-muted-foreground">This month so far, against the same days in the last three months</p>
+      {lag && <p className="mt-1 max-w-prose text-sm text-muted-foreground">{lag}</p>}
       <div className="mt-6">
         <CardGrid>
           {(showAll ? left : left.slice(0, VISIBLE)).map((driver) => (

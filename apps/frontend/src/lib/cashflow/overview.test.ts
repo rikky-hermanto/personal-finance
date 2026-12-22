@@ -3,8 +3,8 @@ import type { TransactionDto } from '@/api/transactionsApi';
 import type { VarianceDriver, VarianceExplainer } from '@/api/spendingAnalysisApi';
 import type { QuestBoard, QuestCard } from '@/types/Journey';
 import {
-  cashflowQuests, coversSince, hasFullPreviousPeriod, insightBody, insightsState, insightTitle, largestPerPayee, notableDrivers,
-  paymentsThisMonth, periodLabel, periodStart, withoutLeadingGap,
+  cashflowQuests, coversSince, endsInRunningMonth, hasFullPreviousPeriod, insightBody, insightsState, insightTitle, largestPerPayee, notableDrivers,
+  paymentsThisMonth, periodLabel, periodStart, trustedDrivers, withoutLeadingGap,
 } from './overview';
 
 const NBSP = '\u00a0';
@@ -61,6 +61,39 @@ describe('hasFullPreviousPeriod', () => {
     expect(hasFullPreviousPeriod(months, '2025-08-31T00:00:00')).toBe(true);
     expect(hasFullPreviousPeriod(months, '2025-09-01T00:00:00')).toBe(false);
     expect(hasFullPreviousPeriod(months, undefined)).toBe(false);
+  });
+});
+
+describe('endsInRunningMonth', () => {
+  const months = [month('Sep 26'), month('Oct 26')];
+
+  it('is true until the last day of the month', () => {
+    expect(endsInRunningMonth(months, new Date(2026, 9, 1))).toBe(true);
+    expect(endsInRunningMonth(months, new Date(2026, 9, 30))).toBe(true);
+    expect(endsInRunningMonth(months, new Date(2026, 9, 31))).toBe(false);
+  });
+
+  it('is false when the newest data is from an earlier month', () => {
+    expect(endsInRunningMonth(months, new Date(2026, 10, 5))).toBe(false);
+    expect(endsInRunningMonth(months, new Date(2027, 9, 5))).toBe(false);
+  });
+});
+
+describe('trustedDrivers', () => {
+  const drivers = [driver({ category: 'Up', delta: 900_000 }), driver({ category: 'Down', delta: -900_000 })];
+  const today = new Date(2026, 9, 25);
+  const names = (newest: string | undefined) => trustedDrivers(drivers, newest, today).shown.map((d) => d.category);
+
+  it('does not call a missing statement a saving', () => {
+    expect(names('2026-10-10T00:00:00Z')).toEqual(['Up']);
+    expect(names('2026-10-21T00:00:00Z')).toEqual(['Up']); // four days behind
+    expect(names(undefined)).toEqual(['Up']);
+  });
+
+  it('keeps both directions when the data is recent, and says how far it goes', () => {
+    expect(names('2026-10-22T00:00:00Z')).toEqual(['Up', 'Down']);
+    expect(trustedDrivers(drivers, '2026-10-22T00:00:00Z', today).behindSince).toBe('2026-10-22');
+    expect(trustedDrivers(drivers, '2026-10-25T00:00:00Z', today).behindSince).toBeNull();
   });
 });
 

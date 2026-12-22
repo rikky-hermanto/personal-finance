@@ -54,6 +54,16 @@ export const hasFullPreviousPeriod = (months: DashboardCashFlow[], oldestDate: s
   return year * 12 + month <= first.year * 12 + first.month - months.length;
 };
 
+/**
+ * True while the period's last month is still running. Its change would set a few days against a whole
+ * month, which reads as a drop that never happened.
+ */
+export const endsInRunningMonth = (months: DashboardCashFlow[], today: Date): boolean => {
+  const last = parseMonth(months[months.length - 1]?.month);
+  if (!last || last.year !== today.getFullYear() || last.month !== today.getMonth() + 1) return false;
+  return today.getDate() < new Date(last.year, last.month, 0).getDate();
+};
+
 /** The newest expenses, as one page from the API. */
 export interface LatestExpenses {
   items: TransactionDto[];
@@ -116,6 +126,26 @@ export const notableDrivers = (drivers: VarianceDriver[]): VarianceDriver[] =>
     .filter((d) => !REPAYMENT_CATEGORIES.includes(d.category))
     .filter((d) => Math.abs(d.delta) >= MIN_DIFFERENCE_IDR && Math.abs(d.delta) >= d.usualToDate * MIN_DIFFERENCE_SHARE)
     .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+
+// Display choice: a day or two without spending is normal; longer more likely means a statement is missing.
+const MAX_DAYS_BEHIND = 3;
+
+/**
+ * Splits off "below usual" when the newest expense is too old to tell saving from a missing statement.
+ * `behindSince` is that expense's day when it is before today, for the page to mention.
+ */
+export const trustedDrivers = (
+  drivers: VarianceDriver[],
+  newestExpense: string | undefined,
+  today: Date,
+): { shown: VarianceDriver[]; behindSince: string | null } => {
+  const now = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  const daysBehind = newestExpense ? Math.round((now - Date.parse(dayKey(newestExpense))) / 86_400_000) : Infinity;
+  return {
+    shown: daysBehind > MAX_DAYS_BEHIND ? drivers.filter((d) => d.delta > 0) : drivers,
+    behindSince: newestExpense && daysBehind > 0 ? dayKey(newestExpense) : null,
+  };
+};
 
 export type InsightsState = 'no-spending' | 'no-history' | 'ready';
 
