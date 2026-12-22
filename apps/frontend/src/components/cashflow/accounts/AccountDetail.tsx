@@ -1,13 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { getAccountBalances } from '@/api/accountsApi';
 import { getTransactionPage, type TransactionDto } from '@/api/transactionsApi';
 import { CategoryTile } from '@/components/cashflow/CategoryTile';
 import { LoadProblem } from '@/components/cashflow/LoadProblem';
 import { useDataRange } from '@/components/cashflow/useDataRange';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { AccountView } from '@/hooks/use-accounts';
-import { accountUpdatedAt, accountValue, isStale } from '@/lib/accounts';
-import { localDay, monthEndBalances, monthKey, monthMovements, type Movement } from '@/lib/cashflow/accountActivity';
+import { monthEndBalances, monthKey, monthMovements, type Movement } from '@/lib/cashflow/accountActivity';
+import type { ShownBalance } from '@/lib/cashflow/accountBalance';
 import { formatDay } from '@/lib/cashflow/dates';
 import { formatRp, formatSignedRp, movementTone, TONE_TEXT } from '@/lib/cashflow/money';
 import { cn } from '@/lib/utils';
@@ -59,17 +58,11 @@ const LatestTransactions = ({ rows }: { rows: TransactionDto[] }) => (
   </>
 );
 
-const Activity = ({ account, balanceFailed }: { account: AccountView; balanceFailed: boolean }) => {
+const Activity = ({ account, balance }: { account: AccountView; balance: ShownBalance | null }) => {
   const { lastDay, isLoading: rangeLoading, isError: rangeFailed, refetch: refetchRange } = useDataRange();
   const page = useQuery({
     queryKey: ['transactions', 'account-latest', account.id],
     queryFn: () => getTransactionPage({ accountId: account.id, pageSize: PAGE_SIZE, sortOrder: 'desc' }),
-  });
-  // Same key as the balance on Overview, so both show the same answer.
-  const balances = useQuery({
-    queryKey: ['account-balances'],
-    queryFn: getAccountBalances,
-    enabled: account.includeInCashflow,
   });
 
   if (page.isLoading || rangeLoading) return <Skeleton className="bg-secondary mt-6 h-64 rounded-lg" aria-label="Loading transactions" />;
@@ -88,9 +81,15 @@ const Activity = ({ account, balanceFailed }: { account: AccountView; balanceFai
     return (
       <div className="mt-8 max-w-md">
         <p className="text-sm leading-relaxed text-muted-foreground">
-          No transactions here. The balance is one you entered by hand, so it only changes when you update it.
+          {account.includeInCashflow
+            ? 'No transactions here yet. Upload a statement to bring this balance up to date.'
+            : 'No transactions here. The balance is one you entered by hand, so it only changes when you update it.'}
         </p>
-        <div className="mt-4"><ArrowLink to="/assets/accounts">Update balance in Assets</ArrowLink></div>
+        <div className="mt-4">
+          {account.includeInCashflow
+            ? <ArrowLink to="/cashflow/upload">Upload a statement</ArrowLink>
+            : <ArrowLink to="/assets/accounts">Update balance in Assets</ArrowLink>}
+        </div>
       </div>
     );
   }
@@ -99,33 +98,20 @@ const Activity = ({ account, balanceFailed }: { account: AccountView; balanceFai
   const month = monthKey(lastDay);
   const movements = monthMovements(loaded, month);
 
-  // The API adds rupiah transactions to an opening balance in the account's own currency,
-  // so its balance only means something for rupiah accounts.
-  const balance = account.currency === 'IDR' ? balances.data?.find((b) => b.accountId === account.id) : undefined;
-  const ends = balance
+  // Transactions are in rupiah, so month ends can only be worked out for a rupiah account, and only
+  // from a balance that comes from those transactions.
+  const ends = balance && account.includeInCashflow && account.currency === 'IDR'
     ? monthEndBalances({
         ...loaded,
-        currentBalance: balance.currentBalance,
+        currentBalance: balance.value,
         openingDate: account.openingDate,
         lastMonth: month,
         maxMonths: MAX_MONTH_ENDS,
       })
     : [];
-  const differs = !balanceFailed && balance !== undefined && Math.round(balance.currentBalance) !== Math.round(accountValue(account));
 
   return (
     <>
-      {differs && (
-        <div className="mt-4 max-w-prose">
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            The opening balance plus your transactions comes to{' '}
-            <span className="whitespace-nowrap font-data text-foreground">{formatRp(balance.currentBalance)}</span> on{' '}
-            {formatDay(balance.asOf)}. The balance above only changes when you update it.
-          </p>
-          <div className="mt-2"><ArrowLink to="/assets/accounts">Update balance in Assets</ArrowLink></div>
-        </div>
-      )}
-
       {movements === null ? (
         <p className="mt-6 text-sm text-muted-foreground">
           {monthName(month)} has too many transactions to add up here. The statement has the full month.
@@ -141,10 +127,6 @@ const Activity = ({ account, balanceFailed }: { account: AccountView; balanceFai
         </div>
       )}
 
-      {balances.isLoading && <Skeleton className="bg-secondary mt-8 h-44 rounded-lg" aria-label="Loading balances" />}
-      {balances.isError && (
-        <LoadProblem className="mt-8" message="Month-end balances didn’t load." onRetry={() => void balances.refetch()} />
-      )}
       {ends.length > 0 && <div className="mt-8"><MonthEndChart ends={ends} lastDay={lastDay} /></div>}
 
       <LatestTransactions rows={rows} />
@@ -158,12 +140,13 @@ const Activity = ({ account, balanceFailed }: { account: AccountView; balanceFai
 
 interface AccountDetailProps {
   account: AccountView;
-  balanceFailed: boolean;
+  balance: ShownBalance | null;
+  /** The balances the owner recorded didn't load, so there may be a newer one than the figure shown. */
+  recordedFailed: boolean;
   onRetryBalance: () => void;
 }
 
-export const AccountDetail = ({ account, balanceFailed, onRetryBalance }: AccountDetailProps) => {
-  const stale = isStale(account);
+export const AccountDetail = ({ account, balance, recordedFailed, onRetryBalance }: AccountDetailProps) => {
   const place = account.institution?.name;
   return (
     <section className="pf-card p-6" aria-label={account.name}>
@@ -171,20 +154,28 @@ export const AccountDetail = ({ account, balanceFailed, onRetryBalance }: Accoun
         <span className="font-medium text-foreground">{account.name}</span>
         {place && place !== account.name && `, ${place}`}
       </h3>
-      {balanceFailed ? (
-        <LoadProblem className="mt-2" message="This balance didn’t load." onRetry={onRetryBalance} />
-      ) : (
+      {balance ? (
         <>
           <p className="mt-2 whitespace-nowrap font-data text-4xl font-semibold leading-none tracking-tight text-foreground">
-            {formatRp(accountValue(account))}
+            {formatRp(balance.value)}
           </p>
-          <p className={cn('mt-2 text-sm', stale ? 'font-medium text-expense' : 'text-muted-foreground')}>
-            {account.latestValuation ? (stale ? 'Last updated' : 'Updated') : 'Opening balance from'}{' '}
-            {formatDay(localDay(accountUpdatedAt(account)))}
+          <p className={cn('mt-2 text-sm', balance.stale ? 'font-medium text-expense' : 'text-muted-foreground')}>
+            {balance.isOpening ? 'Opening balance from' : balance.stale ? 'Last updated' : 'Updated'} {formatDay(balance.updatedOn)}
           </p>
+          {balance.newerRecorded && (
+            <p className="mt-1 text-sm text-muted-foreground">
+              You recorded <span className="whitespace-nowrap font-data">{formatRp(balance.newerRecorded.value)}</span> on{' '}
+              {formatDay(balance.newerRecorded.day)}. <ArrowLink to="/assets/accounts">Check in Assets</ArrowLink>
+            </p>
+          )}
+          {recordedFailed && (
+            <LoadProblem className="mt-1" message="The balance you recorded yourself didn’t load." onRetry={onRetryBalance} />
+          )}
         </>
+      ) : (
+        <LoadProblem className="mt-2" message="This balance didn’t load." onRetry={onRetryBalance} />
       )}
-      <Activity account={account} balanceFailed={balanceFailed} />
+      <Activity account={account} balance={balance} />
     </section>
   );
 };
