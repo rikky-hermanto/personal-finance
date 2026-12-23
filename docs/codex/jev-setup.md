@@ -52,11 +52,11 @@ The router is intentionally an ignored nested clone, not a Git submodule. From
 the project root, if `tools/jev-router` does not exist:
 
 ```powershell
-rtk git clone https://github.com/Bodila51/muse-jev-playbook.git tools/jev-router
-rtk git -C tools/jev-router checkout 70edf68eeb19cfdb6b8e118cce214313b154455f
-rtk proxy python -m venv tools/jev-router/.venv
-rtk proxy tools/jev-router/.venv/Scripts/python.exe -m pip install typesafe-sdk==0.7.1 PyYAML==6.0.3
-rtk proxy powershell -NoProfile -Command 'Copy-Item tools/jev-router/config.example.yaml tools/jev-router/config.yaml'
+git clone https://github.com/Bodila51/muse-jev-playbook.git tools/jev-router
+git -C tools/jev-router checkout 70edf68eeb19cfdb6b8e118cce214313b154455f
+python -m venv tools/jev-router/.venv
+tools/jev-router/.venv/Scripts/python.exe -m pip install typesafe-sdk==0.7.1 PyYAML==6.0.3
+powershell -NoProfile -Command 'Copy-Item tools/jev-router/config.example.yaml tools/jev-router/config.yaml'
 ```
 
 Set `enabled: false` for the initial offline dry run. Then restore `enabled: true`
@@ -68,14 +68,14 @@ transitive dependency lock. Re-audit upstream changes before updating the clone.
 From `C:\workspaces\personal-finance`, pass compact, manually sanitized state:
 
 ```powershell
-@{ goal = 'Choose a bounded review approach for AI service provider routing'; kind = 'coding'; constraints = 'Read-only; no subagents; no financial data' } | ConvertTo-Json -Compress | rtk proxy tools/jev-router/.venv/Scripts/python.exe scripts/jev_route.py
+@{ goal = 'Choose a bounded review approach for AI service provider routing'; kind = 'coding'; constraints = 'Read-only; no subagents; no financial data' } | ConvertTo-Json -Compress | tools/jev-router/.venv/Scripts/python.exe scripts/jev_route.py
 ```
 
 Interpret `action` and `details` as advice, then continue the original task. Log
 what actually happened, replacing the placeholder with the returned `run_id`:
 
 ```powershell
-@{ actual_action = 'Read provider factory and call sites'; outcome = 'ok' } | ConvertTo-Json -Compress | rtk proxy tools/jev-router/.venv/Scripts/python.exe scripts/jev_route.py --outcome RUN_ID
+@{ actual_action = 'Read provider factory and call sites'; outcome = 'ok' } | ConvertTo-Json -Compress | tools/jev-router/.venv/Scripts/python.exe scripts/jev_route.py --outcome RUN_ID
 ```
 
 The adapter intentionally omits state from its own log; upstream logs a truncated
@@ -88,7 +88,7 @@ For the upstream QUICKSTART live CLI check, this Windows-safe invocation avoids
 PowerShell native JSON quoting problems:
 
 ```powershell
-rtk proxy tools/jev-router/.venv/Scripts/python.exe scripts/jev_cli_check.py
+tools/jev-router/.venv/Scripts/python.exe scripts/jev_cli_check.py
 ```
 
 This calls upstream `src.cli.main` with the JSON argument used by its CLI. For
@@ -115,8 +115,8 @@ model-quality evidence. The integration is installed but **not live-verified**.
 Offline checks (no paid API calls):
 
 ```powershell
-rtk proxy tools/jev-router/.venv/Scripts/python.exe scripts/test_jev_route.py
-rtk proxy tools/jev-router/.venv/Scripts/python.exe tools/jev-router/scripts/test_policy.py
+tools/jev-router/.venv/Scripts/python.exe scripts/test_jev_route.py
+tools/jev-router/.venv/Scripts/python.exe tools/jev-router/scripts/test_policy.py
 ```
 
 The upstream dry run was executed first with `enabled: false`: all five cases

@@ -22,7 +22,7 @@
     "execute": "/execute",
     "test": [
       "cd apps/api && dotnet test PersonalFinance.slnx",
-      "node \"C:/workspaces/personal-finance/scripts/loop-env.mjs\" deps . && cd apps/frontend && npm run test:desk && npm run test:macro",
+      "node \"C:/workspaces/personal-finance/scripts/loop-env.mjs\" deps . && cd apps/frontend && npx --no-install vitest run",
       "cd services/ai-service && \"C:/workspaces/personal-finance/services/ai-service/.venv/Scripts/python.exe\" -m pytest -q"
     ],
     "ci": "/ci-check",

@@ -219,9 +219,9 @@ Errors vary by controller/client. FluentValidation/model validation handles inva
 PowerShell examples (read-only requests):
 
 ```powershell
-rtk proxy curl.exe 'http://localhost:7208/api/transactions?page=1&pageSize=50'
-rtk proxy curl.exe 'http://localhost:7208/api/desk/state'
-rtk proxy curl.exe 'http://localhost:8000/health'
+curl.exe 'http://localhost:7208/api/transactions?page=1&pageSize=50'
+curl.exe 'http://localhost:7208/api/desk/state'
+curl.exe 'http://localhost:8000/health'
 ```
 
 See [setup](../SETUP.md) and [current status](../STATUS.md). Live/paid LLM evaluation was not performed by this sync.

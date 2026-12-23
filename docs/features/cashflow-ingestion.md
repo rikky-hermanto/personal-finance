@@ -114,7 +114,7 @@ Each `IBankSignature` implementation declares:
 | **LLM Categorization** | Rows still `"Uncategorized"` try merchant batch suggestions then residual `/categorize` |
 | **DeduplicateCheck** | `ITransactionService.FilterOutDuplicatesAsync()` — removes rows already in the database |
 
-`ITransactionPipelineService` is used by `upload-preview-new` (the Storage-based stub). The primary `upload-preview` endpoint calls individual steps directly via `ITransactionService.IdentifyDuplicatesAsync()` for the preview UI, then `FilterOutDuplicatesAsync()` on submit.
+`ITransactionPipelineService` is used by `upload-preview-new` (the Storage-based stub). The primary `upload-preview` endpoint calls `ITransactionService.IdentifyDuplicatesAsync()` to tag duplicates for the preview UI. Submit then calls the `submit_cashflow_import` SQL function (through `SupabaseCashflowMutationService`), which validates the rows and leaves out duplicates.
 
 → For the `upload-preview-new` endpoint status, see [Dead Stubs](#dead-stubs) below.
 

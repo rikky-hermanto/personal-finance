@@ -15,15 +15,15 @@
 From the repository root:
 
 ```powershell
-rtk npm install
-rtk npm --prefix apps/frontend install
-rtk proxy py -m venv services/ai-service/.venv
-rtk proxy services/ai-service/.venv/Scripts/python.exe -m pip install -e './services/ai-service[dev]'
+npm install
+npm --prefix apps/frontend install
+py -m venv services/ai-service/.venv
+services/ai-service/.venv/Scripts/python.exe -m pip install -e './services/ai-service[dev]'
 ```
 
 Use an existing virtual environment when available. The AI package deliberately bounds parts of the LangGraph/LangChain/evaluation dependency stack; do not remove those bounds to resolve installation failures without checking compatibility.
 
-`services/ai-service/requirements.txt` is the hashed production lock (runtime dependencies only). The Docker image and CI install from it. Regenerate it from `services/ai-service` with `uv pip compile pyproject.toml --python-version 3.12 --python-platform linux --generate-hashes -o requirements.txt`. Local development still uses `pip install -e ".[dev]"` as above. See PF-157.
+`services/ai-service/requirements.txt` is the hashed production lock (runtime dependencies only). The Docker image and CI install from it. Regenerate it from `services/ai-service` with `uv pip compile pyproject.toml --python-version 3.12 --python-platform linux --generate-hashes -o requirements.txt`. Local development still uses `pip install -e ".[dev]"` as above. See PF-157. The lock leaves out `orjson` on purpose, so install it with `pip install --no-deps --require-hashes -r requirements.txt`, or with uv.
 
 Copy example files only when the destination does not already exist; preserve your local settings:
 
@@ -48,14 +48,14 @@ Configure the following locally without copying credentials into documentation o
 | Tracing | OTEL endpoint/service name; optional Langfuse host/public/secret keys |
 | Residual categorization | `CATEGORIZATION_BACKEND=llm` by default; Jev requires separate key, pinned model and calibrated threshold after evaluation |
 
-Obtain local Supabase keys from `rtk proxy npx supabase status` after startup; keep service-role/secret keys server-side. The frontend Supabase module throws when its URL or anon key is missing. The frontend example currently uses HTTPS 7209 for the API; use the protocol/port of your selected API launch profile (HTTP 7208 is used below).
+Obtain local Supabase keys from `npx supabase status` after startup; keep service-role/secret keys server-side. The frontend Supabase module throws when its URL or anon key is missing. The frontend example currently uses HTTPS 7209 for the API; use the protocol/port of your selected API launch profile (HTTP 7208 is used below).
 
 ## Start local development
 
 The root script starts Supabase, Compose database/monitoring containers, and host API/UI/AI processes:
 
 ```powershell
-rtk npm start
+npm start
 ```
 
 Its `prestart` hook starts Docker Desktop if necessary and stops conflicting processes on 8080, 8000 and the API port, plus leftover PersonalFinance.Api processes. To preserve independently running processes, start the components explicitly instead.
@@ -63,25 +63,25 @@ Its `prestart` hook starts Docker Desktop if necessary and stops conflicting pro
 From the repository root, start infrastructure:
 
 ```powershell
-rtk proxy npx supabase start
-rtk docker compose up -d db alloy prometheus loki tempo grafana
+npx supabase start
+docker compose up -d db alloy prometheus loki tempo grafana
 ```
 
 Then run each application in its own terminal:
 
 ```powershell
 # Repository root — .NET API
-rtk dotnet run --project apps/api/src/PersonalFinance.Api
+dotnet run --project apps/api/src/PersonalFinance.Api
 ```
 
 ```powershell
 # Repository root — frontend
-rtk npm --prefix apps/frontend run dev
+npm --prefix apps/frontend run dev
 ```
 
 ```powershell
 # Repository root — AI service (config resolves its own .env)
-rtk proxy services/ai-service/.venv/Scripts/python.exe -m uvicorn app.main:app --reload --port 8000 --app-dir services/ai-service
+services/ai-service/.venv/Scripts/python.exe -m uvicorn app.main:app --reload --port 8000 --app-dir services/ai-service
 ```
 
 | Service | Local URL / port |
@@ -108,8 +108,8 @@ Schema changes are timestamped SQL files in `supabase/migrations/`. The API does
 For an already-running local database, inspect pending migrations and apply them explicitly:
 
 ```powershell
-rtk proxy npx supabase migration list --local
-rtk proxy npx supabase db push --local
+npx supabase migration list --local
+npx supabase db push --local
 ```
 
 Applying migrations is a separate operation from writing a migration or running a build. Do not substitute an unqualified remote push for local setup. Seed configuration is in `supabase/config.toml` and `supabase/seed.sql`. Database reset removes local data and is not a routine upgrade step.
@@ -127,8 +127,8 @@ Use the host development path above. Container deployment hardening remains sepa
 Stop application terminals with Ctrl+C. Stop the Compose containers without removing volumes:
 
 ```powershell
-rtk docker compose stop
-rtk proxy npx supabase stop
+docker compose stop
+npx supabase stop
 ```
 
 For a smoke check, open Journey, import a sanitized supported statement through Cashflow → Upload, review and submit, then check Transactions. Transaction chat requires embeddings plus a working generative provider; FastAPI `/health` only returns liveness and does not verify those dependencies.
@@ -137,13 +137,13 @@ For a smoke check, open Journey, import a sanitized supported statement through 
 
 ```powershell
 # Repository root
-rtk npm run lint
-rtk npm run build
-rtk npm --prefix apps/frontend run test:desk
-rtk npm --prefix apps/frontend run test:macro
-rtk dotnet test apps/api/PersonalFinance.slnx
+npm run lint
+npm run build
+npm --prefix apps/frontend run test:desk
+npm --prefix apps/frontend run test:macro
+dotnet test apps/api/PersonalFinance.slnx
 # Run from services/ai-service, with external provider calls mocked
-rtk proxy .venv/Scripts/python.exe -m pytest
+.venv/Scripts/python.exe -m pytest
 ```
 
 Frontend build is Vite bundling, not a standalone TypeScript check. `npm run e2e` from root runs the mocked Playwright suite and needs no services. `node scripts/e2e-live.mjs run` builds a disposable stack (Docker, ports 554xx), runs the live journeys and removes it. Inspect skipped integration tests and evaluation budgets before claiming functional coverage or running live LLM evaluations.

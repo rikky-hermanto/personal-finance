@@ -55,9 +55,9 @@ ILogger is present in DashboardService and SpendingAnalysisService, contrary to 
 From repository root:
 
 ```powershell
-rtk dotnet run --project apps/api/src/PersonalFinance.Api
-rtk dotnet build apps/api/PersonalFinance.slnx
-rtk dotnet test apps/api/PersonalFinance.slnx
+dotnet run --project apps/api/src/PersonalFinance.Api
+dotnet build apps/api/PersonalFinance.slnx
+dotnet test apps/api/PersonalFinance.slnx
 ```
 
 xUnit suites cover parsers, clients, commands, categorization, balances, BucketCalculator, Desk calculations/presets/parity fixtures and macro-scenario commands. Several legacy integration tests are skipped for missing Supabase harnesses. No build/test run was performed during this documentation-only audit.

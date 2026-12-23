@@ -53,7 +53,7 @@ React 18 frontend → .NET 10 API (supabase-csharp) → Supabase (PostgreSQL 17 
 - **Data access:** `supabase-csharp` SDK (PostgREST). No EF Core, no DbContext.
 - **Auth:** Supabase Auth, validated by `JwtBearer` middleware against the Supabase JWKS.
 - **Supabase:** PostgreSQL 17 + pgvector, GoTrue, Storage (`bank-statements/`), Realtime, Database Webhooks. Local dev runs on the Supabase CLI.
-- **AI service:** Python 3.12+, FastAPI, Gemini (`gemini-2.5-flash`, primary), Anthropic (`claude-sonnet-4-6`, alternate), PyMuPDF.
+- **AI service:** Python 3.12+, FastAPI, Gemini (primary) or Anthropic (alternate), with the default model set in `services/ai-service/app/config.py` (today `gemini-3.5-flash-lite`; Gemini 2.5 Flash shut down on 2026-12-01), PyMuPDF.
 - **Frontend:** React 18, TypeScript, Vite, Tailwind, shadcn/ui, TanStack Query, `@supabase/supabase-js` for sign-in and transaction Realtime (upload-status Realtime, PF-S12, is planned).
 - **Infrastructure:** Docker Compose; `ci.yml` runs dotnet build/test, ESLint, tsc, Vitest, vite build, pytest, gitleaks and the mocked Playwright suite on push and PR; `e2e-live.yml` runs the live journeys nightly. OpenTelemetry → Alloy → Prometheus + Loki + Tempo → Grafana. Cloud target: Supabase Cloud and Azure.
 
@@ -91,7 +91,8 @@ _archive/             Retired material; don't load it unless asked
 Conventions for each area load automatically from [.claude/rules/](.claude/rules/) when you work in matching files. Money invariants are always loaded. These are the cross-cutting ones:
 
 - **Clean Architecture:** Domain (no deps) → Application → Infrastructure → Api. CQRS via MediatR, all persistence via `supabase-csharp`.
-- **Hybrid parsing:** deterministic formats use direct parsers; unstructured PDFs and screenshots use LLM extraction. All paths converge on the five-stage `ITransactionPipelineService` before persisting.
+- **Hybrid parsing:** deterministic formats use direct parsers; unstructured PDFs and screenshots use LLM extraction. The live import runs the parser, tags duplicates at preview, then calls the `submit_cashflow_import` SQL function, which validates the rows and leaves out duplicates. The C# `ITransactionPipelineService` serves only the experimental `upload-preview-new`.
+- **Route allowlist:** `Program.cs` lists the API routes it serves. With `CashflowPilot:Enabled` on, a new `/api` route returns 404 until it is added there (writes outside the owner-scoped modules are listed separately); with it off, every `/api` route returns 404.
 - **Auth:** Sign-in is required (PF-S08/S09, done 2026-10-16). The API validates the Supabase JWT, requires an authenticated user by default, and talks to PostgREST with a per-request client carrying the caller's token, so owner RLS policies on `user_id` apply. Take the owner from `ICurrentUser`, never from the request body. Public signup is off; the single owner account holds all legacy rows.
 - **AI chat and agents:** The browser calls only `/api/chat/*`. The API forwards to the AI service with the internal API key and a signed 60-second owner token, and the AI service reads as that user under RLS (PF-S15). Flags: `AiChat:Enabled`, `AiChat:AgentsEnabled`, `AI_CHAT_ENABLED`, `AI_AGENTS_ENABLED`, `VITE_AI_CHAT_ENABLED`. Runbook: [docs/operations/runbooks/pf-s08-cashflow-pilot.md](docs/operations/runbooks/pf-s08-cashflow-pilot.md).
 - **Quests (PF-152):** the catalog lives in code (`Application/Quests/QuestCatalog`), detectors are pure rules, completions are append-only rows in `quest_completions` (never deleted), and the engine runs inside the recalculation pass on the same snapshot as scoring. No LLM and no point values anywhere in the quest path; `GET /api/journey/quests` only reads stored state.
@@ -114,7 +115,7 @@ Conventions for each area load automatically from [.claude/rules/](.claude/rules
 - NEVER commit `.env` files with real credentials
 - NEVER commit API keys (ANTHROPIC_API_KEY, OPENAI_API_KEY, SUPABASE_SERVICE_ROLE_KEY) — use environment variables
 - NEVER modify files in `src/components/ui/` (managed by `npx shadcn@latest add`)
-- Schema changes go in `supabase/migrations/` as numbered SQL files — apply via `supabase db push`
+- Schema changes go in `supabase/migrations/` as numbered SQL files — apply via `supabase db push --local`. A push to the cloud project happens only when the owner asks for it
 - Use `docker compose` (V2 syntax), never `docker-compose` (V1)
 - NEVER use the Supabase `service_role` key on the frontend — it bypasses RLS entirely
 

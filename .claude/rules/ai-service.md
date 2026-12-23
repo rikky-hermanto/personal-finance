@@ -46,6 +46,8 @@ Never regex-parse free text. For Anthropic, `tool_use` is required because:
 - Field types are enforced (number vs string) at the API level
 - `stop_reason == "tool_use"` is unambiguous — no free-text parsing required
 
+The sample below fits `claude-sonnet-4-6`. The 5.6 models reject both `temperature` and a forced `tool_choice` (`any` or `tool`) with a 400; there, use structured outputs (`output_config.format`) or `tool_choice: auto` with `strict: true`.
+
 ```python
 tools = [{
     "name": "extract_transactions",
@@ -91,8 +93,7 @@ A truncated extraction is worse than a failure — partial data creates phantom 
 if response.stop_reason == "max_tokens":
     raise LlmParseError(
         "Response truncated — statement too long for single extraction. "
-        "Split into pages before re-extracting.",
-        retriable=False
+        "Split into pages before re-extracting."
     )
 ```
 
@@ -107,8 +108,6 @@ def extract_pdf_text(pdf_bytes: bytes) -> str:
     doc = fitz.open(stream=pdf_bytes, filetype="pdf")
     return "\n".join(page.get_text() for page in doc)
 ```
-
-**Exception:** Bank Jago screenshots MUST use Claude vision directly — there is no text layer to extract.
 
 ## Error Handling Contract
 
@@ -180,7 +179,7 @@ A bank that needs its own prompt gets a template in `app/prompts/{bank_id}_v1.py
 
 ## Testing Rules
 
-- Never call the real Anthropic API in tests — mock `anthropic.AsyncAnthropic`
+- Never call the real Anthropic API in tests — patch `app.providers.anthropic.AsyncAnthropic`
 - Use `pytest-asyncio` for all async test functions
 - Every extractor must have a pytest fixture containing sanitized real bank statement text
 - Explicitly test the `stop_reason == "max_tokens"` error path
@@ -201,7 +200,7 @@ def mock_anthropic_client():
     mock_response.usage.input_tokens = 100
     mock_response.usage.output_tokens = 200
 
-    with patch("app.services.llm_parser.anthropic.AsyncAnthropic") as mock_cls:
+    with patch("app.providers.anthropic.AsyncAnthropic") as mock_cls:
         instance = AsyncMock()
         instance.messages.create = AsyncMock(return_value=mock_response)
         mock_cls.return_value = instance

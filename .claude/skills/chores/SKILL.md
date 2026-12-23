@@ -115,7 +115,7 @@ Scan the codebase for patterns that signal dead or problematic code:
 grep -rn "Console\.Write" apps/api/src/ --include="*.cs"
 
 # TODO / FIXME / HACK comments
-grep -rn "TODO\|FIXME\|HACK\|XXX" apps/api/src/ apps/frontend/src/ services/ --include="*.cs" --include="*.ts" --include="*.tsx" --include="*.py"
+grep -rn "TODO\|FIXME\|HACK\|XXX" apps/api/src/ apps/frontend/src/ services/ --include="*.cs" --include="*.ts" --include="*.tsx" --include="*.py" --exclude-dir=.venv
 
 # Skipped tests (TEST-04 / TEST-01)
 grep -rn 'Fact(Skip' apps/api/tests/ --include="*.cs"

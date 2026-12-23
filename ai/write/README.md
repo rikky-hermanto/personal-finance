@@ -2,7 +2,7 @@
 
 | Need | Skill |
 |---|---|
-| README, API reference, runbook, ADR, guide, status sync, markdown diagram | **tech-write** |
+| README, API reference, runbook, ADR, guide, markdown diagram | **tech-write** |
 | Interactive HTML architecture diagram | **create-diagram**, then run its `verify-diagram.js` before delivering |
 | Indonesian learning material | **tech-write materi-id**, plus [../learn/style.md](../learn/style.md) |
 

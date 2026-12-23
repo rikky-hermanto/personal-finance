@@ -8,7 +8,7 @@ Read `../../.agents/rules/frontend.md` for implementation and reviews. For pagin
 
 - React 18 functional components, TypeScript, Vite. Use `@/` for source imports (maps to `src/`), and package names for dependency imports.
 - Use existing shadcn/ui primitives. Do not manually edit `src/components/ui/`; add managed components through the established shadcn CLI workflow when needed.
-- API clients belong in `src/api/` and use plain `fetch`. React Query owns server state; local component state owns local interactions.
+- API clients belong in `src/api/` and use `authenticatedFetch` from `src/api/authenticatedFetch.ts`, not plain `fetch` or axios. React Query owns server state; local component state owns local interactions.
 - Follow existing react-hook-form/Zod form patterns, lucide-react icons, Recharts charts, and React Router routing.
 - Use Tailwind utilities and `cn()` from `@/lib/utils`. Reuse existing theme variables in `src/index.css` and theme configuration rather than hardcoding a new palette.
 - Keep shared types in `src/types/`; avoid `any` and verify actual API response shapes.

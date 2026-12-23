@@ -178,7 +178,7 @@ Install Docker Desktop, Node.js 20+, .NET 10 SDK and Python >=3.11.9; install ro
 From the configured repository root:
 
 ```powershell
-rtk npm start
+npm start
 ```
 
 The script starts Supabase CLI, standalone Compose database/monitoring and host application processes. Its prestart hook stops conflicting application processes; component-by-component startup is documented in the setup guide. Docker-only configuration is not yet complete for current Supabase/AI/realtime requirements.
@@ -193,6 +193,47 @@ The script starts Supabase CLI, standalone Compose database/monitoring and host 
 
 Go to **Cashflow → Upload**, drop in a BCA CSV or any PDF, review the preview, hit Submit.
  
+
+## 🧪 End-to-end tests
+
+Playwright drives the real UI in a browser. There are two suites:
+
+| Suite | Folder | Runs against | When it runs |
+|---|---|---|---|
+| Mocked | `apps/frontend/e2e/mocked/` | A fake API: no backend, no real data | Every push and pull request |
+| Live | `apps/frontend/e2e/live/` | A disposable Supabase, API and frontend | Nightly, or on demand |
+
+First time only: run `npm ci`, then `npx playwright install chromium`, both in `apps/frontend`.
+
+### Open the test explorer
+
+```powershell
+npm run e2e:ui
+```
+
+Browse, filter and run single tests, and see the page at every step. Close the window to stop it. It shows the mocked suite only.
+
+### Run
+
+```powershell
+# From the repository root
+npm run e2e                               # all mocked tests
+npm run e2e -- category-rules             # one file
+npm run e2e -- -g "duplicate"             # tests whose name contains this text
+npm run e2e -- --list                     # list the tests without running them
+$env:CI=1; npm run e2e; Remove-Item Env:CI   # exactly as CI runs it, on a production build
+
+node scripts/e2e-live.mjs run             # live suite: build the stack, test, clean up (needs Docker)
+```
+
+Run live tests only through that script. They refuse to start against your normal stack.
+
+### Manage
+
+- **Add or change a test:** put it in `e2e/mocked/`, import `test` from `./support/test`, and stub each request with `api.get(...)`. A request without a stub fails the test.
+- **Known app bugs:** these are marked `test.fixme` with the reason and show as skipped. After fixing the bug, change `test.fixme` to `test`.
+- **Work on live tests:** `node scripts/e2e-live.mjs up` keeps the stack running, `test` reruns the tests in a second terminal, and `stop` removes the stack.
+- **A test failed:** open the test explorer and rerun it there. If it failed in CI, download `e2e-mocked-report` from the run's page on GitHub.
 
 ## 🏗️ Architecture
 
@@ -223,12 +264,12 @@ docs/                # Architecture, sprint plan, bank format reference
 
 ```powershell
 # Repository root
-rtk npm start
-rtk npm --prefix apps/frontend run dev
-rtk dotnet run --project apps/api/src/PersonalFinance.Api
-rtk proxy services/ai-service/.venv/Scripts/python.exe -m uvicorn app.main:app --reload --port 8000 --app-dir services/ai-service
-rtk npm run e2e
-rtk dotnet test apps/api/PersonalFinance.slnx
-rtk npm --prefix apps/frontend run test:desk
-rtk npm --prefix apps/frontend run test:macro
+npm start
+npm --prefix apps/frontend run dev
+dotnet run --project apps/api/src/PersonalFinance.Api
+services/ai-service/.venv/Scripts/python.exe -m uvicorn app.main:app --reload --port 8000 --app-dir services/ai-service
+npm run e2e
+dotnet test apps/api/PersonalFinance.slnx
+npm --prefix apps/frontend run test:desk
+npm --prefix apps/frontend run test:macro
 ```

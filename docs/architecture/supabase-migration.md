@@ -49,9 +49,9 @@ Supabase config: API 54321, Postgres 17 on 54322, Studio 54323. Compose still re
 From repository root, for explicitly intended local startup/migration operations:
 
 ```powershell
-rtk proxy npx supabase start
-rtk proxy npx supabase migration list --local
-rtk proxy npx supabase db push --local
+npx supabase start
+npx supabase migration list --local
+npx supabase db push --local
 ```
 
 API startup does not apply migrations. Database reset removes data; remote push is separate from local setup. No startup/migration/reset was performed by this documentation sync. See [setup](../SETUP.md).

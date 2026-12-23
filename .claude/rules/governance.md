@@ -25,7 +25,7 @@ paths: apps/api/**,apps/frontend/**,services/**,supabase/**,docker-compose.yml,*
 | CODE-05 | Convention | No `Console.WriteLine` in `api/src/`. All output via `ILogger<T>`. |
 | TEST-01 | Testing | Every public method in Services, Commands, Validators, Parsers, Controllers must have tests. |
 | TEST-02 | Testing | Test method naming: `MethodName_Condition_ExpectedResult`. |
-| TEST-03 | Testing | Isolate tests with Moq or pure logic, or a real configured integration harness (PF-034). Never reintroduce EF `UseInMemoryDatabase`. |
+| TEST-03 | Testing | Isolate tests with Moq or pure logic, or a real configured integration harness (PF-034). Never reintroduce EF Core's in-memory database. |
 | TEST-04 | Testing | Delete all scaffold test files. Every test file needs at least one `[Fact]` or `[Theory]`. |
 | ERR-01 | Error | Never return `ex.Message` or `ex.StackTrace` in responses. Log full exception, return generic message + correlation ID. |
 | ERR-02 | Error | Every class with business logic injects `ILogger<T>`. |
@@ -37,7 +37,7 @@ paths: apps/api/**,apps/frontend/**,services/**,supabase/**,docker-compose.yml,*
 | SEC-04 | Security | `.env` in `.gitignore`. Use `.env.example` (no real secrets) as template. |
 | PERF-01 | Performance | Load category rules once per parse operation. No N+1 — never call `CategorizeAsync()` inside a foreach. |
 | PERF-02 | Performance | All GET collection endpoints support `?page=1&pageSize=50`. Default 50, max 200. |
-| CI-01 | CI | Required PR gates: `dotnet build`, `dotnet test`, `npm run lint`, `npm run build`, `tsc --noEmit`, `gitleaks detect`. All block merge. |
+| CI-01 | CI | Required PR gates: `dotnet build`, `dotnet test`, `npm run lint`, `npm run build`, `tsc --noEmit -p tsconfig.app.json` and `-p tsconfig.node.json` (a bare `tsc --noEmit` checks nothing: the root `tsconfig.json` lists no files), Vitest, `pytest`, `gitleaks detect`. All block merge. |
 | CI-02 | CI | Preserve existing analyzer settings. There is no `Directory.Build.props`, so warnings do not fail the build; adding analyzers or warnings-as-errors is a separate scoped change. |
 | CI-03 | CI | Preserve existing lint and format settings. There is no Prettier and `no-unused-vars` is off; adding either is a separate scoped change. |
 

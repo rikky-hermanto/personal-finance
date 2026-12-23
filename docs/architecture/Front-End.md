@@ -47,12 +47,12 @@ REST fetch clients use feature-specific DTOs and error handling; do not assume e
 From repository root:
 
 ```powershell
-rtk npm --prefix apps/frontend run dev
-rtk npm run lint
-rtk npm run build
-rtk npm --prefix apps/frontend run test:desk
-rtk npm --prefix apps/frontend run test:macro
-rtk npm run e2e
+npm --prefix apps/frontend run dev
+npm run lint
+npm run build
+npm --prefix apps/frontend run test:desk
+npm --prefix apps/frontend run test:macro
+npm run e2e
 ```
 
 Vitest suites exist for desk parity and macro solver/personalization. Seven Playwright specs cover assets, category rules, dashboard, deduplication, health, Journey and uploads; backend-dependent tests need supporting services. There is no broad React component test suite. Playwright configuration starts/reuses frontend port 8080.

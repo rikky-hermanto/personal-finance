@@ -27,9 +27,9 @@ Create `supabase/migrations/{yyyyMMddHHmmss}_{snake_description}.sql` with a uni
 
 | Goal | Command |
 |---|---|
-| Apply to the local stack | `npx supabase db push` (or `npx supabase migration up`) |
+| Apply to the local stack | `npx supabase db push --local` (or `npx supabase migration up --local`) |
 | Rebuild local from scratch | `npx supabase db reset` — **destroys local data**; only when explicitly asked |
-| Remote project | Only with explicit authorization; confirm the target first |
+| Cloud project | Only when the owner asks for it; confirm the target first. Without `--local`, `db push` targets the linked cloud project |
 
 Writing a migration does not authorize applying it remotely, resetting data, or dropping objects. Never print credentials.
 

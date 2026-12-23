@@ -33,6 +33,8 @@ Write it as one sentence of about 25 words at most, in plain everyday English, f
 
 Work may happen in a worktree (`.worktrees/<id>`, branch `loop/<id>`), but the owner tracks tasks from the main checkout: its `plans/` folders and `BOARD.md` are the status. `/loop-run` moves tickets there automatically. A hand-run `/execute` in a worktree starts with `run.mjs start --hand` and ends with `run.mjs sync` (see the execute skill), so the ticket shows `in-progress` while it is worked and stays there until a verifier or the owner moves it. Do not hand-edit plan folders or the generated board block for this.
 
+**Closing a hand-run ticket.** A hand run has no verifier, so the loop engine refuses to move it from `in-progress` to `done`. When the owner accepts it, close it by hand in the main checkout: merge the branch if there is one, `git mv` the plan and its companions to `done/` and update its Status line, add a `## Loop Notes` line saying who accepted it and why it skipped `ready-to-review`, then regenerate the board with `node "$HOME/.claude/skills/loop-lib/scripts/board.mjs" --root . --write`. Never write a verifier `pass` for it.
+
 ## Loop
 
 Tickets in `epics/` and `ready-to-review/` are moved by the loop skills; the folder is the status and flags live in the ticket frontmatter.

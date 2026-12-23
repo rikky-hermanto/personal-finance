@@ -81,7 +81,7 @@ Keep irreversible actions behind human confirmation; Jev does not grant permissi
 or authorize subagents. Existing task authorization and agent restrictions apply.
 
 From the project root, pipe sanitized JSON to:
-`rtk proxy tools/jev-router/.venv/Scripts/python.exe scripts/jev_route.py`.
+`tools/jev-router/.venv/Scripts/python.exe scripts/jev_route.py`.
 Use `goal`, `kind`, `cached_artifact` (boolean), `cached_note`, `prior_error`,
 `same_error_count`, `sources_found`, and `constraints`; include only relevant fields.
 The wrapper uses the installed upstream router, records evidence in

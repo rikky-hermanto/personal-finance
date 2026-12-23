@@ -18,4 +18,4 @@ Project rules (architecture, money, tests) live in `.claude/rules/` and `.agents
 - **Local files only.** HTML diagrams, reports, and dashboards for this project are written to their repo path (e.g. `docs/architecture/*.html`) and opened in a browser. Don't publish them to claude.ai artifacts or other hosts unless explicitly asked.
 - **System diagrams:** a "system diagram" or "system design" request uses the format and theme of `docs/architecture/diagram-system-design.html`: one flat canvas with icon tiles, dashed zones, labelled arrows, and the same header, colours and engine. An attached screenshot is a reference for content, not a new theme, unless Rikky says to copy its style.
 - **Keep emojis in README.md.** Preserve emoji prefixes on headings and the ✅/🔜 status markers; match the existing style when adding sections.
-- **Commits:** no AI co-author or attribution trailers.
+- **Commits:** work done by hand is committed straight to `main`, with no feature branch or pull request unless asked, and no merge commits. Messages are `type(scope): subject`, with a one or two sentence body only when the reason isn't obvious. No AI co-author or attribution trailers.
