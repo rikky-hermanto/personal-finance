@@ -57,8 +57,12 @@ test('signing in shows only your own data, also after switching users', async ({
   await expect(page.getByText(MARKER_A).first()).toBeVisible();
   release();
   await page.unrouteAll({ behavior: 'wait' });
-  await expect(page.getByText(MARKER_B)).toHaveCount(0);
+  // Leaving and reopening the list shows whatever the cache holds now, B's rows included if they got in.
+  await page.getByRole('tab', { name: 'Overview' }).click();
+  await expect(page).toHaveURL(/\/cashflow\/overview$/);
+  await page.getByRole('tab', { name: 'Transactions' }).click();
   await expect(page.getByText(MARKER_A).first()).toBeVisible();
+  await expect(page.getByText(MARKER_B)).toHaveCount(0);
 });
 
 test('a new transaction is announced to its owner and to nobody else', async ({ browser }) => {
