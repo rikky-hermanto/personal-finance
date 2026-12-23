@@ -1,17 +1,12 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Harvest, Rhythm } from '@/types/Journey';
+import { questBoard, stubJourney } from './support/journey';
+import { stubShell } from './support/shell';
+import { expect, reply, test, type FakeApi } from './support/test';
 
-const email = process.env.PF_S08_TEST_EMAIL_A;
-const password = process.env.PF_S08_TEST_PASSWORD_A;
-test.skip(!email || !password, 'needs the PF-S08 disposable browser credentials');
-
-const offers = [
-  { code: 'l1.sort_the_pile', kind: 'discovery', title: 'Sort the mystery pile', why: 'Give your top five merchants a category.', progress: null, deeplink: '/settings/categories' },
-];
-
-const harvest = (result: 'green' | 'red', basis = 'Based on 4 of 5 accounts') => ({
+const harvest = (result: 'green' | 'red'): Harvest => ({
   month: '2026-09',
   title: 'September harvested',
-  basis,
+  basis: 'Based on 4 of 5 accounts',
   accountsCovered: 4,
   accountsTotal: 5,
   result,
@@ -26,130 +21,147 @@ const harvest = (result: 'green' | 'red', basis = 'Based on 4 of 5 accounts') =>
   ],
 });
 
-const board = (h: unknown, rhythm = { current: 7, longest: 9 }) => ({
-  catalogVersion: 1, workingLevel: 'L1', focus: null, offers, harvest: h, rhythm,
-  levelGoal: null,
-});
-
-async function stub(page: Page, initial: unknown, rhythm?: { current: number; longest: number }) {
+/** Serves the harvest until the app marks it seen, as the server does. */
+function stubHarvest(api: FakeApi, initial: Harvest | null, rhythm: Rhythm = { current: 7, longest: 9 }) {
+  stubShell(api);
+  stubJourney(api);
   let current = initial;
-  const seenBodies: unknown[] = [];
-  await page.route('**/api/journey/quests', (route) => route.fulfill({ json: board(current, rhythm) }));
-  await page.route('**/api/journey/harvest/seen', async (route) => {
-    seenBodies.push(route.request().postDataJSON());
-    current = null; // what the server does once the reveal is marked seen
-    await route.fulfill({ status: 204 });
+  let release = () => {};
+  const released = new Promise<void>((resolve) => { release = resolve; });
+  const quests = api.get('/api/journey/quests', async () => {
+    await released;
+    return questBoard({ harvest: current, rhythm });
   });
-  return seenBodies;
+  const seen = api.post('/api/journey/harvest/seen', () => {
+    current = null;
+    return reply(204);
+  });
+  return { quests, seen, release };
 }
 
-async function signIn(page: Page) {
-  await page.goto('/login');
-  await page.getByLabel('Email').fill(email!);
-  await page.getByLabel('Password').fill(password!);
-  await page.getByLabel('Password').press('Enter');
-  await expect(page).toHaveURL(/\/journey$/);
-}
+const heading = { name: 'Your Financial Journey' };
 
-test('plays exactly the two completions, marks them seen once, and never replays after a reload', async ({ page }) => {
-  const seen = await stub(page, harvest('green'));
-  await signIn(page);
+test('plays exactly the two completions, marks them seen once, and never replays after a reload', async ({ page, api }) => {
+  const { quests, seen, release } = stubHarvest(api, harvest('green'));
+  await page.goto('/journey');
+  await expect(page.getByRole('heading', heading)).toBeVisible();
+  release(); // only now, so a slow page load cannot use up the time the first card is alone
 
-  const panel = page.getByTestId('harvest-panel');
+  const panel = page.getByRole('region', { name: 'Monthly harvest' });
+  const cards = panel.getByRole('listitem').filter({ hasText: /Count your cushion|Spending under 89% of income/ });
+  await expect(cards).toHaveCount(1);
   await expect(panel).toContainText('September harvested');
   await expect(panel).toContainText('Based on 4 of 5 accounts');
-  await expect(page.getByTestId('harvest-card')).toHaveCount(1);
-  await expect(page.getByTestId('harvest-card')).toHaveCount(2, { timeout: 10_000 });
-  await expect(panel.getByRole('button', { name: 'Done' })).toBeVisible({ timeout: 10_000 });
-  await expect(page.getByTestId('harvest-card')).toHaveCount(2);
+  await expect(cards).toHaveCount(2);
+  await expect(panel.getByRole('button', { name: 'Done' })).toBeVisible();
+  await expect(cards).toHaveCount(2);
 
-  await expect.poll(() => seen.length).toBe(1);
-  expect(seen[0]).toEqual({ ids: [41, 42], month: '2026-09' });
+  await expect.poll(() => seen.calls.length).toBe(1);
+  expect(seen.calls[0].body).toEqual({ ids: [41, 42], month: '2026-09' });
 
+  const before = quests.calls.length;
   await page.reload();
-  await expect(page.getByRole('heading', { name: /Your Financial Journey/i })).toBeVisible();
-  await expect(page.getByTestId('harvest-panel')).toHaveCount(0);
+  await expect.poll(() => quests.calls.length).toBeGreaterThan(before);
+  await expect(page.getByTestId('rhythm-line')).toBeVisible(); // the new board is on screen
+  await expect(panel).toHaveCount(0);
+  expect(seen.calls).toHaveLength(1);
 });
 
-test('coming back to Journey inside the app does not replay a harvest that was already seen', async ({ page }) => {
-  const seen = await stub(page, harvest('green'));
-  await signIn(page);
+test('coming back to Journey inside the app does not replay a harvest that was already seen', async ({ page, api }) => {
+  const { quests, seen, release } = stubHarvest(api, harvest('green'));
+  release();
+  await page.goto('/journey');
   await page.getByRole('button', { name: 'Skip' }).click();
-  await expect.poll(() => seen.length).toBe(1);
+  await expect.poll(() => seen.calls.length).toBe(1);
 
   // No page reload: the react-query cache survives this navigation.
   await page.getByRole('link', { name: /Achievements/ }).click();
   await expect(page).toHaveURL(/\/journey\/achievements$/);
+  const before = quests.calls.length;
   await page.goBack();
-  await expect(page.getByRole('heading', { name: /Your Financial Journey/i })).toBeVisible();
+  await expect(page.getByRole('heading', heading)).toBeVisible();
+  await expect.poll(() => quests.calls.length).toBeGreaterThan(before);
 
+  await expect(page.getByTestId('rhythm-line')).toBeVisible();
   await expect(page.getByTestId('harvest-panel')).toHaveCount(0);
-  expect(seen.length).toBe(1);
+  expect(seen.calls).toHaveLength(1);
 });
 
-test('Skip finishes at once and still marks everything seen', async ({ page }) => {
-  const seen = await stub(page, harvest('green'));
-  await signIn(page);
+test('Skip finishes at once and still marks everything seen', async ({ page, api }) => {
+  const { seen, release } = stubHarvest(api, harvest('green'));
+  release();
+  await page.goto('/journey');
+  // Clicking hovers the panel, which pauses the reveal, so only Skip can bring in the second card.
   await page.getByRole('button', { name: 'Skip' }).click();
   await expect(page.getByTestId('harvest-card')).toHaveCount(2);
-  await expect.poll(() => seen.length).toBe(1);
+  await expect.poll(() => seen.calls.length).toBe(1);
+  expect(seen.calls[0].body).toEqual({ ids: [41, 42], month: '2026-09' });
 });
 
-test('does not block the page while it plays', async ({ page }) => {
-  await stub(page, harvest('green'));
-  await signIn(page);
+test('does not block the page while it plays', async ({ page, api }) => {
+  const { release } = stubHarvest(api, harvest('green'));
+  release();
+  await page.goto('/journey');
   await expect(page.getByTestId('harvest-panel')).toBeVisible();
   await page.getByRole('link', { name: /Achievements/ }).click();
   await expect(page).toHaveURL(/\/journey\/achievements$/);
 });
 
-test('a hidden tab neither advances the reveal nor marks it seen', async ({ page }) => {
+test('a hidden tab neither advances the reveal nor marks it seen', async ({ page, api }) => {
+  await page.clock.install();
   await page.addInitScript(() => {
-    (window as unknown as { __hidden: boolean }).__hidden = true;
-    Object.defineProperty(document, 'hidden', { configurable: true, get: () => (window as unknown as { __hidden: boolean }).__hidden });
+    const tab = window as unknown as { tabHidden: boolean };
+    tab.tabHidden = true;
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => tab.tabHidden });
   });
-  const seen = await stub(page, harvest('green'));
-  await signIn(page);
-  await expect(page.getByTestId('harvest-card')).toHaveCount(1);
+  const { seen, release } = stubHarvest(api, harvest('green'));
+  release();
+  await page.goto('/journey');
+  const cards = page.getByTestId('harvest-card');
+  await expect(cards).toHaveCount(1);
 
-  // Longer than one card's dwell time: nothing may move while hidden, and Skip must not mark it seen early.
-  await page.waitForTimeout(4_000);
-  await expect(page.getByTestId('harvest-card')).toHaveCount(1);
-  expect(seen.length).toBe(0);
+  // Far longer than both cards take to play: nothing may move while the tab is hidden.
+  await page.clock.runFor(30_000);
+  await expect(cards).toHaveCount(1);
+  expect(seen.calls).toHaveLength(0);
 
   await page.evaluate(() => {
-    (window as unknown as { __hidden: boolean }).__hidden = false;
+    (window as unknown as { tabHidden: boolean }).tabHidden = false;
     document.dispatchEvent(new Event('visibilitychange'));
   });
-  await expect(page.getByTestId('harvest-card')).toHaveCount(2, { timeout: 10_000 });
-  await expect.poll(() => seen.length).toBe(1);
+  await page.clock.runFor(30_000);
+  await expect(cards).toHaveCount(2);
+  await expect.poll(() => seen.calls.length).toBe(1);
 });
 
-test('reduced motion shows all cards at once as static cards', async ({ page }) => {
+test('reduced motion shows all cards at once as static cards', async ({ page, api }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  const seen = await stub(page, harvest('green'));
-  await signIn(page);
+  const { seen, release } = stubHarvest(api, harvest('green'));
+  release();
+  await page.goto('/journey');
   await expect(page.getByTestId('harvest-card')).toHaveCount(2);
   await expect(page.getByRole('button', { name: 'Skip' })).toHaveCount(0);
   await expect(page.getByTestId('garden-count')).toHaveText('7');
-  await expect.poll(() => seen.length).toBe(1);
+  await expect.poll(() => seen.calls.length).toBe(1);
 });
 
-test('a red month keeps the neutral copy, no shame wording and no red styling', async ({ page }) => {
-  await stub(page, harvest('red'));
-  await signIn(page);
+test('a red month keeps the neutral copy, no shame wording and no red styling', async ({ page, api }) => {
+  const { release } = stubHarvest(api, harvest('red'));
+  release();
+  await page.goto('/journey');
   const panel = page.getByTestId('harvest-panel');
   await expect(panel).toContainText('Harvested. Your garden grew.');
   await expect(panel).toContainText('Spending ran above income');
+  await page.getByRole('button', { name: 'Skip' }).click();
+  await expect(panel.getByRole('button', { name: 'Done' })).toBeVisible();
   const text = (await panel.innerText()).toLowerCase();
   expect(text).not.toMatch(/\b(fail\w*|bad|worse|worst|wast\w*|shame\w*|guilt\w*|lazy|behind|late|lost|miss\w*|broke\w*|streak\w*|mistake\w*)\b/);
   await expect(panel.locator('[class*="red-"], [class*="destructive"], [class*="expense"]')).toHaveCount(0);
 });
 
-test('a restarted rhythm shows only the new count', async ({ page }) => {
-  await stub(page, null, { current: 2, longest: 7 });
-  await signIn(page);
-  const line = page.getByTestId('rhythm-line');
-  await expect(line).toHaveText('Monthly rhythm · 2 months · longest 7 months');
-  await expect(line).not.toHaveText(/lost|broke|streak|miss/i);
+test('a restarted rhythm shows only the new count', async ({ page, api }) => {
+  const { release } = stubHarvest(api, null, { current: 2, longest: 7 });
+  release();
+  await page.goto('/journey');
+  await expect(page.getByTestId('rhythm-line')).toHaveText('Monthly rhythm · 2 months · longest 7 months');
 });
