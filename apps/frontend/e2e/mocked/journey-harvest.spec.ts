@@ -42,6 +42,7 @@ function stubHarvest(api: FakeApi, initial: Harvest | null, rhythm: Rhythm = { c
 const heading = { name: 'Your Financial Journey' };
 
 test('plays exactly the two completions, marks them seen once, and never replays after a reload', async ({ page, api }) => {
+  test.slow(); // two page loads and the full five-second reveal; the local dev server needs the extra time
   const { quests, seen, release } = stubHarvest(api, harvest('green'));
   await page.goto('/journey');
   await expect(page.getByRole('heading', heading)).toBeVisible();
