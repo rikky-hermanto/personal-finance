@@ -14,7 +14,6 @@ Known dependency advisories that are deliberately left open, with the reason eac
 
 | Package | Advisory | Why it cannot reach users | Date |
 |---------|----------|---------------------------|------|
-| `react-router` / `react-router-dom` 6.30.6 | GHSA-wrjc-x8rr-h8h6 (open redirect via backslash), GHSA-337j-9hxr-rhxg (`deserializeErrors` in SSR hydration) | Shipped to the browser, so this is a real residual, not a build-time one. Both are fixed only in 7.x, which is a migration. The app is client-rendered only (no `hydrateRoot` or `react-router-dom/server` in `src/`, so the second advisory is not reachable). Almost every `<Link>`/`navigate` target is a literal internal path; the exception is quest and insight paths (`actionDeeplink`, `actionPath`, `actionTarget`), which come from the app's own API and the AI journey advisor, never from URL parameters or other users' input. This is a single-owner app. Constraining those to paths starting with a single `/` is a cheap follow-up. Revisit with the React Router 7 migration. | 2026-10-22 |
 | `tailwindcss` 3.4.x and its chain (`chokidar`, `braces`, `micromatch`, `fast-glob`, `postcss-nested`, `postcss-selector-parser`) | GHSA-vfj7-8cjw-p6xm and related ReDoS/stack-exhaustion | Runs only during `vite build` on the developer machine and in the Docker build stage. The runtime image is static files served by nginx. Input is the repo's own source, not attacker data. No fix exists on the 3.x line. | 2026-10-22 |
 | `tailwindcss-animate` | Inherits the `tailwindcss` advisories | Tailwind plugin, build-time only. Moved from `dependencies` to `devDependencies` in PF-147, where it belongs. | 2026-10-22 |
 | Dev tooling (`vite`/`esbuild`/`rollup`, `vitest`, `eslint` plugins, `js-yaml`, `shell-quote`, `ajv`, `browserslist`, `flatted`, `tinypool`) | Reported by plain `npm audit` only; absent from `npm audit --omit=dev` | Dev server, test runner and linter. Never installed in the runtime image. Dev server is bound to localhost. | 2026-10-22 |
@@ -36,8 +35,18 @@ PF-157 locked the runtime dependencies in `services/ai-service/requirements.txt`
 | `langchain-text-splitters` 0.3.11 | PYSEC-2026-77 (1.1.2) | 2026-10-22 |
 | `setuptools` 65.5.0 | PYSEC-2022-43012, PYSEC-2025-49, PYSEC-2026-1918, PYSEC-2026-3447. Only the bootstrap copy that `python -m venv` installs; it is not an app dependency and the runtime image does not run it. | 2026-10-22 |
 
+### Python: `pillow` and `orjson` (2026-12-23)
+
+`pillow` 13.0.0 has CVE-2026-137940 (moderate: an ImageMath integer division can crash the process). It is **accepted until a fixed release is out**; the fix is merged upstream but not released. `pillow` arrives only through `smolagents`, and neither our code nor any installed package calls `ImageMath`. Remove the id from `pip-audit-ignore.txt` when the next `pillow` release is locked.
+
+`orjson` 3.13.0 has PYSEC-2026-4403 to 4406 (up to critical, no fixed release). It is **replaced, not accepted**: the lock ships `meteorjson[orjson]`, the patched drop-in fork from Trail of Bits, which also redirects `import orjson` in `langgraph-sdk` and `langsmith`. **The fork is maintained only until 2027-05-31.** The `langgraph` 1.x migration should drop the direct dependency before then.
+
+### npm: `react-router` (2026-12-23)
+
+**Fixed, not accepted**: `react-router-dom` 7.18.8. It was accepted under PF-147 while on 6.x.
+
 ### npm: `zod` (PF-157)
 
-`zod` was a high advisory in `npm audit --omit=dev` (memory exhaustion on oversized collections, client-side). It is **fixed, not accepted**: `zod` 4.6.7 and `@hookform/resolvers` 5.9.2, migrated on 2026-11-23. Only `GoalFormDialog.tsx` and `LoginPage.tsx` use it and neither needed code changes. `react-router` stays accepted as recorded above.
+`zod` was a high advisory in `npm audit --omit=dev` (memory exhaustion on oversized collections, client-side). It is **fixed, not accepted**: `zod` 4.6.7 and `@hookform/resolvers` 5.9.2, migrated on 2026-11-23. Only `GoalFormDialog.tsx` and `LoginPage.tsx` use it and neither needed code changes.
 
 The eval-only stack (`ragas`, `langchain-openai`, `langchain-community`, plus `datasets`, `fsspec`, `diskcache`) is now the `eval` extra in `pyproject.toml`. It is not in the production image or the `dev` install, so its own advisories (for example `ragas` PYSEC-2026-3046/3047) do not ship. Install it only to run `evals/`.

@@ -121,8 +121,9 @@ jobs:
           cache: pip
           cache-dependency-path: services/ai-service/requirements.txt
       # PF-157: test against the versions that ship. The lock first, then the dev extras on top.
-      - run: pip install --require-hashes -r requirements.txt
-      - run: pip install -e ".[dev]"
+      # --no-deps and uv keep orjson out; plain pip would bring it back (see pyproject.toml).
+      - run: pip install --no-deps --require-hashes -r requirements.txt
+      - run: pip install uv && uv pip install --system -e ".[dev]"
       - run: python -m pytest -q --cov --cov-report=term --cov-report=json:coverage.json
       - uses: actions/upload-artifact@v4
         if: always()

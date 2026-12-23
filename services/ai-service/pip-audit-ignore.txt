@@ -11,3 +11,4 @@ PYSEC-2026-2562   # langchain-core
 PYSEC-2026-2556   # langchain-anthropic
 PYSEC-2026-2192   # langchain
 PYSEC-2026-77     # langchain-text-splitters
+CVE-2026-137940   # pillow, no fixed release yet; ImageMath is never called
