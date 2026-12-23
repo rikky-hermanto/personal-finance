@@ -137,10 +137,13 @@ test('a hidden tab neither advances the reveal nor marks it seen', async ({ page
 test('reduced motion shows all cards at once as static cards', async ({ page, api }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const { seen, release } = stubHarvest(api, harvest('green'));
-  release();
   await page.goto('/journey');
-  await expect(page.getByTestId('harvest-card')).toHaveCount(2);
-  await expect(page.getByRole('button', { name: 'Skip' })).toHaveCount(0);
+  await expect(page.getByRole('heading', heading)).toBeVisible();
+  release();
+  await expect(page.getByTestId('harvest-panel')).toBeVisible();
+  // Read once, without waiting: the animated reveal ends in this same state a few seconds later.
+  expect(await page.getByTestId('harvest-card').count()).toBe(2);
+  expect(await page.getByRole('button', { name: 'Skip' }).count()).toBe(0);
   await expect(page.getByTestId('garden-count')).toHaveText('7');
   await expect.poll(() => seen.calls.length).toBe(1);
 });
