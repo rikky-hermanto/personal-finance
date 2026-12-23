@@ -1,0 +1,53 @@
+name: E2E live
+
+# Full-stack browser tests on a throwaway Supabase stack inside the runner (PF-162).
+# Informational: nothing depends on this workflow, so it never blocks a merge or a deploy.
+# It uses no repository secrets. The AI service is a local stub, so no provider is called.
+on:
+  schedule:
+    - cron: '30 18 * * *' # 01:30 in Jakarta
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-live-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  live:
+    name: live journeys
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/frontend/package-lock.json
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      # The root package brings the Supabase CLI.
+      - run: npm ci
+      - run: npm ci
+        working-directory: apps/frontend
+      - run: npx --no-install playwright install --with-deps chromium
+        working-directory: apps/frontend
+      - run: node scripts/e2e-live.mjs run
+      # Traces hold only synthetic users of a stack that no longer exists.
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-live-traces
+          path: |
+            apps/frontend/test-results
+            apps/frontend/playwright-report
+          if-no-files-found: ignore
+          retention-days: 7
