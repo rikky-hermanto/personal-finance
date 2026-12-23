@@ -69,7 +69,8 @@ jobs:
   # Full-stack specs run separately in e2e-live.yml.
   e2e-mocked:
     name: e2e (mocked, Chromium)
-    runs-on: ubuntu-latest
+    # Playwright 1.58 has no browser build for Ubuntu 26.04, which ubuntu-latest now is.
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     defaults:
       run:
