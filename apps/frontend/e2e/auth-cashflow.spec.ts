@@ -100,14 +100,14 @@ test('login, refresh, logout, account switch, and late-response isolation', asyn
   await insertAsA('PF-S08 Realtime A only');
   await page.waitForTimeout(2_000);
   await expect(page.getByText('PF-S08 Realtime A only')).toHaveCount(0);
-  await expect(page.getByText('Transaksi baru', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('New transactions', { exact: true })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login$/);
   await signIn(page, 0);
   await page.waitForTimeout(2_000);
   await insertAsA('PF-S08 Realtime A visible');
-  await expect(page.getByText('Transaksi baru', { exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('New transactions', { exact: true })).toBeVisible({ timeout: 15_000 });
 
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login$/);
