@@ -91,62 +91,21 @@ public class SpendingAnalysisService : ISpendingAnalysisService
         var transactions = await FetchTransactionsAsync(fetchStart, today, accountId);
 
         // Investment purchases are not spending, so they are never variance drivers.
-        var expenses = transactions
-            .Where(IsSpending)
-            .ToList();
-
-        var currentMonthExpenses = expenses.Where(t => t.Date >= currentMonthStart).ToList();
-        var trailingExpenses = expenses.Where(t => t.Date < currentMonthStart).ToList();
-
-        var trailingMonths = Enumerable.Range(1, 3).Select(i => currentMonthStart.AddMonths(-i)).ToList();
-        var trailingByMonth = trailingMonths
-            .Select(m => trailingExpenses
-                .Where(t => t.Date.Year == m.Year && t.Date.Month == m.Month)
-                .ToList())
-            .ToList();
-
-        var currentMonthTotal = currentMonthExpenses.Sum(t => t.AmountIdr);
-        var trailingAvgTotal = trailingByMonth.Select(g => g.Sum(t => t.AmountIdr)).DefaultIfEmpty(0m).Average();
-
-        var allCategories = expenses.Select(t => t.Category).Distinct();
-
-        var drivers = allCategories
-            .Select(cat =>
-            {
-                var currentSpend = currentMonthExpenses.Where(t => t.Category == cat).Sum(t => t.AmountIdr);
-                var monthlySpends = trailingByMonth
-                    .Select(g => g.Where(t => t.Category == cat).Sum(t => t.AmountIdr))
-                    .ToList();
-                var trailingAvg = monthlySpends.DefaultIfEmpty(0m).Average();
-                var delta = currentSpend - trailingAvg;
-                var monthsWithSpend = monthlySpends.Count(s => s > 0);
-                return new VarianceDriverDto(
-                    cat,
-                    Math.Round(currentSpend, 0),
-                    Math.Round(trailingAvg, 0),
-                    Math.Round(delta, 0),
-                    monthsWithSpend <= 1);
-            })
-            .Where(d => Math.Abs(d.Delta) > 0)
-            .OrderByDescending(d => Math.Abs(d.Delta))
-            .ToList();
-
-        var delta = currentMonthTotal - trailingAvgTotal;
-        var deltaPct = trailingAvgTotal != 0 ? delta / trailingAvgTotal * 100m : 0m;
+        var result = VarianceCalculator.Compute(transactions.Where(IsSpending).ToList(), today);
 
         _logger.LogInformation(
-            "Variance: current={Current} trailingAvg={TrailingAvg} delta={Delta} ({DeltaPct}%)",
-            currentMonthTotal, trailingAvgTotal, delta, deltaPct);
+            "Variance: current={Current} usualToDate={UsualToDate} delta={Delta} ({DeltaPct}%) through day {Day}",
+            result.CurrentMonthTotal, result.UsualToDateTotal, result.Delta, result.DeltaPct, result.ComparedThroughDay);
 
-        return new VarianceExplainerDto(
-            Math.Round(currentMonthTotal, 0),
-            Math.Round(trailingAvgTotal, 0),
-            Math.Round(delta, 0),
-            Math.Round(deltaPct, 1),
-            drivers);
+        return result;
     }
 
-    private async Task<List<Transaction>> FetchTransactionsAsync(DateTime start, DateTime end, Guid? accountId)
+    /// <summary>
+    /// Every row from the first day through the whole last day. Stored dates are the statement's own
+    /// clock time marked UTC (see StatementDate), so both bounds are UTC midnights and the upper one is
+    /// the day after. A local midnight would drop today's rows on a host ahead of UTC.
+    /// </summary>
+    private async Task<List<Transaction>> FetchTransactionsAsync(DateTime firstDay, DateTime lastDay, Guid? accountId)
     {
         var all = new List<Transaction>();
         int pageSize = 1000;
@@ -157,8 +116,8 @@ public class SpendingAnalysisService : ISpendingAnalysisService
         {
             var query = _supabase.From<Transaction>()
                 .Filter("user_id", Operator.Equals, _caller.UserId.ToString())
-                .Filter("date", Operator.GreaterThanOrEqual, start)
-                .Filter("date", Operator.LessThanOrEqual, end)
+                .Filter("date", Operator.GreaterThanOrEqual, DateTime.SpecifyKind(firstDay, DateTimeKind.Utc))
+                .Filter("date", Operator.LessThan, DateTime.SpecifyKind(lastDay.AddDays(1), DateTimeKind.Utc))
                 .Order("date", Ordering.Descending)
                 .Range(offset, offset + pageSize - 1);
 
