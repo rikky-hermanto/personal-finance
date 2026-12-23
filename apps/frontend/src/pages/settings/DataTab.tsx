@@ -91,8 +91,8 @@ const DataTab = () => {
   const { mutate: doReset, isPending } = useMutation({
     mutationFn: resetAllTransactions,
     onSuccess: ({ deleted }) => {
-      queryClient.invalidateQueries({ queryKey: ['transactions-count'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      // Every balance, bill and total in the app depends on transactions.
+      void queryClient.invalidateQueries();
       setOpen(false);
       setPhrase('');
       toast({
