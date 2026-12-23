@@ -6,6 +6,14 @@ import { defineConfig, devices } from '@playwright/test';
 const port = Number(process.env.E2E_MOCKED_PORT ?? 8089);
 const baseURL = `http://127.0.0.1:${port}`;
 
+// CI tests the production build: it is what ships, and it has no compile-on-first-visit delay.
+// Locally the dev server avoids a rebuild per run; set CI=1 to reproduce the gate exactly.
+const outDir = 'node_modules/.cache/e2e-mocked';
+const serve = `--host 127.0.0.1 --port ${port} --strictPort`;
+const command = process.env.CI
+  ? `npx --no-install vite build --outDir ${outDir} --logLevel error && npx --no-install vite preview --outDir ${outDir} ${serve}`
+  : `npm run dev -- ${serve}`;
+
 export default defineConfig({
   testDir: './e2e/mocked',
   fullyParallel: true,
@@ -22,7 +30,7 @@ export default defineConfig({
   },
   expect: { timeout: 10_000 },
   webServer: {
-    command: `npm run dev -- --host 127.0.0.1 --port ${port} --strictPort`,
+    command,
     url: baseURL,
     reuseExistingServer: false,
     timeout: 120_000,
