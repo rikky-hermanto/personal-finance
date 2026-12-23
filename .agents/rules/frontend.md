@@ -19,6 +19,6 @@ empty, partial, error, and unevaluated states distinct. Check keyboard/touch acc
 focus, labels, layout responsiveness, and monetary units. Preserve readable temporal
 labels such as Last Month instead of ambiguous abbreviations.
 
-Vitest desk/macro suites and Playwright E2E already exist. Test observable behavior,
+Vitest suites and two Playwright suites exist: `e2e/mocked/` (fake API, in CI) and `e2e/live/` (disposable stack). Test observable behavior,
 run affected suites, and report backend prerequisites. Do not add testing libraries
 or a duplicate table implementation without checking current components first.

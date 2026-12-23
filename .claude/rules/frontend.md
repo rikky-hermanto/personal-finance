@@ -50,4 +50,6 @@ Commands run from `apps/frontend/` (not `src/`): `npm run dev` (port 8080), `npm
 - **Unit:** Vitest runs pure logic under `src/lib/` in a node environment. Per-area scripts (`test:desk`, `test:macro`, `test:journey`, …) are for local iteration; CI runs `npm run test:coverage`, which picks up every `src/**/*.test.ts` file, so a new test needs no CI line. Put the test next to the code as `name.test.ts`.
 - **Coverage:** `npm run coverage` from the repo root runs all three unit suites and updates [docs/records/coverage/](../../docs/records/coverage/README.md) (report plus `history.csv` trend). Commit both files when you want a point on the trend.
 - **Component tests:** not set up. There is no repo-wide `test` script and no React Testing Library yet (PF-038).
-- **E2E:** Playwright specs in `e2e/` are the main functional coverage: `npm run e2e`, `npm run e2e:ui`, or `npx playwright test e2e/health.spec.ts`. They need the full stack running and are not run in CI.
+- **E2E, mocked:** `e2e/mocked/` runs the real UI on a fake API: `npm run e2e:mocked` (`CI=1` for the exact CI gate). Import `test` from `./support/test`, stub with `api.get(...)`; a request without a stub fails the test. New UI behaviour gets its test here.
+- **E2E, live:** `e2e/live/` holds a few full-stack journeys. Run them only with `node scripts/e2e-live.mjs run`, which builds and removes a disposable stack. Not a merge gate.
+- A known app bug is a `test.fixme` with the reason, never a weaker assertion.

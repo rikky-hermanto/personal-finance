@@ -33,9 +33,9 @@ npm run build
 npm run test:desk
 npm run test:macro
 # Targeted browser test:
-npm run e2e -- e2e/health.spec.ts
+npm run e2e:mocked -- journey
 ```
 
 Run the relevant Vitest suite for desk or macro changes; these suites already exist in `package.json`. For other areas, inspect nearby tests and choose behavior-focused coverage.
 
-Playwright configuration is `playwright.config.ts`; specs live in `e2e/`. It starts/reuses the frontend at port 8080. Backend-dependent specs require their supporting services. Use `npm run e2e` for the full browser suite when the scope and environment justify it.
+`playwright.config.ts` runs `e2e/mocked/` on a fake API at port 8089 (`E2E_MOCKED_PORT` changes it) and needs no backend. `playwright.live.config.ts` runs `e2e/live/` and refuses any stack but the disposable one; use `node scripts/e2e-live.mjs run` from the root.

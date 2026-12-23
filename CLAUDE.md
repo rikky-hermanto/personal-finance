@@ -55,7 +55,7 @@ React 18 frontend → .NET 10 API (supabase-csharp) → Supabase (PostgreSQL 17 
 - **Supabase:** PostgreSQL 17 + pgvector, GoTrue, Storage (`bank-statements/`), Realtime, Database Webhooks. Local dev runs on the Supabase CLI.
 - **AI service:** Python 3.12+, FastAPI, Gemini (`gemini-2.5-flash`, primary), Anthropic (`claude-sonnet-4-6`, alternate), PyMuPDF.
 - **Frontend:** React 18, TypeScript, Vite, Tailwind, shadcn/ui, TanStack Query, `@supabase/supabase-js` for sign-in and transaction Realtime (upload-status Realtime, PF-S12, is planned).
-- **Infrastructure:** Docker Compose; `ci.yml` runs dotnet build/test, ESLint, tsc, Vitest, vite build, pytest and gitleaks on push and PR, but not e2e. OpenTelemetry → Alloy → Prometheus + Loki + Tempo → Grafana. Cloud target: Supabase Cloud and Azure.
+- **Infrastructure:** Docker Compose; `ci.yml` runs dotnet build/test, ESLint, tsc, Vitest, vite build, pytest, gitleaks and the mocked Playwright suite on push and PR; `e2e-live.yml` runs the live journeys nightly. OpenTelemetry → Alloy → Prometheus + Loki + Tempo → Grafana. Cloud target: Supabase Cloud and Azure.
 
 Read on demand:
 - [docs/INDEX.md](docs/INDEX.md) — index of all docs
@@ -68,7 +68,7 @@ Read on demand:
 ## Project Layout
 
 ```
-apps/frontend/        React 18 + Vite app: src/ (api, components, components/ui, pages, lib, types), e2e/ (Playwright)
+apps/frontend/        React 18 + Vite app: src/ (api, components, components/ui, pages, lib, types), e2e/ (Playwright: mocked/ on a fake API, live/ on a throwaway stack)
 apps/api/             .NET 10: src/PersonalFinance.{Api,Application,Domain,Infrastructure}, tests/PersonalFinance.Tests
 services/ai-service/  FastAPI: app/ (main.py, services, providers, prompts), evals/, tests/
 supabase/             migrations/ — schema changes live here and nowhere else
@@ -101,7 +101,7 @@ Conventions for each area load automatically from [.claude/rules/](.claude/rules
 
 - **Backend:** xUnit + Moq from `apps/api/`. Supabase-backed services run on the in-process `FakePostgrest` harness (see `.claude/rules/backend.md`); no test is skipped. The harness checks the requests we send, not RLS or SQL.
 - **AI service:** `pytest` from `services/ai-service/`; always mock LLM calls.
-- **Frontend:** Vitest for pure logic in `src/lib/`, and Playwright for functional coverage. Component tests are not set up (PF-038). E2E needs the full stack running: either `docker compose up -d` or local `dotnet run` + `npm run dev`.
+- **Frontend:** Vitest for pure logic in `src/lib/`, and Playwright for functional coverage. Component tests are not set up (PF-038). `npm run e2e:mocked` needs no backend and runs in CI. Live journeys run only through `node scripts/e2e-live.mjs run`, on a disposable stack; never point them at the normal one.
 
 ## Known Gotchas
 

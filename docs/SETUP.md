@@ -146,6 +146,6 @@ rtk dotnet test apps/api/PersonalFinance.slnx
 rtk proxy .venv/Scripts/python.exe -m pytest
 ```
 
-Frontend build is Vite bundling, not a standalone TypeScript check. Playwright (`rtk npm run e2e` from root) starts/reuses the frontend; backend-dependent specs still need their services. Inspect skipped integration tests and evaluation budgets before claiming functional coverage or running live LLM evaluations.
+Frontend build is Vite bundling, not a standalone TypeScript check. `npm run e2e` from root runs the mocked Playwright suite and needs no services. `node scripts/e2e-live.mjs run` builds a disposable stack (Docker, ports 554xx), runs the live journeys and removes it. Inspect skipped integration tests and evaluation budgets before claiming functional coverage or running live LLM evaluations.
 
 See [current status](STATUS.md), [architecture](architecture/architecture-diagram.md) and [AI service configuration](../services/ai-service/README.md).

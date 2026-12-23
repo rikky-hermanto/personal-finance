@@ -102,6 +102,9 @@ replay historical seeds, or apply the disposable fixture mapper.
    Storage denial, checked import/replay/reset, and browser session tests.
    Verify count and value invariants again. Enable only the provisioned
    Cashflow pilot once all gates pass; keep deferred module routes denied.
+   For browser journeys, `node scripts/e2e-live.mjs run` builds and removes its own
+   stack (`personal-finance-e2e-live`). It uses the same 554xx ports, so it refuses
+   to start while a PF-S08 harness is running.
 
 If a gate fails, leave the pilot disabled and retain owner columns/mapping
 for diagnosis. Reverting to permissive RLS policies or serving old unscoped

@@ -2,7 +2,7 @@
 
 > **Board objective:** UI regressions fail CI on every push, and no e2e test can touch the owner's real data.
 
-**Status:** Built and checked locally on `test/pf-162` (2026-12-23). Waiting for Rikky to review, merge and push; the first GitHub runs are still to be seen.
+**Status:** Merged to `main` (2026-12-23). Still open: the first GitHub runs of both workflows, and the board, `docs/HARNESS.md` and `ci-check` edits.
 
 
 **Goal:** UI regressions fail CI on every push, and no test can touch your real data.
@@ -54,7 +54,7 @@
 | 2C | Done. 8 live journeys in 7 files, plus 5 setup checks |
 | 3A | Done locally. With a wrong amount on the Overview card the suite failed (4 tests, exit 1, traces saved). Restored, it passed three times in a row in 166, 162 and 151 seconds, build included |
 | 3B | Done locally. Three full live runs in a row passed (13 passed each, 5m15s, 4m57s, 5m20s, cleanup complete). Reported by lane B |
-| 4 | Done. Final code: lint 0 errors (9 old warnings), three type checks clean, 277 unit tests passed, build passed, mocked suite 73 passed and 9 fixme in 165 seconds. The API and AI service suites were not run: their code did not change |
+| 4 | Done. Final code: lint 0 errors (9 old warnings), three type checks clean, 277 unit tests passed, build passed, mocked suite 73 passed and 9 fixme in 165 seconds. The API (1519) and AI service (600) suites passed on the final branch |
 
 All 36 original tests are accounted for: 26 mocked (23 by lane A, 3 by lane C) and 10 live. None skips silently any more.
 
