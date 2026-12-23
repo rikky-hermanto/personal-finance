@@ -7,30 +7,30 @@ name = "ai-service"
 version = "0.1.0"
 requires-python = ">=3.11.9"
 dependencies = [
-    "google-genai>=0.1.0",
+    "google-genai>=3.12.0",
     "anthropic>=0.49.0",
-    "fastapi>=0.115.0",
-    "uvicorn[standard]>=0.34.0",
+    "fastapi>=0.168.3",
+    "uvicorn[standard]>=0.58.0",
     "pydantic>=2.11.0",
-    "pydantic-settings>=2.8.0",
-    "pymupdf>=1.25.0",
-    "python-multipart>=0.0.20",
-    "opentelemetry-api>=1.29.0",
-    "opentelemetry-sdk>=1.29.0",
-    "opentelemetry-instrumentation-fastapi>=0.50b0",
-    "opentelemetry-instrumentation-logging>=0.50b0",
-    "opentelemetry-exporter-otlp>=1.29.0",
+    "pydantic-settings>=2.16.4",
+    "pymupdf>=2.3",
+    "python-multipart>=0.0.37",
+    "opentelemetry-api>=1.46.2",
+    "opentelemetry-sdk>=1.46.2",
+    "opentelemetry-instrumentation-fastapi>=0.67b2",
+    "opentelemetry-instrumentation-logging>=0.67b2",
+    "opentelemetry-exporter-otlp>=1.46.2",
     "langfuse>=3.0,<4.0",
-    "openai>=1.30",
+    "openai>=3.74.1",
     "asyncpg>=0.29",
     "pgvector>=0.3",
     "flashrank>=0.2",
     "sse-starlette>=2.1",
-    "smolagents[litellm]>=1.9",
-    "litellm>=1.50",
+    "smolagents[litellm]>=1.26.1",
+    "litellm>=1.114.2",
     # Jev categorization is an opt-in backend. Keep the pre-1.0 SDK bounded so
     # response-model or retry-default changes require an explicit review.
-    "typesafe-sdk>=0.7.2,<0.8",
+    "typesafe-sdk>=0.7.6,<0.8",
     # Upper-bounded below 1.0. Every langgraph/langchain-core advisory is fixed only on
     # the 1.x line, but 1.x needs langchain-google-genai 4.x, which no longer ships
     # google.api_core; app/agents/chat_model_factory.py patches that client directly, so
@@ -43,14 +43,14 @@ dependencies = [
     "langchain>=0.3,<1.0",
     # Runtime advisor adapter; 3.x+ drops the client chat_model_factory.py relies on.
     "langchain-google-genai>=2.0,<3.0",
-    "httpx>=0.27",
+    "httpx>=0.29.0",
     # PF-160: LangChain chat model for the LiteLLM vendors. The 0.2 line resolves with
     # the pinned openai 3.x; langchain-openai does not.
-    "langchain-litellm>=0.2,<0.3",
+    "langchain-litellm>=0.12.0,<0.13",
     # app/providers/registry.py reads vendor keys that have no Settings field.
     "python-dotenv>=1.0.0",
     # PF-AI010: MCP server (FastMCP over SSE) co-located on the AI service.
-    "fastmcp>=2.0",
+    "fastmcp>=4.2.10",
     # Patched fork of orjson, which has unfixed critical advisories (PYSEC-2026-4403..4406).
     # The [orjson] extra redirects `import orjson` in langgraph-sdk and langsmith to it, and
     # [tool.uv] below keeps orjson itself out. Trail of Bits maintains it until 2027-05-31.
@@ -62,7 +62,7 @@ dependencies = [
 dev = [
     "pytest>=8.3.0",
     "pytest-asyncio>=0.25.0",
-    "httpx>=0.28.0",
+    "httpx>=0.29.0",
     "anyio>=4.8.0",
     "pytest-cov>=5.0",
 ]
