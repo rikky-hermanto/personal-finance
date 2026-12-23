@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { jakartaMonth } from './support/dates';
 import { sessionFile } from './support/session';
 
 // PF-154 Big Purchases. Synthetic goal only (compliance change 6). This user starts with no goals and
@@ -9,15 +10,15 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
 /** The target month 24 months out, as the month input value and as the "Mon YYYY" the copy shows. */
 function targetMonth() {
-  const now = new Date();
-  const d = new Date(now.getFullYear(), now.getMonth() + 24, 1);
-  return { input: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, label: `${MONTHS[d.getMonth()]} ${d.getFullYear()}` };
+  const input = jakartaMonth(24);
+  const [year, month] = input.split('-');
+  return { input, label: `${MONTHS[Number(month) - 1]} ${year}` };
 }
 
 test('plans, funds, guards, achieves and deletes a synthetic big purchase', async ({ page }) => {
   const month = targetMonth();
-  // 200.000.000 over 24 whole months, rounded up (formulas.md §9). On the 31st of a month the target
-  // day is earlier than today and months left is 23, so this expectation assumes a day ≤ 28.
+  // 200.000.000 over 24 whole months, rounded up (formulas.md §9). The form sends the last day of the
+  // target month, so only on 29 February is that day earlier than today's and the count 23.
   const monthly = `Rp 8.333.334 a month until ${month.label}`;
 
   await page.goto('/journey');

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import fs from 'node:fs';
+import { jakartaMonth } from './support/dates';
 import { sessionFile } from './support/session';
 
 test.use({ storageState: sessionFile('journey') });
@@ -9,10 +10,9 @@ test.use({ storageState: sessionFile('journey') });
  * docs/references/finance-domain/scoring-rubric.md: 89% of income scores exactly 70, which clears L1.
  */
 function statement(): string {
-  const now = new Date();
   const rows = ['Date;Item;Remarks;Flow;Type;Category;Wallet;Amount'];
   for (const back of [3, 2, 1]) {
-    const month = new Date(Date.UTC(now.getFullYear(), now.getMonth() - back, 15)).toISOString().slice(0, 7);
+    const month = jakartaMonth(-back);
     rows.push(`${month}-05;Example salary;;CR;Income;Income;;10000000`);
     rows.push(`${month}-15;Example living costs;;DB;Expense;Groceries;;8900000`);
   }

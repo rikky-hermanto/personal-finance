@@ -19,6 +19,7 @@ export default defineConfig({
   use: {
     ...devices['Desktop Chrome'],
     baseURL: 'http://127.0.0.1:8088',
+    timezoneId: 'Asia/Jakarta', // the owner's calendar, which the API uses too
     trace: 'retain-on-failure',
     actionTimeout: 15_000,
   },
