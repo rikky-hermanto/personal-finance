@@ -1,11 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { sessionFile } from './support/session';
 
-// PF-154 Big Purchases, end to end against the running stack. Synthetic goal only (compliance change 6).
-// Needs a disposable user with no open goals and no savings valuation; the spec deletes its own goal at the end.
-const email = process.env.PF_S08_TEST_EMAIL_EMPTY;
-const password = process.env.PF_S08_TEST_PASSWORD_EMPTY;
-test.skip(!email || !password, 'needs the PF-S08 disposable empty-user browser credentials');
-test.describe.configure({ mode: 'serial' });
+// PF-154 Big Purchases. Synthetic goal only (compliance change 6). This user starts with no goals and
+// no savings valuation.
+test.use({ storageState: sessionFile('purchases') });
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -16,21 +14,13 @@ function targetMonth() {
   return { input: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, label: `${MONTHS[d.getMonth()]} ${d.getFullYear()}` };
 }
 
-async function signIn(page: Page) {
-  await page.goto('/login');
-  await page.getByLabel('Email').fill(email!);
-  await page.getByLabel('Password').fill(password!);
-  await page.getByLabel('Password').press('Enter');
-  await expect(page).toHaveURL(/\/journey$/);
-}
-
 test('plans, funds, guards, achieves and deletes a synthetic big purchase', async ({ page }) => {
   const month = targetMonth();
   // 200.000.000 over 24 whole months, rounded up (formulas.md §9). On the 31st of a month the target
   // day is earlier than today and months left is 23, so this expectation assumes a day ≤ 28.
   const monthly = `Rp 8.333.334 a month until ${month.label}`;
 
-  await signIn(page);
+  await page.goto('/journey');
   await page.getByRole('button', { name: 'Big Purchases', exact: true }).click();
   await expect(page).toHaveURL(/\/big-purchases\/plans$/);
 
