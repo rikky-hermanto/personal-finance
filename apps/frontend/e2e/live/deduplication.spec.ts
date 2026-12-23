@@ -4,12 +4,12 @@ import path from 'path';
 import fs from 'fs';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
-const FIXTURE_PATH = path.join(__dirname, 'fixtures', 'transaction-template-sample.csv');
+const FIXTURE_PATH = path.join(__dirname, '..', 'fixtures', 'transaction-template-sample.csv');
 
 test.describe('Tiered Deduplication System', () => {
   test.beforeEach(async ({ page, request }) => {
     // Clean start for every test
-    await request.delete('http://localhost:7208/api/transactions/reset');
+    await request.delete(`${process.env.VITE_API_URL}/api/transactions/reset`);
     
     await page.goto('/');
     // Click the "New upload" button in the sidebar
@@ -49,7 +49,7 @@ test.describe('Tiered Deduplication System', () => {
     await expect(page.getByText(/Import complete/i)).toBeVisible();
 
     // 2. Prepare a modified file with same transactions but different hash
-    const modifiedPath = path.join(__dirname, 'fixtures', 'transaction-template-sample-modified-v4.csv');
+    const modifiedPath = path.join(__dirname, '..', 'fixtures', 'transaction-template-sample-modified-v4.csv');
     const content = fs.readFileSync(FIXTURE_PATH, 'utf8');
     fs.writeFileSync(modifiedPath, content + '\n '); // Add newline and space
 

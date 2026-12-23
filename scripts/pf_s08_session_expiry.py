@@ -3,7 +3,7 @@
 Requires the harness Auth `jwt_expiry` to be short (<= 60 s) so the browser's
 access token genuinely expires during the test; restore it afterwards. Starts
 the API with the pilot enabled, provisions one disposable user with one
-transaction, runs e2e/auth-session-expiry.spec.ts and always cleans up.
+transaction, runs e2e/live/auth-session-expiry.spec.ts and always cleans up.
 
     python scripts/pf_s08_session_expiry.py <harness-workdir>
 """
@@ -85,8 +85,8 @@ def main(harness):
             "PF_S08_API_URL": api_base, "PF_S08_JWT_EXPIRY_SECONDS": str(ttl),
         })
         run = subprocess.run(
-            ["npx", "playwright", "test", "-c", "playwright.pf-s08.config.ts",
-             "e2e/auth-session-expiry.spec.ts"],
+            ["npx", "playwright", "test", "-c", "playwright.live.config.ts",
+             "e2e/live/auth-session-expiry.spec.ts"],
             cwd=REPO / "apps/frontend", env=browser_env, capture_output=True, text=True,
             timeout=ttl + 300, shell=os.name == "nt")
         output = (run.stdout + run.stderr).replace(password, "[redacted]")

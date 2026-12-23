@@ -6,7 +6,7 @@ import path from 'path';
 test.describe.configure({ mode: 'serial' });
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
-const BCA_FIXTURE = path.join(__dirname, 'fixtures', 'bca-sample.csv');
+const BCA_FIXTURE = path.join(__dirname, '..', 'fixtures', 'bca-sample.csv');
 
 test.describe('Upload flow', () => {
   test.beforeEach(async ({ page }) => {
@@ -53,7 +53,7 @@ test.describe('Upload flow', () => {
 // even when category_rules is empty (simulates a brand-new user).
 // Requires: full stack running + category_presets migration applied.
 test.describe('Cold-start categorization', () => {
-  const API_URL = process.env.VITE_API_URL ?? 'http://localhost:7208';
+  const API_URL = process.env.VITE_API_URL;
 
   test('upload with empty rules shows ≥50% categorized rows via presets', async ({ page }) => {
     // Delete all user rules to simulate cold start

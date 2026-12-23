@@ -22,8 +22,8 @@ test('expired access token is refreshed without losing the session', async ({ pa
   test.setTimeout((ttlSeconds + 90) * 1000);
 
   await page.goto('/login');
-  await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill(password);
+  await page.getByLabel('Email').fill(email!);
+  await page.getByLabel('Password').fill(password!);
   await page.getByLabel('Password').press('Enter');
   await expect(page).toHaveURL(/\/journey$/);
   await page.getByRole('button', { name: 'Cashflow' }).click();

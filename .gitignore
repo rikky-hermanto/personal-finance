@@ -43,6 +43,9 @@ appsettings.Development.json
 # Playwright test artifacts
 **/test-results/
 **/playwright-report/
+# Saved browser sessions and Playwright CLI output
+apps/frontend/e2e/.auth/
+.playwright-cli/
 
 # Claude Code worktrees (stale branches from past sessions)
 .claude/worktrees/

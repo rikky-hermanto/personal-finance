@@ -1,6 +1,7 @@
 """Disposable local PF-S08 Auth/PostgREST A/B smoke test. No paid services."""
 
 import json
+import shutil
 import subprocess
 import sys
 import uuid
@@ -92,7 +93,7 @@ def main(harness):
     require('project_id = "personal-finance-pf-s08-harness"' in config, "Not the disposable harness")
     require("port = 55421" in config, "Unexpected API port")
     result = subprocess.run(
-        ["rtk", "proxy", "npx", "supabase", "status", "--workdir", str(harness), "-o", "env"],
+        [shutil.which("npx"), "supabase", "status", "--workdir", str(harness), "-o", "env"],
         cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True, check=True,
     )
     values = {}
@@ -556,8 +557,8 @@ def main(harness):
         })
         frontend = Path(__file__).resolve().parents[1] / "apps/frontend"
         browser_run = subprocess.run(
-            ["rtk", "proxy", "npx", "playwright", "test", "-c",
-             "playwright.pf-s08.config.ts", "e2e/auth-cashflow.spec.ts"],
+            [shutil.which("npx"), "playwright", "test", "-c",
+             "playwright.live.config.ts", "e2e/live/auth-cashflow.spec.ts"],
             cwd=frontend, env=browser_env, capture_output=True, text=True, timeout=300)
         if browser_run.returncode:
             output = browser_run.stdout + browser_run.stderr

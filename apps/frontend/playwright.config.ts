@@ -1,27 +1,34 @@
 import { defineConfig, devices } from '@playwright/test';
 
+// Default config: the real UI against a fake API. Nothing listens on the backend URLs below, so a
+// request without a stub fails instead of reaching a real server. Full-stack specs use
+// playwright.live.config.ts.
+const port = Number(process.env.E2E_MOCKED_PORT ?? 8089);
+const baseURL = `http://127.0.0.1:${port}`;
+
 export default defineConfig({
-  testDir: './e2e',
+  testDir: './e2e/mocked',
   fullyParallel: true,
-  workers: process.env.CI ? 1 : 4,
+  workers: 2,
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
-  reporter: 'html',
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? [['line'], ['html', { open: 'never' }]] : 'line',
   use: {
-    baseURL: 'http://localhost:8080',
-    trace: 'on-first-retry',
-    actionTimeout: 15_000,
+    ...devices['Desktop Chrome'],
+    baseURL,
+    trace: 'retain-on-failure',
+    actionTimeout: 10_000,
   },
-  expect: {
-    timeout: 15_000,
-  },
-  projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-  ],
+  expect: { timeout: 10_000 },
   webServer: {
-    command: 'npm run dev',
-    url: 'http://localhost:8080',
-    reuseExistingServer: true,
+    command: `npm run dev -- --host 127.0.0.1 --port ${port} --strictPort`,
+    url: baseURL,
+    reuseExistingServer: false,
     timeout: 120_000,
+    env: {
+      VITE_SUPABASE_URL: 'http://127.0.0.1:55999',
+      VITE_SUPABASE_ANON_KEY: 'mocked-anon-key',
+      VITE_API_URL: 'http://127.0.0.1:55998',
+    },
   },
 });
