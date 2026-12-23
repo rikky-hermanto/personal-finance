@@ -33,7 +33,7 @@ export default defineConfig({
     command,
     url: baseURL,
     reuseExistingServer: false,
-    timeout: 120_000,
+    timeout: 300_000, // includes the production build in CI mode
     env: {
       VITE_SUPABASE_URL: 'http://127.0.0.1:55999',
       VITE_SUPABASE_ANON_KEY: 'mocked-anon-key',
