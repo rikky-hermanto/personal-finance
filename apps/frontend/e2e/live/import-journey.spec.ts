@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
-import fs from 'node:fs';
 import { jakartaMonth } from './support/dates';
+import { withStatement } from './support/files';
 import { sessionFile } from './support/session';
 
 test.use({ storageState: sessionFile('journey') });
@@ -19,7 +19,7 @@ function statement(): string {
   return `${rows.join('\n')}\n`;
 }
 
-test('an import updates the Journey score', async ({ page }, testInfo) => {
+test('an import updates the Journey score', async ({ page }) => {
   await page.goto('/journey');
   const heading = page.getByText(/^Level \d · Score/);
   const level = page.getByTestId('level-detail-card');
@@ -27,12 +27,12 @@ test('an import updates the Journey score', async ({ page }, testInfo) => {
   // Nothing imported yet: not evaluated, which is not the same as a zero (FIN-04).
   await expect(level).toContainText('Foundations is not scored yet. Add data to start.');
 
-  const file = testInfo.outputPath('three-months.csv');
-  fs.writeFileSync(file, statement());
   await page.goto('/cashflow/upload');
-  await page.locator('input[type="file"]').setInputFiles(file);
-  await page.getByRole('button', { name: 'Process (1)' }).click();
-  await page.getByRole('button', { name: 'Submit (6 new)' }).click();
+  await withStatement('three-months.csv', statement(), async (file) => {
+    await page.locator('input[type="file"]').setInputFiles(file);
+    await page.getByRole('button', { name: 'Process (1)' }).click();
+    await page.getByRole('button', { name: 'Submit (6 new)' }).click();
+  });
   await expect(page.getByText('6 transactions imported.', { exact: true })).toBeVisible();
 
   // No "Recalculate" click: the import itself must have updated the score.

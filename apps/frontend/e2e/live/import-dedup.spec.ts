@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { withStatement } from './support/files';
 import { openTransactions, sessionFile } from './support/session';
 
 test.use({ storageState: sessionFile('imports') });
@@ -14,7 +15,7 @@ async function process(page: Page, file: string) {
   await page.getByRole('button', { name: 'Process (1)' }).click();
 }
 
-test('a statement is parsed, categorized, imported once, and never twice', async ({ page }, testInfo) => {
+test('a statement is parsed, categorized, imported once, and never twice', async ({ page }) => {
   await page.goto('/cashflow/upload');
   await process(page, FIXTURE);
 
@@ -33,13 +34,14 @@ test('a statement is parsed, categorized, imported once, and never twice', async
   await expect(page.getByText('This file has already been processed.')).toBeVisible();
 
   // Another file with the same five rows and a new one: only the new row is offered.
-  const overlapping = testInfo.outputPath('bca-overlapping.csv');
   // The new row goes first: the parser stops at the "Saldo Awal" footer.
   const [header, ...rows] = fs.readFileSync(FIXTURE, 'utf8').split(/\r?\n/);
-  fs.writeFileSync(overlapping, [header, '02/01/2025,EXAMPLE BOOKSHOP,ONLINE,40000,DB,14960000', ...rows].join('\n'));
+  const overlapping = [header, '02/01/2025,EXAMPLE BOOKSHOP,ONLINE,40000,DB,14960000', ...rows].join('\n');
   await page.goto('/cashflow/upload');
-  await process(page, overlapping);
-  await expect(page.getByText('5 duplicates skipped.')).toBeVisible();
+  await withStatement('bca-overlapping.csv', overlapping, async (file) => {
+    await process(page, file);
+    await expect(page.getByText('5 duplicates skipped.')).toBeVisible();
+  });
   await expect(page.getByRole('heading', { name: 'Duplicates (Already in DB: 5)' })).toBeVisible();
   await page.getByRole('button', { name: 'Submit (1 new)' }).click();
   await expect(page.getByText('1 transaction imported.', { exact: true })).toBeVisible();
