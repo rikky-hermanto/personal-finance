@@ -1503,9 +1503,9 @@ langchain-text-splitters==0.3.11 \
     --hash=sha256:7a50a04ada9a133bbabb80731df7f6ddac51bc9f1b9cab7fa09304d71d38a6cc \
     --hash=sha256:cf079131166a487f1372c8ab5d0bfaa6c0a4291733d9c43a34a16ac9bcd6a393
     # via langchain
-langfuse==3.15.0 \
-    --hash=sha256:4b6453c82c8159e5f0655ced24b145ed8279b47382a6b4a6d7a57111ef922181 \
-    --hash=sha256:66a3c2b75af9402ffc13690fce73181325d6f78e723463e38844b317d37279ac
+langfuse==5.3.0 \
+    --hash=sha256:06a9c8971116227394d44f4d616b3c4c21508213b72d4802f0eaa8da96badbce \
+    --hash=sha256:be20e84c01e4b1fd9a38116160ec5fe1c925f8e79d79006913575a84e08af669
     # via ai-service (pyproject.toml)
 langgraph==0.6.11 \
     --hash=sha256:49268de69d85b7db3da9e2ca582a474516421c1c44be5cff390416cfa6967faa \
