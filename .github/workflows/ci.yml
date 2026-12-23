@@ -65,6 +65,46 @@ jobs:
           if-no-files-found: ignore
       - run: npm run build
 
+  # The real UI in Chromium against a fake API (e2e/mocked). Needs no backend, database or secrets.
+  # Full-stack specs run separately in e2e-live.yml.
+  e2e-mocked:
+    name: e2e (mocked, Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: apps/frontend/package-lock.json
+      - run: npm ci
+      - run: npx --no-install tsc --noEmit -p tsconfig.e2e.json
+      - id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: browser-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - if: steps.browser-cache.outputs.cache-hit != 'true'
+        run: npx --no-install playwright install --only-shell chromium
+      # System libraries are not in the cache, so they are installed on every run.
+      - run: npx --no-install playwright install-deps chromium
+      - run: npm run e2e:mocked
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-mocked-report
+          path: |
+            apps/frontend/playwright-report
+            apps/frontend/test-results
+          retention-days: 7
+          if-no-files-found: ignore
+
   ai-service:
     name: ai-service (pytest)
     runs-on: ubuntu-latest
