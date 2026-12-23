@@ -51,8 +51,9 @@
 
     /* Functional — unchanged across themes */
     --success: 170 90% 32%;
-    --income:  158 64% 52%;
-    --expense: 354 70% 54%;          /* slightly deeper red for light bg readability */
+    /* Money in and out: the success and destructive hues, dark enough for 12px text (4.5:1). */
+    --income:  170 90% 26%;
+    --expense: 354 72% 48%;
     --warning: 35 91% 50%;
     --info: 220 91% 55%;
 
@@ -77,9 +78,9 @@
     --zen-bar: 38 13% 70%;           /* #BDB6A9 neutral bar */
     --zen-track: 38 21% 91%;         /* #EDE9E2 */
     --zen-track-strong: 39 20% 88%;  /* #E6E1D8 */
-    --zen-positive: 142 76% 36%;     /* #16A34A */
+    --zen-positive: var(--income);
     --zen-caution: 26 90% 37%;       /* #B45309 */
-    --zen-negative: 0 72% 51%;       /* #DC2626 */
+    --zen-negative: var(--expense);
   }
 
   /* ── Dark mode (Toloshi) ───────────────────────────────────────────── */
@@ -130,9 +131,9 @@
     --sidebar-border: 240 6% 10%;
     --sidebar-ring: 220 91% 65%;
 
-    --success: 170 90% 32%;
-    --income:  158 64% 52%;
-    --expense: 0 91% 71%;
+    --success: 170 70% 42%;
+    --income:  170 60% 48%;
+    --expense: 354 90% 73%;
     --warning: 35 91% 60%;
     --info: 220 91% 65%;
 
@@ -147,9 +148,9 @@
     --zen-bar: 240 5% 34%;
     --zen-track: 240 6% 14%;
     --zen-track-strong: 240 6% 16%;
-    --zen-positive: 142 69% 58%;
+    --zen-positive: var(--income);
     --zen-caution: 38 92% 50%;
-    --zen-negative: 0 91% 71%;
+    --zen-negative: var(--expense);
   }
 }
 
