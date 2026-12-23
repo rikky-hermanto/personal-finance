@@ -220,17 +220,12 @@ Example: PF-153 adds a `subscriptions` table under `supabase/migrations/`.
 
 ### Use case 8 — Turn e2e on for a ticket
 
-E2E is off because `apps/frontend/playwright.config.ts` hard-codes `localhost:8080`, which would test your main stack instead of the slot. When you ask for e2e:
+Since PF-162 the default Playwright config runs the real UI against a fake API on its own port, so it can't touch your main stack or a slot. It is still off in the loop because CI already runs it. When you ask for e2e:
 
-1. Make the config read the slot URL (the default stays 8080 for you):
+1. In `.claude/loop.json` set `commands.e2e.when` to `"ui-or-api"`, and optionally `policy.e2eRequired` to `true`.
+2. If two slots may run it at the same time, give each its own port with `E2E_MOCKED_PORT` (the default is 8089).
 
-   ```ts
-   const baseURL = process.env.LOOP_BASE_URL ?? 'http://localhost:8080';
-   // use: { baseURL, … }   webServer: { url: baseURL, … }
-   ```
-
-2. In `.claude/loop.json` set `commands.e2e.when` to `"ui-or-api"`, and optionally `policy.e2eRequired` to `true`.
-3. Note that login is required since PF-S08, so specs that don't sign in will fail. The first run will show which ones.
+Never point the loop at the live suite: it needs the disposable stack, and only one of those can run at a time (`node scripts/e2e-live.mjs run`).
 
 Set `when` back to `"never"` to turn it off again.
 

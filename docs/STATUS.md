@@ -81,13 +81,13 @@ Development uses Supabase CLI (Postgres 17, API 54321, DB 54322, Studio 54323). 
 ## Current debt and verification limits
 
 - TypeScript strictness is disabled. Build runs `vite build`, not a standalone type check. Frontend `Transaction.id` is string while the .NET DTO is int; adapters must be considered before contract changes.
-- Backend/AI tests, frontend desk/macro unit tests and seven Playwright specs exist. Broad frontend component coverage and several Supabase integration tests remain absent/skipped. “No frontend tests” is obsolete.
+- Backend/AI tests and frontend unit tests exist. Since PF-162, Playwright has two suites: `e2e/mocked/` (the real UI on a fake API, in CI) and `e2e/live/` (full stack on a throwaway Supabase, nightly). Broad frontend component coverage remains absent (PF-038). “No frontend tests” is obsolete.
 - DashboardService and SpendingAnalysisService now have ILogger. Several legacy services/parsers still use global namespaces.
 - Standard upload catches can include exception text; middleware emits detail in DEBUG. Exception leakage is not fully eliminated.
 - Some PostgREST consumers request large ranges without paging while local `max_rows=1000`; Dashboard/Spending/Buckets page separately. Requested ranges alone do not establish complete large-dataset coverage.
 - Durable advisor memory and complete container environment wiring are unfinished. Per-user isolation now comes from the PF-S08 owner RLS policies, not the earlier permissive ones.
 - Historical PF-AI008 record: 41 advisor checks passed; full AI suite 193 passed / 1 pre-existing merchant-suggester PII failure; dependency conflicts recorded. PF-141 has a separate offline verification record. These are previous runs, not October 8 results. On 2026-12-20 the deferred advisor checks ran live: 4 of 5 scenarios passed and the full AI suite had 600 passing tests.
-- CI: `.github/workflows/ci.yml` (PF-142) runs the local gates on every push and PR to `main`; Playwright e2e is excluded.
+- CI: `.github/workflows/ci.yml` (PF-142) runs the local gates and the mocked e2e suite (PF-162) on every push and PR to `main`. `e2e-live.yml` runs the live journeys nightly and on demand; it does not block merges or deploys.
 - This sync inspected source, migrations, manifests, tests and plans. Shell execution was unavailable (process helper initialization failed; Node spawning returned EPERM), so no build/test/live checks or GitHub reconciliation ran today.
 
 ## Product Decisions
