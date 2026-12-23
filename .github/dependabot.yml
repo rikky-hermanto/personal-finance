@@ -15,6 +15,13 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     groups:
+      # vitest and @vitest/* pin each other to the exact version, so they must move together, in
+      # version updates and in security updates.
+      vitest:
+        patterns: [vitest, "@vitest/*", vite]
+      vitest-security:
+        applies-to: security-updates
+        patterns: [vitest, "@vitest/*", vite]
       npm-minor-patch:
         update-types: [minor, patch]
 
