@@ -190,15 +190,6 @@ public class CategoryRuleService : ICategoryRuleService
         return result.Models.Select(MapToDto).ToList();
     }
 
-    public async Task<CategoryRuleDto?> GetByIdAsync(int id)
-    {
-        var rule = await _supabase.From<CategoryRule>()
-            .Filter("user_id", Operator.Equals, _caller.UserId.ToString())
-            .Filter("id", Operator.Equals, id.ToString())
-            .Single();
-        return rule == null ? null : MapToDto(rule);
-    }
-
     public async Task<CategoryRuleDto> AddAsync(CategoryRuleDto ruleDto)
     {
         var rule = MapToEntity(ruleDto);

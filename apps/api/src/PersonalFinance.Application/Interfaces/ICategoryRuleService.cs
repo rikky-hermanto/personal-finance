@@ -8,7 +8,6 @@ public interface ICategoryRuleService
     Task<List<TransactionDto>> CategorizeBatchAsync(List<TransactionDto> transactions);
 
     Task<List<CategoryRuleDto>> GetAllAsync();
-    Task<CategoryRuleDto?> GetByIdAsync(int id);
     Task<CategoryRuleDto> AddAsync(CategoryRuleDto rule);
     Task<CategoryRuleDto?> UpdateAsync(int id, CategoryRuleDto rule);
     Task<bool> DeleteAsync(int id);

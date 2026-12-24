@@ -197,10 +197,4 @@ public static class BucketCalculator
 
         return new WaterfallResultDto(results, stoppedAt, results.Sum(r => r.Short));
     }
-
-    /// <summary>
-    /// Total liquid cash across every account, never a single account's slice — the emergency-fund
-    /// denominator must not shrink because the balance happens to be split across banks.
-    /// </summary>
-    public static decimal SumLiquid(IEnumerable<decimal> accountBalances) => accountBalances.Sum();
 }

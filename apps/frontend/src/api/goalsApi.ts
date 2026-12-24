@@ -45,10 +45,6 @@ export async function getGoals(params: { kind?: string; status: 'open' | 'closed
   return read(await authenticatedFetch(`${BASE}/api/goals?${q}`), 'Failed to fetch goals');
 }
 
-export async function getGoal(id: string): Promise<Goal> {
-  return read(await authenticatedFetch(`${BASE}/api/goals/${id}`), 'Failed to fetch goal');
-}
-
 export async function previewGoal(draft: GoalPreviewDraft): Promise<GoalPreview> {
   return read(await send(`${BASE}/api/goals/preview`, 'POST', draft), 'Failed to preview goal');
 }

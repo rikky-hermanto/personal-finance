@@ -1,54 +1,7 @@
-import React, { useEffect, useState } from 'react';
-import { CheckCircle2, XCircle, AlertCircle, RefreshCw, ExternalLink } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { XCircle, RefreshCw, ExternalLink } from 'lucide-react';
 import { getSystemHealth, mapHealthResponse, ServiceStatus, SERVICE_URLS } from '@/api/statusApi';
 import { cn } from '@/lib/utils';
-
-const ServiceCard = ({ service }: { service: ServiceStatus }) => {
-  return (
-    <div className="bg-card border rounded-xl p-6 shadow-sm hover:shadow-md transition-shadow flex items-center justify-between">
-      <div className="flex items-center gap-4">
-        <div className={cn(
-          "w-12 h-12 rounded-full flex items-center justify-center",
-          service.status === 'online' ? "bg-emerald-500/10 text-emerald-500" :
-          service.status === 'offline' ? "bg-rose-500/10 text-rose-500" :
-          "bg-amber-500/10 text-amber-500"
-        )}>
-          {service.status === 'online' ? (
-            <CheckCircle2 className="w-6 h-6" />
-          ) : service.status === 'offline' ? (
-            <XCircle className="w-6 h-6" />
-          ) : (
-            <AlertCircle className="w-6 h-6" />
-          )}
-        </div>
-        <div>
-          <h3 className="text-lg font-semibold text-foreground">{service.name}</h3>
-          <p className="text-sm text-muted-foreground">{service.message || 'Operational'}</p>
-        </div>
-      </div>
-      
-      <div className="text-right">
-        <div className={cn(
-          "px-3 py-1 rounded-full text-xs font-medium inline-flex items-center gap-1.5 mb-1",
-          service.status === 'online' ? "bg-emerald-500/10 text-emerald-500 border border-emerald-500/20" :
-          service.status === 'offline' ? "bg-rose-500/10 text-rose-500 border border-rose-500/20" :
-          "bg-amber-500/10 text-amber-500 border border-amber-500/20"
-        )}>
-          <span className={cn(
-            "w-2 h-2 rounded-full animate-pulse",
-            service.status === 'online' ? "bg-emerald-500" :
-            service.status === 'offline' ? "bg-rose-500" :
-            "bg-amber-500"
-          )} />
-          {service.status.charAt(0).toUpperCase() + service.status.slice(1)}
-        </div>
-        <p className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground/60">
-          Response: {service.duration}
-        </p>
-      </div>
-    </div>
-  );
-};
 
 export default function StatusPage() {
   const [services, setServices] = useState<ServiceStatus[]>([]);

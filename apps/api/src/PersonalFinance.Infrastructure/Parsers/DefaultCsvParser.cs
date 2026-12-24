@@ -189,21 +189,6 @@ public class DefaultCsvParser : IBankStatementParser
         return CsvAmountParser.Parse(amountString);
     }
 
-    private static decimal ParseDecimal(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-            return 0;
-
-        try
-        {
-            return ParseAmount(value);
-        }
-        catch
-        {
-            return 0;
-        }
-    }
-
     private static decimal? ParseNullableDecimal(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))

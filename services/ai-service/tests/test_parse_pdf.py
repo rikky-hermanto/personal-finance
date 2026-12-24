@@ -146,7 +146,6 @@ async def test_parse_pdf_llm_failure_returns_documented_code_not_exception_text(
 
 @pytest.mark.anyio
 async def test_parse_endpoint_llm_failure_is_sanitized():
-    from app.models import ParseRequest  # noqa: F401
     from app.services.llm_parser import LlmParseError
 
     mock_parser = AsyncMock(spec=LlmParser)

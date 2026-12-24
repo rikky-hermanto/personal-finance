@@ -9,9 +9,6 @@ public class InsightServiceTests
     private static Transaction Expense(string cat, decimal amount, DateTime date, string wallet = "BCA") =>
         new() { Type = "Expense", Category = cat, AmountIdr = amount, Date = date, AccountName = wallet, Description = $"Test {cat}" };
 
-    private static Transaction Income(string cat, decimal amount, DateTime date, string wallet = "BCA") =>
-        new() { Type = "Income", Category = cat, AmountIdr = amount, Date = date, AccountName = wallet, Description = $"Test income" };
-
     // ── statement_gap ──────────────────────────────────────────────────────
 
     [Fact]

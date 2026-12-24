@@ -22,7 +22,6 @@ namespace PersonalFinance.Tests.Desk;
 public sealed class DeskServicesTests : IAsyncLifetime
 {
     private const string Bearer = $"Bearer {TestCaller.Token}";
-    private const string NoRow = """{"code":"PGRST116","message":"no rows"}""";
     private static readonly Guid PositionId = Guid.Parse("d0000000-0000-0000-0000-000000000001");
     private static readonly Guid IssueId = Guid.Parse("d1000000-0000-0000-0000-000000000001");
     private static readonly Guid VersionId = Guid.Parse("d2000000-0000-0000-0000-000000000001");
@@ -43,8 +42,6 @@ public sealed class DeskServicesTests : IAsyncLifetime
     private DeskMandateService Mandates() => new(_client, new TestCaller(), NullLogger<DeskMandateService>.Instance);
 
     private static JsonElement Body(RecordedRequest request) => JsonDocument.Parse(request.Body).RootElement.Clone();
-
-    private static string One(object row) => JsonSerializer.Serialize(row);
 
     private static string Wib(int daysAgo) => DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7)).AddDays(-daysAgo).ToString("yyyy-MM-dd");
 

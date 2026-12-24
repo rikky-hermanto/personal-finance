@@ -2,9 +2,9 @@
 
 import pytest
 from decimal import Decimal
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock
 
-from app.models import ParseRequest, ParseResponse, TransactionResult
+from app.models import ParseRequest
 from app.services.llm_parser import LlmParser, LlmParseError, _build_system_prompt, SYSTEM_PROMPT
 from app.prompts.superbank_v1 import SYSTEM_PROMPT as SUPERBANK_PROMPT
 

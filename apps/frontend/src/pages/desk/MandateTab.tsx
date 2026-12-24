@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { DeskState, MandateParams } from '@/types/desk';
-import { fmtIDR, fmtPct } from '@/lib/desk/deskFormat';
+import { fmtIDR } from '@/lib/desk/deskFormat';
 import { useApproveMandate, useDeskMandateVersions, useMandatePresets, useSaveMandateDraft } from '@/hooks/useDeskState';
 import MandatePresetPicker from '@/components/desk/MandatePresetPicker';
 import { Button } from '@/components/ui/button';

@@ -57,9 +57,6 @@ const json = (r: Response) => {
   return r.json();
 };
 
-export const listArchetypes = (): Promise<object[]> =>
-  authenticatedFetch(`${BASE_URL}/archetypes`).then(json);
-
 export const listSetups = (): Promise<InvestmentSetupDto[]> =>
   authenticatedFetch(`${BASE_URL}/setups`).then(json);
 
@@ -69,13 +66,6 @@ export const getSetup = (id: string): Promise<{ setup: InvestmentSetupDto; holdi
 export const createSetup = (body: CreateSetupBody): Promise<InvestmentSetupDto> =>
   authenticatedFetch(`${BASE_URL}/setups`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  }).then(json);
-
-export const updateSetup = (id: string, body: CreateSetupBody): Promise<InvestmentSetupDto> =>
-  authenticatedFetch(`${BASE_URL}/setups/${id}`, {
-    method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   }).then(json);

@@ -1,4 +1,3 @@
-using MediatR;
 using PersonalFinance.Application.Dtos;
 using PersonalFinance.Domain.Entities;
 using static Supabase.Postgrest.Constants;
@@ -9,14 +8,12 @@ using PersonalFinance.Application.Interfaces;
 public class TransactionService : ITransactionService
 {
     private readonly Supabase.Client _supabase;
-    private readonly IMediator _mediator;
     private readonly ILogger<TransactionService> _logger;
     private readonly ICurrentUser _caller;
 
-    public TransactionService(Supabase.Client supabase, IMediator mediator, ILogger<TransactionService> logger, ICurrentUser caller)
+    public TransactionService(Supabase.Client supabase, ILogger<TransactionService> logger, ICurrentUser caller)
     {
         _supabase = supabase;
-        _mediator = mediator;
         _logger = logger;
         _caller = caller;
     }

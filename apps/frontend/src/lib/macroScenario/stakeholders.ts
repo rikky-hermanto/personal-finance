@@ -136,7 +136,7 @@ export function scoreStakeholders(
   instruments: InstrumentView[],
   portfolio: PortfolioAggregate,
 ): StakeholderRow[] {
-  const { i, target, debtRatio } = drivers;
+  const { i, debtRatio } = drivers;
   const { piGap, gap: outputGap, pi, npl, nim, realCredit, g, marginDelta, rEx, u, fxDebtHit,
     deficitActual, subsidyCost, interestBurden, debtNext, realWageFelt, underemp, rentBurden, rG } = state;
 

@@ -136,7 +136,7 @@ public class CategoryRuleServiceTests : IAsyncLifetime
         await Assert.ThrowsAsync<PostgrestException>(() => Service().CategorizeAsync("GROCERY", "Expense"));
     }
 
-    // ── GetAllAsync / GetByIdAsync ────────────────────────────────────────────
+    // ── GetAllAsync ────────────────────────────────────────────
 
     [Fact]
     public async Task GetAllAsync_ReturnsAllRulesOrderedByKeywordLength()
@@ -174,38 +174,6 @@ public class CategoryRuleServiceTests : IAsyncLifetime
 
         // Assert
         Assert.Equal("GROCERY", Assert.Single(result).Keyword);
-    }
-
-    [Fact]
-    public async Task GetByIdAsync_WithExistingId_ReturnsRule()
-    {
-        // Arrange
-        _fake.On("GET", "category_rules", Table(Row(1, "GROCERY", "Expense", "Food")));
-
-        // Act
-        var result = await Service().GetByIdAsync(1);
-
-        // Assert
-        // Reason: the skipped placeholder asserted Null for an existing id, which contradicts its own name
-        // ("ReturnsRule"); with the rule present, the lookup must return it.
-        Assert.NotNull(result);
-        Assert.Equal("GROCERY", result.Keyword);
-        var query = Query(Assert.Single(_fake.Requests));
-        Assert.Contains("id=eq.1", query);
-        Assert.Contains($"user_id=eq.{TestCaller.Id}", query);
-    }
-
-    [Fact]
-    public async Task GetByIdAsync_WithNonExistingId_ReturnsNull()
-    {
-        // Arrange
-        _fake.On("GET", "category_rules", Table(Row(1, "GROCERY", "Expense", "Food")));
-
-        // Act
-        var result = await Service().GetByIdAsync(999);
-
-        // Assert
-        Assert.Null(result);
     }
 
     // ── MediatR-delegating methods (no client) ────────────────────────────────

@@ -66,7 +66,7 @@ public sealed class TransactionsControllerTests : IAsyncLifetime
     {
         var controller = new TransactionsController(
             NullLogger<TransactionsController>.Instance, _import.Object, _identifier.Object, _transactions.Object,
-            Mock.Of<ICategoryRuleService>(), _dashboard.Object, _llm.Object, _mediator.Object, _storage.Object,
+            _dashboard.Object, _llm.Object, _mediator.Object, _storage.Object,
             _pipeline.Object, _client, new TestCaller(), _mutations.Object, _search.Object,
             new ConfigurationBuilder().AddInMemoryCollection(_settings).Build(),
             new UploadFileValidator(NullLogger<UploadFileValidator>.Instance), Options.Create(new UploadOptions()));

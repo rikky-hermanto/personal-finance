@@ -24,7 +24,7 @@ public sealed class TransactionServiceTests
     {
         var fake = await FakePostgrest.StartAsync();
         var client = await fake.CreateClientAsync();
-        return (fake, new TransactionService(client, Mock.Of<IMediator>(), NullLogger<TransactionService>.Instance, new TestCaller()));
+        return (fake, new TransactionService(client, NullLogger<TransactionService>.Instance, new TestCaller()));
     }
 
     private static TransactionDto Incoming(DateTime date, decimal amount, string description, decimal? statementBalance = null) => new()

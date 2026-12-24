@@ -33,7 +33,7 @@ const paths = {
 
 // Which module a file counts toward, by substring of its path under src/ (case-sensitive). To add a
 // module, add one entry here. The first entry that matches wins, so the order settles files that
-// match two: JourneyRecalcOnTransactionHandler is Journey, DeskBrokerAccount is Investment & Desk.
+// match two: JourneyRecalcOnTransactionsSubmittedHandler is Journey, DeskBrokerAccount is Investment & Desk.
 // `order` is only the row order in the report. Files that match nothing count as Platform, and the
 // whole AI service is its own row.
 const MODULES = [

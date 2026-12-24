@@ -22,7 +22,6 @@ from app.services.aggregator import AggregationService
 from app.services.embedder import EmbeddingService, EmbedItem
 from app.services.retriever import RetrievalService
 from app.services.vocabulary import CategoryVocabulary
-from tests.conftest import make_owner_conn
 
 OWNER_A = uuid.UUID("11111111-1111-1111-1111-111111111111")
 OWNER_B = uuid.UUID("22222222-2222-2222-2222-222222222222")

@@ -30,9 +30,3 @@ export async function getNetWorthHistory(from?: string, to?: string): Promise<Ne
   if (!res.ok) throw new Error('Failed to fetch net worth history');
   return res.json();
 }
-
-export async function getAllocationByClass(): Promise<Record<string, number>> {
-  const res = await authenticatedFetch(`${BASE}/api/networth/allocation`);
-  if (!res.ok) throw new Error('Failed to fetch allocation');
-  return res.json();
-}

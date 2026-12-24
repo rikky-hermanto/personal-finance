@@ -1,7 +1,6 @@
 import json
 import logging
 import math
-from decimal import Decimal
 
 from app.models import CategorizeRequest, CategorizeResponse
 from app.providers.base import LlmProvider

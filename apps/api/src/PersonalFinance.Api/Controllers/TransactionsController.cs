@@ -25,7 +25,6 @@ public class TransactionsController : ControllerBase
     private readonly IStatementImportService _statementImportService;
     private readonly IBankIdentifier _bankIdentifier;
     private readonly ITransactionService _transactionService;
-    private readonly ICategoryRuleService _categoryRuleService;
     private readonly IDashboardService _dashboardService;
     private readonly ILlmExtractionClient _llmClient;
     private readonly IMediator _mediator;
@@ -44,7 +43,6 @@ public class TransactionsController : ControllerBase
         IStatementImportService statementImportService,
         IBankIdentifier bankIdentifier,
         ITransactionService transactionService,
-        ICategoryRuleService categoryRuleService,
         IDashboardService dashboardService,
         ILlmExtractionClient llmClient,
         IMediator mediator,
@@ -62,7 +60,6 @@ public class TransactionsController : ControllerBase
         _statementImportService = statementImportService;
         _bankIdentifier = bankIdentifier;
         _transactionService = transactionService;
-        _categoryRuleService = categoryRuleService;
         _dashboardService = dashboardService;
         _llmClient = llmClient;
         _mediator = mediator;

@@ -121,8 +121,6 @@ async def test_gemini_provider_normalizes_embed_documents():
 @pytest.mark.asyncio
 async def test_gemini_provider_embed_query_uses_retrieval_query_task_type():
     """embed_query must pass task_type=RETRIEVAL_QUERY (asymmetric embedding)."""
-    from google.genai import types as gtypes
-
     mock_embedding = MagicMock()
     mock_embedding.values = [1.0, 0.0]
 
