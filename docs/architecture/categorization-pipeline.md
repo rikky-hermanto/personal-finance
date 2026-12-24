@@ -1,12 +1,12 @@
 # Categorization — Actual Call Paths
 
-> **Code reviewed:** 2026-10-08. Reference for debugging import and category decisions. A service's existence does not establish that every upload invokes it.
+> **Code reviewed:** 2026-12-24. Reference for debugging import and category decisions. A service's existence does not establish that every upload invokes it.
 
 ## Standard upload and preview Suggest
 
 The normal browser uses POST /api/transactions/upload-preview. The controller selects a parser (or image extraction), resolves account IDs and tags duplicates. BCA CSV, standard CSV and LLM PDF parsers call CategoryRuleService.CategorizeBatchAsync. NeoBank and image extraction do not call the complete TransactionPipelineService. Source category values may already be present.
 
-In the preview, optional bulk Suggest calls POST /api/transactions/categorize-preview → CategorizePreviewCommand → ILlmSuggestionClient → Python /suggest-categories. It does not call /categorize, /categorize-agent or Jev. Submit saves explicit preview rules through EnsureCategoryRulesAsync, resolves accounts and persists nonduplicates.
+In the preview, optional bulk Suggest calls POST /api/transactions/categorize-preview → CategorizePreviewCommand → ILlmSuggestionClient → Python /suggest-categories. It does not call /categorize, /categorize-agent or Jev. Submit resolves accounts, then calls the `submit_cashflow_import` SQL function, which saves explicit preview rules and account aliases and stores nonduplicates.
 
 ## Deterministic service order
 
@@ -22,7 +22,7 @@ No measured universal cache/rule/LLM resolution percentages are established by t
 
 ## Full pipeline (implemented, limited caller)
 
-TransactionPipelineService.ProcessAsync is registered, but the only reviewed call site is the CSV branch of experimental upload-preview-new. It normalizes dates/amounts/currency, rejects invalid rows, applies AI fallback to rows unresolved by parser-level categorization, and filters duplicates. The standard wizard does not call this service.
+TransactionPipelineService.ProcessAsync is registered, but the only reviewed call site is the CSV branch of experimental upload-preview-new, which the route allowlist answers with 404. It normalizes dates/amounts/currency, rejects invalid rows, applies AI fallback to rows unresolved by parser-level categorization, and filters duplicates. The standard wizard does not call this service.
 
 AI fallback first calls merchant batch suggestions, applying high-confidence results and creating rules. It then calls /categorize sequentially for remaining Uncategorized rows. Legacy per-row output may be applied below 0.85; that threshold gates rule creation, not acceptance of every category. Consumer category/confidence validation and rule_seed_allowed are separate guards.
 
@@ -43,7 +43,7 @@ A versioned evaluator with 100 held-out cases plus 20 tuning cases is implemente
 
 ## Separate agent path
 
-POST /categorize-agent runs smolagents using search_category_rules, find_similar_transactions and list_all_categories. It exposes reasoning/tool-call information for demos/debugging and does not replace either preview Suggest or residual /categorize. Its learning plan records partial live smoke coverage; no performance/accuracy superiority is established here.
+POST /categorize-agent runs smolagents using search_category_rules, find_similar_transactions and list_all_categories. It exposes reasoning/tool-call information for demos/debugging and does not replace either preview Suggest or residual /categorize. Its smoke test passed 5/5 on real data on 2026-12-20, without exercising rule matching (`category_rules` was empty); no accuracy advantage is established here.
 
 ## Source and verification references
 
@@ -55,4 +55,4 @@ POST /categorize-agent runs smolagents using search_category_rules, find_similar
 - [Categorization factory](../../services/ai-service/app/services/categorization_factory.py), [Jev backend](../../services/ai-service/app/services/jev_categorizer.py)
 - [PF-141 plan](../../plans/ready-to-review/PF-141-jev-categorizer-todo.md), [service README](../../services/ai-service/README.md), [current status](../STATUS.md)
 
-Mock/pure tests exist for deterministic layers, suggestion/residual clients and Jev boundaries. Historical integration skips and live-evaluation gaps remain; no new runtime test was performed by this documentation sync.
+Mock/pure tests exist for deterministic layers, suggestion/residual clients and Jev boundaries. CategoryRuleService runs on the FakePostgrest harness and no test is skipped. The live Jev evaluation is still open.

@@ -1,6 +1,6 @@
 # PF-AI006 — Advanced RAG Patterns: Hybrid Search, Sentence-Window, Auto-Merging (Versi Belajar)
 
-> ⚠️ **RE-SCOPE (2026-07-23): tiket ini sekarang cuma mencakup Hybrid Search (Masalah 1).** Sentence-window (Masalah 2) dan auto-merging (Masalah 3) dipindah ke [PF-AI006-PART2](../../backlog/learning/PF-AI006-PART2-sentence-window-automerging-todo.md) — deferred, karena butuh data source baru (teks naratif statement PDF) untuk usecase yang belum jadi kebutuhan produk. Bagian-bagian tentang dua teknik itu di bawah tetap dipertahankan sebagai materi belajar.
+> ⚠️ **RE-SCOPE (2026-07-23): tiket ini sekarang cuma mencakup Hybrid Search (Masalah 1).** Sentence-window (Masalah 2) dan auto-merging (Masalah 3) dipindah ke [PF-AI006-PART2](../../cancelled/learning/PF-AI006-PART2-sentence-window-automerging-todo.md) — deferred, karena butuh data source baru (teks naratif statement PDF) untuk usecase yang belum jadi kebutuhan produk. Bagian-bagian tentang dua teknik itu di bawah tetap dipertahankan sebagai materi belajar.
 
 > **Ini bukan plan baru.** Ini adalah tulisan ulang dari [PF-AI006-advanced-rag-patterns-todo.md](PF-AI006-advanced-rag-patterns-todo.md), disusun ulang supaya urutannya mengikuti cara otak belajar hal baru — bukan urutan implementasi. Semua fakta, angka, kode, dan jebakan yang disebutkan di sini diambil apa adanya dari file asli. File asli tetap jadi rujukan resmi untuk TODO steps, acceptance criteria, dan quiz — dokumen ini cuma versi "supaya nyantol dulu di kepala."
 >

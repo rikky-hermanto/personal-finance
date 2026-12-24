@@ -20,7 +20,7 @@ remain useful references, not a claim that every rule has automated CI enforceme
 | TEST-01 | Cover changed public behavior in services, handlers, validators, parsers, and endpoints with meaningful tests. |
 | TEST-02 | C# tests use MethodName_Condition_ExpectedResult. |
 | TEST-03 | Isolate tests with mocks/pure logic or a real configured integration harness; never reintroduce EF InMemoryDatabase. |
-| TEST-04 | Do not add empty scaffold tests; report existing skipped integration tests accurately. |
+| TEST-04 | Do not add empty scaffold tests; do not add skipped tests (none exist today). |
 | ERR-01 | Do not return raw exception messages/stack traces to clients; log diagnostic details and preserve correlation behavior. |
 | ERR-02 | Business logic needs appropriate structured logging through existing logging boundaries. |
 | ERR-03 | Preserve middleware mappings for validation, missing resources, unsupported input, invalid data, and unexpected failure; verify actual mappings before changing them. |

@@ -1,7 +1,7 @@
 # PF-118 — Dashboard Current Balance: inline strip + per-account popover
 
 > **GitHub Issue:** (create on save)
-> **Status:** To Do
+> **Status:** Done
 > **Started:** 2026-05-21
 
 ## Objective

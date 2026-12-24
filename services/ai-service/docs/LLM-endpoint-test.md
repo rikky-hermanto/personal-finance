@@ -55,7 +55,7 @@ Create `services/ai-service/.env`:
 # Gemini (primary — used in production pipeline)
 AI_PROVIDER=gemini
 GEMINI_API_KEY=your-gemini-key-here
-AI_MODEL=gemini-2.5-flash
+AI_MODEL=gemini-3.5-flash-lite
 
 # Anthropic (alternate)
 # AI_PROVIDER=anthropic
@@ -73,7 +73,7 @@ cd services/ai-service
 Expected startup log:
 
 ```json
-{"level":"INFO","logger":"app.main","msg":"AI service starting up | provider=gemini | model=gemini-2.5-flash"}
+{"level":"INFO","logger":"app.main","msg":"AI service starting up | provider=gemini | model=gemini-3.5-flash-lite"}
 ```
 
 ### Step 3 — Health check
@@ -451,8 +451,9 @@ No code changes needed. Edit `.env` and restart:
 
 | Provider | `.env` settings |
 |----------|----------------|
-| Gemini (primary) | `AI_PROVIDER=gemini`, `GEMINI_API_KEY=...`, `AI_MODEL=gemini-2.5-flash` |
+| Gemini (primary) | `AI_PROVIDER=gemini`, `GEMINI_API_KEY=...`, `AI_MODEL=gemini-3.5-flash-lite` |
 | Anthropic (alternate) | `AI_PROVIDER=anthropic`, `ANTHROPIC_API_KEY=...`, `AI_MODEL=claude-sonnet-4-6` |
+| Other vendors | See [Plug and play an LLM vendor](../app/providers/README.md) |
 
 
 ---

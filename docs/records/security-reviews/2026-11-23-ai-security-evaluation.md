@@ -1,6 +1,6 @@
 # AI security evaluation — 2026-11-23
 
-> **Fixed in PF-157 on 2026-11-23** — see [the plan](../../../plans/backlog/PF-157-fix-ai-security-evaluation-gaps-todo.md). Closed there: findings 2, 3, 4, 5 (the zod and lockfile part; the `<1.0` pins stay accepted), 7, 8, 9 (workflow pins; compose images and the root container are PF-148) and 10. Owned elsewhere: finding 1 (PF-156, PR #130) and finding 6 (PF-149).
+> **Fixed in PF-157 on 2026-11-23** — see [the plan](../../../plans/in-progress/PF-157-fix-ai-security-evaluation-gaps-todo.md). Closed there: findings 2, 3, 4, 5 (the zod and lockfile part; the `<1.0` pins stay accepted), 7, 8, 9 (workflow pins; compose images and the root container are PF-148) and 10. Owned elsewhere: finding 1 (PF-156, PR #130) and finding 6 (PF-149).
 
 > Scope: the AI service (`services/ai-service`), the .NET proxy that fronts it, the chat UI, the database policies the AI path relies on, and the CI/deploy workflows. Framed on five areas: prompt injection, tool sandboxing, data privacy, bias and toxicity, and red-team testing.
 > Method: static review of the code on `main` (commit `b03c742b`), plus checks that were run, not assumed. A live LLM red-team was not run (it needs provider quota), and the deployed Cloud Run service was not tested because deploy is not enabled yet.

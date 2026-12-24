@@ -1,7 +1,7 @@
 # PF-055 — URL Routing Migration (activeView → react-router)
 
 > **GitHub Issue:** [#78](https://github.com/rikky-hermanto/personal-finance/issues/78)
-> **Status:** TODO
+> **Status:** Done
 > **Feeds into:** PF-056 (Cashflow workspace shell)
 
 ## Objective

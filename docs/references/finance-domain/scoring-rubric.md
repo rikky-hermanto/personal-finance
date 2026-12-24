@@ -24,7 +24,7 @@ Indonesian middle-class context (Jakarta cost-of-living baseline, 2026).
 | `liquid_savings_ratio` | cover at least 2.1 months | 3 months |
 | `manageable_dti` | debt payments at most 29.6% of income | 20% |
 | `savings_rate` | savings rate at least 9% | 15% |
-| `passive_income_coverage` (not scored yet; derived from 0%→0, 50%→100) | 35% of monthly expenses | 50% |
+| `passive_income` (not scored yet; derived from 0%→0, 50%→100) | 35% of monthly expenses | 50% |
 
 ## Spending vs saving
 
@@ -53,7 +53,7 @@ dividends. This is revisited when transfer detection exists.
   /─────────────\
  /     L2        \ Defense — cushion and protection
 /─────────────────\
-       L1          Cashflow — the foundation: income > expenses
+       L1          Foundations — income > expenses
 ───────────────────
 ```
 
@@ -61,7 +61,7 @@ dividends. This is revisited when transfer detection exists.
 
 ## Indicators
 
-### L1 — Cashflow (Foundation)
+### L1 — Foundations (Cashflow)
 
 #### 1. `spend_lt_income` — Spend Less Than Income (3-month rolling average)
 
@@ -162,7 +162,7 @@ dividends. This is revisited when transfer detection exists.
 
 ### L4 — Freedom (Financial Independence)
 
-#### 8. `passive_income_coverage` — Passive Income Coverage
+#### 8. `passive_income` — Passive Income Coverage
 
 | Coverage (passive / total expense) | Score |
 |------------------------------------|-------|
@@ -206,16 +206,16 @@ is live and all live indicators score ≥ 70.
 
 ## Indicators Excluded from MVP
 
-These 4 indicators are defined in the rubric but not scored in MVP due to missing data sources:
+These 4 indicators are defined in the rubric but not scored yet due to missing data sources:
 
 | Code | Reason | Phase |
 |------|---------|-------|
 | `pay_bills_on_time` | No bill due-date tracking | Phase 4 |
 | `appropriate_insurance` | No insurance module | Phase 4 |
 | `prime_credit` | No credit bureau integration | Phase 4 |
-| `passive_income_coverage` | No dividend/yield tracker | Phase 4 |
+| `passive_income` | No dividend/yield tracker | Phase 4 |
 
-They will appear in the pyramid with `status: "no_data"` and a "Request this feature" CTA. **Honest > fake-scored.**
+They will appear in the pyramid with `status: "no_data"` and a "Coming soon" label. **Honest > fake-scored.**
 
 ---
 
@@ -223,10 +223,10 @@ They will appear in the pyramid with `status: "no_data"` and a "Request this fea
 
 | Code | Trigger | Display Name |
 |------|---------|--------------|
-| `positive_cashflow_3mo` | 3 consecutive months `spend_lt_income ≥ 70` | "Positive Cashflow Streak" |
+| `positive_cashflow_3mo` | `spend_lt_income ≥ 70` on the 3-month average (consecutive months are not checked) | "Positive Cashflow Streak" |
 | `emergency_ready` | `liquid_savings_ratio = 100` (3 months coverage) | "Emergency Ready" |
 | `debt_free` | `manageable_dti` evaluated and = 100 (payments at most 20% of income, with debts recorded or none confirmed) | "Light Footprint" |
-| `consistent_investor` | `savings_rate ≥ 70` for 3 consecutive months | "Steady Builder" |
+| `consistent_investor` | `savings_rate ≥ 70` on the 3-month average (consecutive months are not checked) | "Steady Builder" |
 | `graduated_l1` | All live L1 indicators ≥ 70 | "Level 1 Cleared" |
 | `graduated_l2` | All live L2 indicators ≥ 70 | "Level 2 Cleared" |
 | `graduated_l3` | All live L3 indicators ≥ 70 | "Level 3 Cleared" |

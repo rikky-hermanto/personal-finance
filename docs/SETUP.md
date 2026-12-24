@@ -1,6 +1,6 @@
 # Personal Finance — Setup Guide
 
-> Reviewed against package scripts, Dockerfiles, Compose and Supabase configuration on 2026-10-08. Commands below describe the configured development path; startup was not run during this documentation sync.
+> Reviewed against package scripts, Dockerfiles, Compose and Supabase configuration on 2026-12-24. Commands below describe the configured development path; startup was not run for this review.
 
 ## Prerequisites
 
@@ -8,7 +8,7 @@
 - .NET 10 SDK for the API.
 - Python >=3.11.9 (the AI Dockerfile uses 3.12).
 - Supabase CLI provided by the root npm dependency; use `npx supabase` from the repository root.
-- A configured Gemini or Anthropic key for generative AI; embedding configuration is independent.
+- A key for the configured AI vendor (Gemini by default); embedding configuration is independent.
 
 ## Install and configure
 
@@ -40,15 +40,19 @@ Configure the following locally without copying credentials into documentation o
 
 | Consumer | Settings |
 |---|---|
-| .NET API | `Supabase:Url`, `Supabase:AnonKey`, `Supabase:ServiceRoleKey`; `AiService:BaseUrl`; `ConnectionStrings:Default` for the health probe |
+| .NET API | `Supabase:Url`, `Supabase:AnonKey`, `Supabase:ServiceRoleKey`; `CashflowPilot:Enabled` and `CashflowPilot:CheckedMutationsEnabled` (with the first off, every `/api` route returns 404); `AiService:BaseUrl` and `AiService:InternalApiKey`; `ConnectionStrings:Default` for the health probe |
+| AI service access | `CASHFLOW_PILOT_ENABLED`, `INTERNAL_API_KEY` (same value as the API's) |
+| AI chat and agents (off by default) | `AiChat:Enabled`, `AiChat:AgentsEnabled`, `AiChat:OwnerSigningSecret`; `AI_CHAT_ENABLED`, `AI_AGENTS_ENABLED`, `OWNER_SIGNING_SECRET`; `VITE_AI_CHAT_ENABLED`. Order and rules: [runbook](operations/runbooks/pf-s08-cashflow-pilot.md#pf-s15-ai-chat-with-owner-scoped-data) |
 | Frontend | `VITE_API_URL`, `VITE_AI_SERVICE_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` |
-| AI generation | `AI_PROVIDER=gemini|anthropic`, matching API key, matching `AI_MODEL` |
+| AI generation | `AI_PROVIDER` (`gemini`, `anthropic`, `openai`, `deepseek`, `dashscope`, `groq`, `openai_compatible` or `litellm`), matching API key, matching `AI_MODEL` |
 | AI embeddings | `EMBEDDING_PROVIDER=gemini|openai` (default Gemini), matching key, optional `EMBEDDING_MODEL`, `DATABASE_URL` |
 | LangGraph tools | `NET_API_BASE_URL` (default `http://localhost:7208`) |
 | Tracing | OTEL endpoint/service name; optional Langfuse host/public/secret keys |
 | Residual categorization | `CATEGORIZATION_BACKEND=llm` by default; Jev requires separate key, pinned model and calibrated threshold after evaluation |
 
-Obtain local Supabase keys from `npx supabase status` after startup; keep service-role/secret keys server-side. The frontend Supabase module throws when its URL or anon key is missing. The frontend example currently uses HTTPS 7209 for the API; use the protocol/port of your selected API launch profile (HTTP 7208 is used below).
+Obtain local Supabase keys from `npx supabase status` after startup; keep service-role/secret keys server-side. The frontend Supabase module throws when its URL or anon key is missing. Keep `VITE_API_URL` at `http://localhost:7208`: `npm start` serves no HTTPS port.
+
+The app needs a signed-in user and has no signup screen. Create the first user in Supabase Studio (Authentication, then Users) with a password of at least 12 characters.
 
 ## Start local development
 
@@ -90,7 +94,7 @@ services/ai-service/.venv/Scripts/python.exe -m uvicorn app.main:app --reload --
 | API | http://localhost:7208; launch profiles also configure HTTPS 7209 |
 | API health | http://localhost:7208/health |
 | Development OpenAPI | http://localhost:7208/openapi/v1.json |
-| FastAPI health / docs | http://localhost:8000/health and http://localhost:8000/docs |
+| FastAPI health | http://localhost:8000/health (`/docs` returns 404) |
 | Supabase API / PostgREST | http://127.0.0.1:54321 |
 | Supabase database | 127.0.0.1:54322, database postgres |
 | Supabase Studio | http://127.0.0.1:54323 |
@@ -118,9 +122,9 @@ Embedding storage is `vector(1536)`. Changing embedding provider/model requires 
 
 ## Docker-only boundary
 
-Dockerfiles exist for all three applications, but `docker compose up --build` is not a verified complete Supabase deployment. Current Compose does not inject the API Supabase settings, AI `DATABASE_URL`/`NET_API_BASE_URL`/embedding/Langfuse/Jev settings, or frontend Supabase/AI build variables. Inside a container, localhost points to that container. Frontend Vite values must be set at build time. The AI Dockerfile also installs the package before copying its app sources; verify packaged dependencies and runtime imports when preparing deployment.
+Dockerfiles exist for all three applications, but `docker compose up --build` is not a verified complete Supabase deployment. Current Compose does not inject the API Supabase settings, AI `DATABASE_URL`/`NET_API_BASE_URL`/embedding/Langfuse/Jev settings, or frontend Supabase/AI build variables. Inside a container, localhost points to that container. Frontend Vite values must be set at build time.
 
-Use the host development path above. Container deployment hardening remains separate work; no configuration changes were made by this documentation sync.
+Use the host development path above. Container deployment is separate work (PF-156).
 
 ## Stop and verify
 
@@ -131,7 +135,7 @@ docker compose stop
 npx supabase stop
 ```
 
-For a smoke check, open Journey, import a sanitized supported statement through Cashflow → Upload, review and submit, then check Transactions. Transaction chat requires embeddings plus a working generative provider; FastAPI `/health` only returns liveness and does not verify those dependencies.
+For a smoke check, open Journey, import a sanitized supported statement through Cashflow → Upload, review and submit, then check Transactions. Transaction chat requires the chat flags, embeddings and a working generative provider; FastAPI `/health` only returns liveness and does not verify those dependencies.
 
 ## Local checks
 
@@ -139,13 +143,12 @@ For a smoke check, open Journey, import a sanitized supported statement through 
 # Repository root
 npm run lint
 npm run build
-npm --prefix apps/frontend run test:desk
-npm --prefix apps/frontend run test:macro
+npm --prefix apps/frontend run test:coverage
 dotnet test apps/api/PersonalFinance.slnx
 # Run from services/ai-service, with external provider calls mocked
 .venv/Scripts/python.exe -m pytest
 ```
 
-Frontend build is Vite bundling, not a standalone TypeScript check. `npm run e2e` from root runs the mocked Playwright suite and needs no services. `node scripts/e2e-live.mjs run` builds a disposable stack (Docker, ports 554xx), runs the live journeys and removes it. Inspect skipped integration tests and evaluation budgets before claiming functional coverage or running live LLM evaluations.
+Frontend build is Vite bundling, not a TypeScript check; from `apps/frontend`, run `npx tsc --noEmit -p tsconfig.app.json` and `-p tsconfig.node.json`. `npm run e2e` from root runs the mocked Playwright suite and needs no services. `node scripts/e2e-live.mjs run` builds a disposable stack (Docker, ports 554xx), runs the live journeys and removes it. Check the evaluation budgets before running live LLM evaluations.
 
 See [current status](STATUS.md), [architecture](architecture/architecture-diagram.md) and [AI service configuration](../services/ai-service/README.md).

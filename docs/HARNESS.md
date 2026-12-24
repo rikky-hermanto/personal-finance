@@ -1,17 +1,17 @@
 # AI harness: where we stand
 
-The AI coding setup of this project, checked on 2026-12-22. The fixes from that check are ticket PF-161 on the [board](../plans/BOARD.md). They are applied except for the owner's steps: deciding which unused skills to hide, and comparing three real tasks.
+The AI coding setup of this project, checked on 2026-12-22. The fixes from that check are ticket PF-164 on the [board](../plans/BOARD.md) (PF-161 in commits and backups before 2026-12-24). They are applied except for the owner's steps: deciding which unused skills to hide, and comparing three real tasks.
 
 ## Position
 
-For a solo developer, the number of layers is enough. What was missing is reliability: guards that actually hold, and checks that are actually complete. PF-161 addressed both. Until real tasks confirm it, we don't add agents or personas, a memory server, a new eval platform or a more autonomous loop.
+For a solo developer, the number of layers is enough. What was missing is reliability: guards that actually hold, and checks that are actually complete. PF-164 addressed both. Until real tasks confirm it, we don't add agents or personas, a memory server, a new eval platform or a more autonomous loop.
 
 ## Layers
 
 | Layer | State | Built into Claude Code | What we added |
 |---|---|---|---|
 | Scaffolding | In use | CLAUDE.md, rules, skills, auto memory, worktrees | [Job map](../ai/MAP.md), plan folders with a generated board, [CI](../.github/workflows/ci.yml) |
-| Agent harness | In use | Agent loop, permissions, hooks, plan mode | [`Bash(*)` with 7 deny and 24 ask rules](../.claude/settings.json), a board sync hook, three notification and logging hooks, 18 project and 20 personal skills |
+| Agent harness | In use | Agent loop, permissions, hooks, plan mode | [`Bash(*)` with 7 deny and 24 ask rules](../.claude/settings.json), a board sync hook, three notification and logging hooks, 19 project and 20 personal skills |
 | Eval harness, coding setup | Partial | `claude plugin eval` | The loop verifier (2 saved passing verdicts), [13 probes from 5 November](../ai/audits/2026-11-05-eval/probes.py), repaired to find the installed Claude but not rerun yet, 1 Codex eval case |
 | Eval harness, product AI | In use | Nothing | [Datasets, graders and budgets](../services/ai-service/evals/README.md); CI runs only the offline injection gate, through pytest |
 | Orchestration | Partial | Subagents, workflows, worktrees | [Loop engine](../.claude/loop.json) made of 7 personal skills (recent tickets were run by hand, the last started on 27 November; the last entry in its metrics is from 26 October), two Claude GitHub workflows |
@@ -26,10 +26,10 @@ These are the application's tests, not an eval harness.
 
 | Check | Size | Can an agent trust a pass? |
 |---|---|---|
-| `dotnet test` | 105 test files | Yes |
+| `dotnet test` | 110 test files | Yes |
 | `pytest` | 49 test files, LLM calls mocked | Yes |
 | Lint and type check | ESLint, two tsconfig files | Yes, with `-p tsconfig.app.json` and `-p tsconfig.node.json`. Plain `tsc --noEmit` checks nothing here |
-| Vitest | 14 test files | Yes: the loop, `ci-check` and CI all run every file |
+| Vitest | 22 test files | Yes: the loop, `ci-check` and CI all run every file |
 | Playwright | 82 mocked tests on a fake API (in CI), 8 live journeys (nightly) | Yes. 9 mocked tests are marked fixme for known app bugs |
 
 ## Weak points found, in the order we fixed them
@@ -58,11 +58,11 @@ These are the application's tests, not an eval harness.
 
 | Set | Total | Called at least once | Never called |
 |---|---|---|---|
-| Project | 19 | `execute` (10), `mentor` (6), `plan` (6), `docker-up` (4), and `ci-check`, `cio`, `compliance`, `consult` once each | 11. One was retired in PF-161: `add-endpoint` (it built Entity Framework code, which the project removed) |
+| Project | 19 | `execute` (10), `mentor` (6), `plan` (6), `docker-up` (4), and `ci-check`, `cio`, `compliance`, `consult` once each | 11. One was retired in PF-164: `add-endpoint` (it built Entity Framework code, which the project removed) |
 | Personal | 20 | 9 | 11, including all seven loop skills |
 
 The counts come from local session transcripts, which are deleted after about a month. They miss skills read as plain files (the UI theme, for example) and anything run from Codex. The loop's scripts are used although its skills were not called: the plan skill runs the board script, and hand runs record their status through the run script.
 
 ## Keeping this current
 
-Check again after the PF-161 task comparison, and whenever a skill, hook or permission rule is added. Sources: `.claude/settings.json`, `.claude/skills/`, `.claude/loop.json`, `.github/workflows/ci.yml`, `.loop/metrics.jsonl`, and the earlier notes in [ai/audits/](../ai/audits/).
+Check again after the PF-164 task comparison, and whenever a skill, hook or permission rule is added. Sources: `.claude/settings.json`, `.claude/skills/`, `.claude/loop.json`, `.github/workflows/ci.yml`, `.loop/metrics.jsonl`, and the earlier notes in [ai/audits/](../ai/audits/).

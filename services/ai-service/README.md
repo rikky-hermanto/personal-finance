@@ -92,7 +92,7 @@ By default it uses the same model as everything else (`CATEGORIZATION_BACKEND=ll
 ### Categorize with an agent
 
 A step-by-step version that shows its reasoning. It may look up your rules, find similar past
-transactions and list your categories, in at most three steps. It is slower and costs more than
+transactions and list your categories, in at most four steps. It is slower and costs more than
 `/categorize`, and exists for debugging hard cases and for demos.
 
 ## Chat with your data

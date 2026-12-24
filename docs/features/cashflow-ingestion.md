@@ -1,6 +1,6 @@
 # Cashflow Ingestion — Bank Statement Parser
 
-> **Code reviewed:** 2026-10-08. Implemented call paths are distinguished from the experimental pipeline; runtime checks were not rerun.
+> **Code reviewed:** 2026-12-24. Implemented call paths are distinguished from the experimental pipeline; runtime checks were not rerun.
 
 The cashflow module combines registered BCA/NeoBank/Superbank signatures, standard CSV mapping and generic AI extraction. A dedicated Wise+FX CSV parser remains absent. This doc covers the parsing strategy, bank detection, validation pipeline, categorization, and the master schema that all sources converge to.
 
@@ -43,7 +43,7 @@ Standard upload-preview
       → user review/edit → submit nonduplicates + file hash/alias
       → background embedding enrichment + transaction INSERT realtime notification
 
-Experimental upload-preview-new
+Experimental upload-preview-new (closed: the route allowlist returns 404)
   ├─ CSV → Storage roundtrip → parser → TransactionPipelineService → preview
   └─ PDF/image → Storage → 202 processing_id → no completing worker yet
 ```
@@ -103,7 +103,7 @@ Each `IBankSignature` implementation declares:
 
 ## Validation Pipeline
 
-`ITransactionPipelineService.ProcessAsync()` is implemented but only called by the CSV branch of experimental `upload-preview-new`. Standard `upload-preview` does not call it. The service implements these stages after parser-level categorization:
+`ITransactionPipelineService.ProcessAsync()` is implemented but only called by the CSV branch of experimental `upload-preview-new`, which the route allowlist closes, so it does not run today. Standard `upload-preview` does not call it. The service implements these stages after parser-level categorization:
 
 | Stage | What it does |
 |-------|-------------|
@@ -139,7 +139,7 @@ After standard parsing (or the experimental CSV pipeline), the controller calls 
 1. **Alias cache** — `WalletAccountAlias` table hit via `ResolveAliasesBatchAsync()`
 2. **Normalized contains** — `NormalizeAccountName(wallet)` is substring of normalized `Account.Name`
 3. **Token intersection** — tokenized wallet words ∩ tokenized account/institution name; score ≥ 0.5 threshold
-4. **Auto-learn** — fuzzy matches are written to `WalletAccountAlias` so the next upload is a cache hit
+4. **Auto-learn** — on submit, `submit_cashflow_import` stores each linked name in `wallet_account_aliases`, so the next upload is a cache hit
 
 The three Supabase calls (accounts, institutions, aliases) fire in parallel via `Task.WhenAll`.
 
@@ -172,7 +172,7 @@ All banks converge to this unified schema before persisting. Fields marked **con
 
 ## Dead Stubs
 
-**`POST /api/transactions/upload-preview-new`** — Do not call from the frontend. This is a stub for the future event-driven pipeline (PF-S11):
+**`POST /api/transactions/upload-preview-new`** — It returns 404: `Program.cs` leaves it out of the route allowlist. This is a stub for the future event-driven pipeline (PF-S11):
 
 - **For PDFs/images:** Uploads to Supabase Storage bucket `bank-statements/` and returns `202 Accepted`. The intent is that a Database Webhook fires → Python AI service extracts → Realtime pushes result to frontend. That webhook pipeline does not yet exist. The 202 is a dead end.
 - **For CSVs:** Falls back to synchronous parse with an unnecessary Storage round-trip.
