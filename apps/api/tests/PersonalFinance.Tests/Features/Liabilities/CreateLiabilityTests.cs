@@ -1,9 +1,9 @@
 using Xunit;
-using PersonalFinance.Application.Commands.Liabilities;
+using PersonalFinance.Application.Features.Liabilities;
 
-namespace PersonalFinance.Tests.Commands;
+namespace PersonalFinance.Tests.Features.Liabilities;
 
-public class CreateLiabilityCommandHandlerTests
+public class CreateLiabilityTests
 {
     [Fact]
     public void CreateLiabilityCommandValidator_EmptyName_FailsValidation()

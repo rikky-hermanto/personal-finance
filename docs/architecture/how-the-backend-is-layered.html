@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How the backend is layered, and why</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #F5F3EE; --surface: #FFFFFF; --elevated: #FAF9F7;
+  --border: #E8E5DF; --border-hi: #D4D0C8;
+  --tx-1: #37352F; --tx-2: #6B6B6B;
+  --warm: #E8C5A8; --warm-soft: #F8EBDF; --warm-ink: #5C3D1E;
+  --serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+  --sans: Inter, ui-sans-serif, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Code", Consolas, "Liberation Mono", monospace;
+  --ease: 300ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; color: var(--tx-1); font: 400 17px/1.7 var(--sans);
+  background-color: var(--bg);
+  background-image: linear-gradient(rgba(0,0,0,.018) 1px, transparent 1px), linear-gradient(90deg, rgba(0,0,0,.018) 1px, transparent 1px);
+  background-size: 80px 80px;
+}
+/* One reading column; figures may step out of it. */
+main { display: grid; grid-template-columns: minmax(20px, 1fr) minmax(0, 700px) minmax(20px, 1fr); padding: max(9vh, 56px) 0 120px; }
+main > * { grid-column: 2; min-width: 0; }
+main > .wide { grid-column: 1 / -1; width: min(1040px, calc(100% - 40px)); margin-inline: auto; }
+main > .code, main > .wide.snug { grid-column: 1 / -1; width: min(880px, calc(100% - 40px)); margin-inline: auto; }
+
+h1, h2 { font-family: var(--serif); font-weight: 600; letter-spacing: -.02em; text-wrap: balance; }
+h1 { font-size: clamp(2.1rem, 5.4vw, 3.3rem); line-height: 1.12; margin: 0 0 24px; }
+h2 { font-size: clamp(1.55rem, 3.4vw, 2rem); line-height: 1.22; margin: 68px 0 16px; }
+h3 { font-size: 1.05rem; font-weight: 600; line-height: 1.4; margin: 48px 0 10px; }
+p { margin: 0 0 20px; }
+.lede { font-size: 1.2rem; line-height: 1.6; color: var(--tx-2); margin-bottom: 36px; }
+.meta { font-size: .875rem; color: var(--tx-2); }
+a { color: inherit; text-decoration-color: var(--warm); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+a:hover { text-decoration-color: var(--tx-1); }
+:focus-visible { outline: 2px solid var(--tx-1); outline-offset: 2px; }
+code { font-family: var(--mono); font-size: .86em; }
+p code, td code { background: #EDEAE3; border-radius: 5px; padding: 2px 5px; overflow-wrap: anywhere; }
+.pull { font-family: var(--serif); font-size: clamp(1.4rem, 3vw, 1.75rem); line-height: 1.38; margin: 32px 0 36px; text-wrap: balance; }
+
+figure { margin: 32px 0 40px; }
+figcaption { font-size: .875rem; line-height: 1.55; color: var(--tx-2); margin-top: 12px; max-width: 700px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 24px; }
+
+/* Code */
+.code { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.code .name { display: block; font: 500 .8125rem/1.4 var(--sans); color: var(--tx-2); padding: 14px 20px 0; overflow-wrap: anywhere; }
+pre { margin: 0; padding: 12px 20px 18px; overflow-x: auto; font: 400 13px/1.65 var(--mono); font-variant-ligatures: none; tab-size: 4; }
+pre code { font-size: inherit; }
+pre mark { background: var(--warm-soft); color: inherit; border-radius: 3px; box-shadow: 0 0 0 2px var(--warm-soft); }
+.k { color: #8A4B14; } .s { color: #3F6B4A; } .c { color: #75716A; font-style: italic; }
+.sketch { border-style: dashed; border-color: var(--border-hi); background: var(--elevated); }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+
+/* Explorer */
+.pick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 20px; }
+.pick button {
+  font: 500 .9rem/1 var(--sans); color: var(--tx-2); background: transparent; border: 0; border-radius: 9px;
+  padding: 13px 16px; cursor: pointer; transition: background 160ms ease, color 160ms ease;
+}
+.pick button:hover { background: #ECE8E0; color: var(--tx-1); }
+.pick button[aria-pressed="true"] { background: var(--warm); color: var(--warm-ink); }
+.layouts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.layouts h3 { margin: 0 0 2px; }
+.tally { font-size: .9rem; color: var(--tx-2); margin: 0 0 18px; }
+.tree { list-style: none; margin: 0; padding: 0; font: 400 13px/1.4 var(--mono); }
+.tree ul { list-style: none; margin: 0 0 14px; padding: 0 0 0 14px; }
+.tree .dir { color: var(--tx-2); display: block; padding: 4px 0; }
+.tree .file { display: block; margin-bottom: 2px; padding: 5px 8px; border-radius: 6px; overflow-wrap: anywhere; transition: background var(--ease), color var(--ease); }
+.js .tree .file { color: #77736B; }
+.js .tree .file.on { background: var(--warm-soft); color: var(--tx-1); font-weight: 600; }
+.tree .gap { display: none; border: 1.5px dashed #B98A5E; color: var(--warm-ink); font-family: var(--sans); font-weight: 500; }
+.tree .gap.on { display: block; }
+.verdict { margin: 18px 0 0; min-height: 3.4em; max-width: 700px; }
+
+/* Cake */
+.scroll { overflow-x: auto; }
+table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: .9375rem; line-height: 1.5; }
+th { text-align: left; font-weight: 600; }
+.cake { border-spacing: 6px; table-layout: fixed; }
+.cake th { padding: 6px 4px; font-size: .9rem; }
+.cake tbody th { color: var(--tx-2); font-weight: 500; }
+.cake td { height: 46px; border-radius: 8px; background: #EFECE5; text-align: center; font-size: .8125rem; color: var(--tx-2); padding: 4px; }
+.cake td.hole { background: transparent; border: 1.5px dashed #B98A5E; color: var(--warm-ink); }
+.compare td, .compare th { padding: 12px 16px 12px 0; vertical-align: top; }
+.compare thead th { color: var(--tx-2); font-weight: 500; font-size: .875rem; }
+.compare .ours { background: var(--warm-soft); padding-left: 14px; }
+.compare thead .ours { border-radius: 10px 10px 0 0; color: var(--warm-ink); }
+.compare tbody tr:last-child .ours { border-radius: 0 0 10px 10px; }
+
+/* Shapes */
+.shapes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.shapes h3 { margin: 0 0 16px; }
+.box { background: #EFECE5; border-radius: 10px; padding: 14px 16px; font-size: .9rem; line-height: 1.45; }
+.box small { display: block; color: var(--tx-2); font-size: .8125rem; }
+.stack { display: grid; gap: 8px; }
+.cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
+.cols > * { background: var(--warm); color: var(--warm-ink); border-radius: 8px; padding: 10px; font-size: .875rem; font-weight: 500; }
+.towers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.towers > div { background: var(--warm); color: var(--warm-ink); border-radius: 10px; padding: 14px 12px; font-size: .875rem; line-height: 1.45; }
+.towers b { display: block; margin-bottom: 12px; } .towers span { display: block; padding: 5px 0; }
+svg { display: block; width: 100%; height: auto; }
+svg text { font-family: var(--sans); font-size: 15px; fill: var(--tx-1); }
+
+.steps { padding-left: 1.3em; margin: 0 0 20px; } .steps li { padding-left: 6px; margin-bottom: 14px; }
+
+/* Links between the two editorials */
+.series { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0 0 48px; font-size: .875rem; }
+.series a { color: var(--tx-2); text-decoration: none; padding: 10px 0; }
+.series a:hover { color: var(--tx-1); }
+.series a[aria-current] { color: var(--tx-1); font-weight: 600; }
+.onward { display: grid; gap: 6px; margin: 40px 0; padding: 24px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; text-decoration: none; transition: border-color 200ms ease; }
+.onward:hover { border-color: var(--tx-2); }
+.onward b { font: 600 1.35rem/1.3 var(--serif); letter-spacing: -.02em; }
+.onward span { font-size: .9rem; color: var(--tx-2); }
+[id] { scroll-margin-top: 32px; }
+:target { text-decoration: underline; text-decoration-color: var(--warm); text-decoration-thickness: 3px; text-underline-offset: 6px; }
+figure:target { text-decoration: none; }
+
+/* Only on this page */
+.after { margin-top: 20px; }
+a code { color: inherit; }
+.stops { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.stops li { display: grid; grid-template-columns: 130px minmax(0, 1fr) auto; gap: 4px 16px; align-items: baseline; padding: 11px 14px; border-radius: 9px; border: 1.5px solid transparent; font-size: .9375rem; line-height: 1.45; transition: background var(--ease), color var(--ease); }
+.stops b { font-weight: 600; } .stops span { color: var(--tx-2); }
+.stops li::after { content: attr(data-state); font-size: .8125rem; color: var(--tx-2); }
+.stops .pass { background: var(--warm-soft); }
+.stops .stop { border: 1.5px dashed #B98A5E; }
+.stops .stop::after { color: var(--warm-ink); font-weight: 600; }
+.stops .unreached b { color: var(--tx-2); font-weight: 500; }
+.nest { border-radius: 12px; padding: 20px; font-size: .9375rem; line-height: 1.5; }
+.nest b, .nest > span { display: block; } .nest > span { color: var(--tx-2); font-size: .875rem; }
+.nest .nest { margin-top: 16px; }
+.n2 { background: #F7F5F0; } .n3 { background: var(--warm-soft); } .n4 { background: var(--warm); }
+.n4 > span { color: var(--warm-ink) !important; } .nest code { font-size: .9em; }
+.files caption { text-align: left; font: 400 13px/1.4 var(--mono); color: var(--tx-2); padding-bottom: 10px; }
+.files th { font: 500 13px/1.5 var(--mono); white-space: nowrap; padding: 6px 24px 6px 0; } .files td { color: var(--tx-2); width: 99%; padding: 6px 0; }
+.tests td + td, .tests th[scope=col]:last-child { color: var(--tx-2); }
+
+@media (max-width: 820px) {
+  .layouts, .shapes { grid-template-columns: minmax(0, 1fr); }
+  .compare { min-width: 660px; }
+  .scroll svg { min-width: 520px; }
+}
+@media (max-width: 480px) {
+  .stops li { grid-template-columns: minmax(0, 1fr) auto; } .stops li span { grid-column: 1 / -1; grid-row: 2; }
+  .nest { padding: 14px; }
+  .files th, .files td { display: block; padding: 0; } .files td { padding-bottom: 12px; }
+  body { font-size: 16px; background-image: none; }
+  .card { padding: 18px 16px; } h2 { margin-top: 52px; }
+  .cake { border-spacing: 4px; } .cake th, .cake td { font-size: .75rem; }
+  .towers > div { padding: 12px 8px; font-size: .8125rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  header > * { animation: rise 400ms cubic-bezier(.16,1,.3,1) backwards; }
+  header > :nth-child(2) { animation-delay: 60ms; } header > :nth-child(3) { animation-delay: 120ms; }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+
+<nav class="series" aria-label="Backend editorials">
+  <a href="how-the-backend-is-layered.html" aria-current="page">1. How it is layered</a>
+  <a href="clean-architecture-vs-vertical-slice.html">2. Why it is sliced</a>
+</nav>
+
+<header>
+  <h1>How the backend is layered, and why</h1>
+  <p class="lede">Most code answers two questions at once: what is this about, and what kind of thing is it? You can sort your folders by either answer, and whichever you choose, the other becomes harder to find.</p>
+  <p class="meta">For someone new to the project, or for me in six months. Checked against the code on 24 December 2026. This is the first of two pages. The second, <a href="clean-architecture-vs-vertical-slice.html">Clean Architecture and vertical slices, told through one debt</a>, shows how one feature got its present shape.</p>
+</header>
+
+<p>The file that adds a debt is about debts, and it is also a database write. This backend sorts by both, at different levels. The four projects are sorted by kind, because the rule that keeps a finance app honest is a rule about kinds: the arithmetic must not depend on the web server. Inside one of those projects, new features are sorted by subject, because the work you do on a normal day is about a subject.</p>
+<p class="pull">Nobody sits down to change “the validators”. They sit down to change debts.</p>
+<p>If you would rather see that as a picture, the second page draws it as <a href="clean-architecture-vs-vertical-slice.html#two-cuts">one cake cut two ways</a>. This page follows one request through the arrangement, then explains the choices.</p>
+
+<h2 id="request">One request, from screen to database</h2>
+<p>You owe money on a house, so you open the Liabilities tab, fill in the <em>Add Liability</em> dialog and press save. The browser sends <code>POST /api/liabilities</code> with your access token. Usually it goes all the way through. Pick what is wrong with it, and see who says no.</p>
+
+<figure class="wide snug">
+  <div class="pick" role="group" aria-label="Choose a request">
+    <button type="button" data-req="ok" aria-pressed="true">A sound debt</button>
+    <button type="button" data-req="route" aria-pressed="false">A route nobody opened</button>
+    <button type="button" data-req="token" aria-pressed="false">No sign-in</button>
+    <button type="button" data-req="zero" aria-pressed="false">A debt of zero</button>
+    <button type="button" data-req="house" aria-pressed="false">Someone else’s house</button>
+  </div>
+  <div class="card">
+    <ol class="stops">
+      <li data-stop="route"><b>Route list</b><span>Api. Is this path open at all?</span></li>
+      <li data-stop="token"><b>Sign-in</b><span>Api. Is there a valid token?</span></li>
+      <li data-stop="zero"><b>Validator</b><span>Application. Is this an acceptable debt?</span></li>
+      <li data-stop="controller"><b>Controller</b><span>Api. Turns HTTP into a command.</span></li>
+      <li data-stop="handler"><b>Handler</b><span>Application. Checks again, builds the row, sends it with your token.</span></li>
+      <li data-stop="house"><b>Database</b><span>Supabase. May this person write this row?</span></li>
+      <li data-stop="score"><b>Recalculation</b><span>Application. The pyramid is worked out again.</span></li>
+    </ol>
+  </div>
+  <p class="verdict" aria-live="polite">Everyone agrees. The debt is saved, the pyramid is recalculated within the same request, and the API answers 200.</p>
+</figure>
+
+<p>The API verifies your token before any of our own code for debts runs, and by default no endpoint answers without one. Another gate in <code>Program.cs</code> compares the path with a list of open routes and answers 404 for anything not on it. That is why a brand-new endpoint seems not to exist until you add it there.</p>
+<p>Then the request reaches the controller, which is almost disappointingly small:</p>
+<div class="code"><span class="name">Controllers/LiabilitiesController.cs</span>
+<pre tabindex="0"><code>[HttpPost]
+public async Task&lt;IActionResult&gt; Create(CreateLiabilityCommand command) =&gt; Ok(await mediator.Send(command));</code></pre></div>
+<p class="after">This is the whole job of a controller: speak HTTP on one side, send a message on the other. It doesn’t know how a debt is stored, or that saving one affects your score. It was not always so modest. The list action used to <a href="clean-architecture-vs-vertical-slice.html#query">do financial arithmetic of its own</a>.</p>
+<p>The message lands in <a href="../../apps/api/src/PersonalFinance.Application/Features/Liabilities/CreateLiability.cs"><code>CreateLiability.cs</code></a>. Open that file and you have the use case in front of you: the command that says what may be sent, the validator that says what is acceptable, and the handler that does the work. The validator reads like the policy it is:</p>
+<div class="code"><span class="name">Features/Liabilities/CreateLiability.cs</span>
+<pre tabindex="0"><code>RuleFor(x =&gt; x.Name).ValidName();
+RuleFor(x =&gt; x.LiabilityType).ValidLiabilityType();
+RuleFor(x =&gt; x.Principal).ValidPrincipal();
+RuleFor(x =&gt; x).Must(x =&gt; !(x.AccountId.HasValue &amp;&amp; x.AssetId.HasValue))
+    .WithMessage("A liability cannot link to both an account and an asset simultaneously.");</code></pre></div>
+<p class="after">The first three rules come from <code>LiabilityRules.cs</code>, next door, because updating a debt must obey them too. For a while it did not: creating a debt worth zero was refused, while editing one down to zero was accepted. How that stayed hidden is a story of its own, told in <a href="clean-architecture-vs-vertical-slice.html#missing-check">The check that wasn’t there</a>.</p>
+<p>An invalid request gets a 400. ASP.NET runs the validator while it reads the request body, so the controller is never reached. The handler validates again, because a command can also be sent from inside the application, where no HTTP request was ever parsed.</p>
+<p>If the command is sound, the handler builds the row, stamps it with the owner taken from the verified token (never from the request body), and sends it to PostgREST, the HTTP interface Supabase puts in front of PostgreSQL. It uses your token, not a master key. So the last word belongs to the database, where a row-level security policy checks that the row is yours and that any account or asset it links to is yours as well.</p>
+<p class="pull">A bug in our C# can’t write into someone else’s data.</p>
+
+<h3 id="label">The label that triggers the score</h3>
+<p>One line in the command has been quietly waiting for this moment:</p>
+<div class="code"><span class="name">Features/Liabilities/CreateLiability.cs</span>
+<pre tabindex="0"><code>) : IRequest&lt;LiabilityDto&gt;, <mark>IAffectsJourney</mark>;</code></pre></div>
+<p class="after"><code>IAffectsJourney</code> is an empty interface, a label. A MediatR behavior wraps every command that carries it, and once the handler succeeds it publishes <code>AssetUpdatedEvent</code>. The pyramid is then recalculated within the same request. If that recalculation fails, the failure is logged and your debt stays saved. The handler itself never mentions scoring, so nobody writing a new one has to remember how to trigger it, only to add the label.</p>
+
+<h2 id="projects">What each project is for</h2>
+<p>There are four projects, and the references between them point inward. In the drawing, a project can see the ones inside it and never the ones around it. The compiler enforces this: Application can’t call a bank parser directly, because it can’t see one.</p>
+
+<figure>
+  <div class="nest card">
+    <b>Api</b><span>The front door: HTTP, sign-in, and the wiring of everything else.</span>
+    <div class="nest n2">
+      <b>Infrastructure</b><span>The outside things: bank statement parsers, exchange rates, file storage, calls to the AI service.</span>
+      <div class="nest n3">
+        <b>Application</b><span>What the product does: use cases, scoring rules, quests, and interfaces for what it needs from outside.</span>
+        <div class="nest n4"><b>Domain</b><span>The nouns, such as <code>Liability</code> and <code>Account</code>.</span></div>
+      </div>
+    </div>
+  </div>
+  <figcaption>The slices live inside Application. They are folders, so they change nothing in this drawing.</figcaption>
+</figure>
+
+<p>The practical test is to ask what would force a file to change. If a bank redesigns its PDF, that is Infrastructure. If we decide a healthy savings rate is a different number, that is Application, and nothing else should move.</p>
+<p>These boundaries are what we would give up by going further. The second page sketches <a href="clean-architecture-vs-vertical-slice.html#all-the-way">what that would look like</a>.</p>
+
+<h2 id="slice-or-core">Slice or shared core?</h2>
+<p>A <em>slice</em> is a folder in <code>Application/Features/</code> that holds one feature, with one file per use case. Liabilities is the first and the reference:</p>
+<figure>
+  <div class="card scroll-x">
+    <table class="files">
+      <caption>Features/Liabilities/</caption>
+      <tbody>
+        <tr><th scope="row">GetLiabilities.cs</th><td>the query, and the loan-to-value sum</td></tr>
+        <tr><th scope="row">CreateLiability.cs</th><td>command, validator, handler</td></tr>
+        <tr><th scope="row">UpdateLiability.cs</th><td>command, validator, handler</td></tr>
+        <tr><th scope="row">DeleteLiability.cs</th><td>command, handler</td></tr>
+        <tr><th scope="row">LiabilityDto.cs</th><td>the shape in which a debt is returned</td></tr>
+        <tr><th scope="row">LiabilityRules.cs</th><td>the checks create and update share</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <figcaption>To see where each of these used to live, <a href="clean-architecture-vs-vertical-slice.html#explorer">compare the two layouts side by side</a>.</figcaption>
+</figure>
+<p>Something belongs in a slice when it exists for one feature and would be deleted along with it. Loan-to-value is a good example. It is a real financial figure, but only the list of debts shows it, so it lives in <code>GetLiabilities.cs</code>, a few lines from the query that needs it.</p>
+<p>Something belongs in the shared core when several features must agree on it. Scoring is the clearest case. <code>JourneyScoringService</code> reads transactions, savings and debts together, and there must be only one answer to “what is my debt ratio?”. Copying that into slices would give us two answers, and in a finance product the second one is a bug that looks like a feature. Quests, statement parsing and the goal arithmetic stay shared for the same reason. The second page boils this down to <a href="clean-architecture-vs-vertical-slice.html#shared">a single question you can ask of any piece of code</a>.</p>
+<p>When in doubt, start in the slice. Moving code out once a second feature needs it is easy, because by then you know what the two have in common.</p>
+<p>New features use this layout. Older ones still keep commands in <code>Commands/</code>, validators in <code>Validation/</code> and DTOs in <code>Dtos/</code>, and they move only when we are already changing them. Until then you will meet both styles, and that is expected.</p>
+
+<h2 id="tests">How each layer is tested</h2>
+<p>Each kind of test is chosen for what it can see, and just as much for what it can’t.</p>
+<div class="wide snug card scroll" tabindex="0" role="region" aria-label="What each kind of test can see">
+  <table class="compare tests">
+    <thead><tr><th scope="col">Test</th><th scope="col">What it sees</th><th scope="col">What it can’t see</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Rule tests</th><td>A validator or scoring formula, numbers in and numbers out</td><td>How anything is connected</td></tr>
+      <tr><th scope="row">Handler tests</th><td>The actual request to the database: its filters, its body, its token</td><td>The database’s own rules</td></tr>
+      <tr><th scope="row"><code>LiabilitiesHttpTests</code></th><td>The real routes, through the real <code>Program.cs</code></td><td>The database’s own rules</td></tr>
+      <tr><th scope="row">SQL access tests</th><td>Whether one person can read, change or link to another’s rows, and what is exposed at all</td><td>Our C#</td></tr>
+    </tbody>
+  </table>
+</div>
+<p style="margin-top:32px">Handlers run against <code>FakePostgrest</code>, a small local server that the real Supabase client talks to. The fake has no rules of its own, which is why the SQL access tests exist. They run at the start of <code>node scripts/e2e-live.mjs run</code>, on a database that exists only for that run, before the browser journeys. That happens nightly, not on every push, so a broken policy is found by the next morning rather than before a merge.</p>
+<p>One test guards the architecture itself. <a href="../../apps/api/tests/PersonalFinance.Tests/Architecture/ControllerDependencyTests.cs"><code>ControllerDependencyTests</code></a> fails if a controller asks for the database client. It exists because <a href="clean-architecture-vs-vertical-slice.html#query">folder names alone did not stop one</a>.</p>
+
+<h2 id="bends">Where we knowingly bend the rules</h2>
+<p>A stricter reading of Clean Architecture would object to several things here. They are choices, not oversights, and it is better to read them here than to discover them.</p>
+<h3>Domain is not pure</h3>
+<p>Entities carry PostgREST attributes such as <code>[Table("liabilities")]</code>. The pure version needs a second set of classes and a mapping between them, for every table, to protect us from a change of database library that we don’t expect.</p>
+<h3>Many handlers use the database client directly</h3>
+<p><code>CreateLiabilityCommandHandler</code> receives a <code>Supabase.Client</code>, not an <code>ILiabilityRepository</code>. Such an interface would have one implementation and one caller. We add one when it earns its place, as <code>IValuationService</code> does by serving both assets and debts.</p>
+<h3>Four controllers still touch the database</h3>
+<p>Accounts, Assets, Investments and Transactions predate the rule. The architecture test lists them by name, and the list can only get shorter: a new offender fails the test, and so does an entry that no longer belongs there.</p>
+<h3>The debt list asks for valuations one at a time</h3>
+<p>Each debt linked to an asset costs one extra request. For a household’s handful of debts nobody will notice. It would matter if this pattern were copied to transactions.</p>
+
+<h2 id="not">What this is not</h2>
+<p>It is not a Vertical Slice rewrite. In that style each feature owns everything it touches, and the layers disappear. We kept the layers, because the boundary around the arithmetic is worth more to us than the last bit of convenience. The slices are folders, and undoing the idea would mean moving files back.</p>
+<p>It is also not settled for the whole codebase. Liabilities is a pilot, and whether the next feature follows is still to be decided. The arguments on both sides are in <a href="clean-architecture-vs-vertical-slice.html#verdict">So which one is better?</a></p>
+
+<h2 id="next">Where to go next</h2>
+<p>To build something, copy the shape of <a href="../../apps/api/src/PersonalFinance.Application/Features/Liabilities/"><code>Features/Liabilities</code></a> and follow the checklist in <a href="../../.claude/rules/backend.md">backend.md</a>. If you are moving an existing feature instead, <a href="clean-architecture-vs-vertical-slice.html#convert">follow the order that worked for debts</a>. For the routes, see <a href="API-endpoints.md">API-endpoints.md</a>. For how the services fit together beyond the .NET API, see <a href="architecture-diagram.md">architecture-diagram.md</a>.</p>
+
+<a class="onward" href="clean-architecture-vs-vertical-slice.html"><span>Next, page 2 of 2</span><b>Clean Architecture and vertical slices, told through one debt</b><span>The same feature before and after, and what going all the way would cost.</span></a>
+
+<p class="meta">The same text in Markdown: <a href="README.md">README.md</a>. Change both together. The four controllers must match <code>ControllerDependencyTests</code>, and “What this is not” changes once the pilot is judged.</p>
+
+</main>
+<script>
+document.documentElement.classList.add('js');
+
+// Where each request stops, and what the API answers. No entry in `answers` for a stop means it always lets you pass.
+const answers = {
+  ok: [200, 'Everyone agrees. The debt is saved, the pyramid is recalculated within the same request, and the API answers 200.'],
+  route: [404, 'You added an endpoint and forgot to list it in Program.cs. The API answers 404, as if you had never written it.'],
+  token: [401, 'Nobody is signed in, so the API answers 401. None of our code for debts has run.'],
+  zero: [400, 'The validator runs while the request body is being read. The API answers 400 with the reason, and the controller is never reached.'],
+  house: [500, 'Our C# sees a well-formed debt and lets it through. The database sees that the house isn’t yours and refuses the row. The API has no friendlier answer for this yet, so it is a plain 500.'],
+};
+const stops = [...document.querySelectorAll('.stops li')];
+const buttons = document.querySelectorAll('.pick button');
+function show(req) {
+  buttons.forEach((b) => b.setAttribute('aria-pressed', b.dataset.req === req));
+  const end = stops.findIndex((s) => s.dataset.stop === req);
+  stops.forEach((s, i) => {
+    s.className = end < 0 || i < end ? 'pass' : i === end ? 'stop' : 'unreached';
+    s.dataset.state = i === end ? `refused, ${answers[req][0]}` : s.className === 'pass' ? 'passed' : 'not reached';
+  });
+  document.querySelector('.verdict').textContent = answers[req][1];
+}
+buttons.forEach((b) => b.addEventListener('click', () => show(b.dataset.req)));
+show('ok');
+
+// Light C# colouring. Walks text nodes, so <mark> survives.
+const token = /(\/\/.*|\/\*.*?\*\/)|("[^"]*")|\b(public|private|static|class|record|async|await|return|var|new|if|foreach|in|is|not|null|string|decimal|bool|void)\b/g;
+document.querySelectorAll('pre code').forEach((code) => {
+  const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
+  const texts = [];
+  while (walker.nextNode()) texts.push(walker.currentNode);
+  for (const node of texts) {
+    const out = document.createDocumentFragment();
+    let at = 0;
+    for (const m of node.data.matchAll(token)) {
+      out.append(node.data.slice(at, m.index));
+      const span = document.createElement('span');
+      span.className = m[1] ? 'c' : m[2] ? 's' : 'k';
+      span.textContent = m[0];
+      out.append(span);
+      at = m.index + m[0].length;
+    }
+    out.append(node.data.slice(at));
+    node.replaceWith(out);
+  }
+});
+</script>
+</body>
+</html>

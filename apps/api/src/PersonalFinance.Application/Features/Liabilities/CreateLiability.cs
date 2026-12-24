@@ -1,18 +1,43 @@
 using FluentValidation;
 using MediatR;
-using PersonalFinance.Application.Interfaces;
 using Microsoft.Extensions.Logging;
-using PersonalFinance.Application.Commands.Liabilities;
+using PersonalFinance.Application.Interfaces;
 using PersonalFinance.Domain.Entities;
+
+namespace PersonalFinance.Application.Features.Liabilities;
+
+public record CreateLiabilityCommand(
+    string Name,
+    string LiabilityType,
+    decimal Principal,
+    DateOnly StartDate,
+    Guid? AccountId = null,
+    Guid? AssetId = null,
+    decimal? InterestRate = null,
+    DateOnly? EndDate = null,
+    decimal? MonthlyPayment = null
+) : IRequest<LiabilityDto>, IAffectsJourney;
+
+public class CreateLiabilityCommandValidator : AbstractValidator<CreateLiabilityCommand>
+{
+    public CreateLiabilityCommandValidator()
+    {
+        RuleFor(x => x.Name).ValidName();
+        RuleFor(x => x.LiabilityType).ValidLiabilityType();
+        RuleFor(x => x.Principal).ValidPrincipal();
+        RuleFor(x => x).Must(x => !(x.AccountId.HasValue && x.AssetId.HasValue))
+            .WithMessage("A liability cannot link to both an account and an asset simultaneously.");
+    }
+}
 
 public class CreateLiabilityCommandHandler(
     Supabase.Client supabase,
     ICurrentUser caller,
     IValidator<CreateLiabilityCommand> validator,
     ILogger<CreateLiabilityCommandHandler> logger
-) : IRequestHandler<CreateLiabilityCommand, Liability>
+) : IRequestHandler<CreateLiabilityCommand, LiabilityDto>
 {
-    public async Task<Liability> Handle(CreateLiabilityCommand request, CancellationToken cancellationToken)
+    public async Task<LiabilityDto> Handle(CreateLiabilityCommand request, CancellationToken cancellationToken)
     {
         logger.LogDebug("Creating liability: {Name}", request.Name);
         await validator.ValidateAndThrowAsync(request, cancellationToken);
@@ -39,6 +64,6 @@ public class CreateLiabilityCommandHandler(
         var result = await supabase.From<Liability>().Insert(entity);
         var inserted = result.Models.First();
         logger.LogInformation("Liability created with ID: {Id}", inserted.Id);
-        return inserted;
+        return LiabilityDto.From(inserted);
     }
 }

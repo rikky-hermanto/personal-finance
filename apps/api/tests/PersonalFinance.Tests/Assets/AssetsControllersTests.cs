@@ -8,9 +8,9 @@ using PersonalFinance.Application.Commands.Accounts;
 using PersonalFinance.Application.Commands.Assets;
 using PersonalFinance.Application.Commands.Holdings;
 using PersonalFinance.Application.Commands.Institutions;
-using PersonalFinance.Application.Commands.Liabilities;
 using PersonalFinance.Application.Commands.Valuations;
 using PersonalFinance.Application.Dtos;
+using PersonalFinance.Application.Features.Liabilities;
 using PersonalFinance.Application.Interfaces;
 using PersonalFinance.Domain.Entities;
 using PersonalFinance.Tests.Support;
@@ -20,8 +20,8 @@ namespace PersonalFinance.Tests.Assets;
 
 /// <summary>
 /// One test per action of the Assets, Liabilities, NetWorth and Accounts controllers: a mocked
-/// IMediator and services, and the Supabase client these controllers still read directly pointed at
-/// FakePostgrest. A command that finds no row returns null or false, and the controller maps that
+/// IMediator and services, and the Supabase client that Assets and Accounts still read directly
+/// pointed at FakePostgrest. A command that finds no row returns null or false, and the controller maps that
 /// to 404. The fake does not check RLS or SQL.
 /// </summary>
 public sealed class AssetsControllersTests : IAsyncLifetime
@@ -57,7 +57,7 @@ public sealed class AssetsControllersTests : IAsyncLifetime
 
     private AssetsController Assets() => WithContext(new AssetsController(_mediator.Object, _client, _valuations.Object));
 
-    private LiabilitiesController Liabilities() => WithContext(new LiabilitiesController(_mediator.Object, _client, _valuations.Object));
+    private LiabilitiesController Liabilities() => WithContext(new LiabilitiesController(_mediator.Object));
 
     private NetWorthController NetWorth() => WithContext(new NetWorthController(_netWorth.Object));
 
@@ -334,53 +334,18 @@ public sealed class AssetsControllersTests : IAsyncLifetime
 
     // ── LiabilitiesController ─────────────────────────────────────────────────
 
-    private static object LiabilityRow(string name, decimal principal, Guid? assetId) => new
-    {
-        id = Guid.NewGuid(), user_id = TestCaller.Id, name, liability_type = "installment", asset_id = assetId, principal,
-        interest_rate = 0.095m, start_date = "2026-01-01", end_date = "2046-01-01",
-        monthly_payment = 2_330_000.50m,
-    };
+    private static LiabilityDto LiabilityWith(decimal principal, decimal? ltv = null) => new(
+        LiabilityId, "KPR", "installment", null, null, principal, null, new DateOnly(2026, 1, 1), null, null, ltv);
 
     [Fact]
-    public async Task GetAll_LinkedToAnAsset_ReportsLoanToValueAsPrincipalOverLatestValue()
+    public async Task GetLiabilities_SendsTheQueryAndReturnsItsList()
     {
-        // Arrange. Loan to value = principal / asset value = 240,000,000 / 800,000,000 = 0.3 exactly.
-        _fake.On("GET", "liabilities", Json(LiabilityRow("KPR", 240_000_000m, AssetId)));
-        _valuations.Setup(v => v.GetLatestAsync("asset", AssetId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Valuation { SubjectType = "asset", SubjectId = AssetId, ValueIdr = 800_000_000m });
+        // Arrange
+        var list = new List<LiabilityDto> { LiabilityWith(240_000_000m, 0.3m) };
+        _mediator.Setup(m => m.Send(new GetLiabilitiesQuery(), It.IsAny<CancellationToken>())).ReturnsAsync(list);
 
-        // Act
-        var dtos = Ok<List<LiabilityDto>>(await Liabilities().GetAll());
-
-        // Assert
-        var dto = Assert.Single(dtos);
-        Assert.Equal(0.3m, dto.Ltv);
-        Assert.Equal(new DateOnly(2026, 1, 1), dto.StartDate);
-        Assert.Equal(new DateOnly(2046, 1, 1), dto.EndDate);
-        Assert.Equal(2_330_000.50m, dto.MonthlyPayment);
-        Assert.Contains("order=name.asc", Query(Assert.Single(_fake.Requests)));
-    }
-
-    [Fact]
-    public async Task GetAll_NoAssetLinkNoValuationOrZeroValue_LeavesLoanToValueEmpty()
-    {
-        // Arrange: no link, a link with no valuation, and a zero-value asset (must not divide by zero).
-        var unvalued = Guid.NewGuid();
-        var worthless = Guid.NewGuid();
-        _fake.On("GET", "liabilities", Json(
-            LiabilityRow("Personal", 5_000_000m, null),
-            LiabilityRow("No valuation", 1_000_000m, unvalued),
-            LiabilityRow("Zero value", 1_000_000m, worthless)));
-        _valuations.Setup(v => v.GetLatestAsync("asset", unvalued, It.IsAny<CancellationToken>())).ReturnsAsync((Valuation?)null);
-        _valuations.Setup(v => v.GetLatestAsync("asset", worthless, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Valuation { ValueIdr = 0m });
-
-        // Act
-        var dtos = Ok<List<LiabilityDto>>(await Liabilities().GetAll());
-
-        // Assert
-        Assert.Equal(3, dtos.Count);
-        Assert.All(dtos, d => Assert.Null(d.Ltv));
+        // Act / Assert
+        Assert.Same(list, Ok<List<LiabilityDto>>(await Liabilities().GetAll()));
     }
 
     [Fact]
@@ -388,11 +353,7 @@ public sealed class AssetsControllersTests : IAsyncLifetime
     {
         // Arrange
         var command = new CreateLiabilityCommand("KPR", "installment", 240_000_000m, new DateOnly(2026, 1, 1));
-        _mediator.Setup(m => m.Send(command, It.IsAny<CancellationToken>())).ReturnsAsync(new Liability
-        {
-            Id = LiabilityId, Name = "KPR", LiabilityType = "installment", Principal = 240_000_000m,
-            StartDate = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
-        });
+        _mediator.Setup(m => m.Send(command, It.IsAny<CancellationToken>())).ReturnsAsync(LiabilityWith(240_000_000m));
 
         // Act
         var dto = Ok<LiabilityDto>(await Liabilities().Create(command));
@@ -409,11 +370,7 @@ public sealed class AssetsControllersTests : IAsyncLifetime
     {
         // Arrange
         _mediator.Setup(m => m.Send(It.Is<UpdateLiabilityCommand>(c => c.Id == LiabilityId), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Liability
-            {
-                Id = LiabilityId, Name = "KPR", LiabilityType = "installment", Principal = 200_000_000m,
-                StartDate = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
-            });
+            .ReturnsAsync(LiabilityWith(200_000_000m));
 
         // Act
         var dto = Ok<LiabilityDto>(await Liabilities().Update(
@@ -427,7 +384,7 @@ public sealed class AssetsControllersTests : IAsyncLifetime
     public async Task UpdateLiability_NotFound_Returns404()
     {
         // Arrange
-        _mediator.Setup(m => m.Send(It.IsAny<UpdateLiabilityCommand>(), It.IsAny<CancellationToken>())).ReturnsAsync((Liability?)null);
+        _mediator.Setup(m => m.Send(It.IsAny<UpdateLiabilityCommand>(), It.IsAny<CancellationToken>())).ReturnsAsync((LiabilityDto?)null);
 
         // Act
         var result = await Liabilities().Update(LiabilityId,

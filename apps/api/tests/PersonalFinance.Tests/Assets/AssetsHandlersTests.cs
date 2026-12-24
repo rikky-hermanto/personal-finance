@@ -6,8 +6,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using PersonalFinance.Application.Behaviors;
 using PersonalFinance.Application.Commands.Assets;
-using PersonalFinance.Application.Commands.Liabilities;
 using PersonalFinance.Application.Commands.Valuations;
+using PersonalFinance.Application.Features.Liabilities;
 using PersonalFinance.Application.Interfaces;
 using PersonalFinance.Domain.Entities;
 using PersonalFinance.Tests.Support;
@@ -79,7 +79,8 @@ public sealed class AssetsHandlersTests : IAsyncLifetime
     private CreateLiabilityCommandHandler CreateLiability() => new(_client, new TestCaller(),
         new CreateLiabilityCommandValidator(), NullLogger<CreateLiabilityCommandHandler>.Instance);
 
-    private UpdateLiabilityCommandHandler UpdateLiability() => new(_client, NullLogger<UpdateLiabilityCommandHandler>.Instance);
+    private UpdateLiabilityCommandHandler UpdateLiability() => new(_client,
+        new UpdateLiabilityCommandValidator(), NullLogger<UpdateLiabilityCommandHandler>.Instance);
 
     private DeleteLiabilityCommandHandler DeleteLiability() => new(_client, NullLogger<DeleteLiabilityCommandHandler>.Instance);
 
@@ -295,6 +296,17 @@ public sealed class AssetsHandlersTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task UpdateLiability_ZeroPrincipal_ThrowsValidationAndSendsNothing()
+    {
+        // Arrange
+        var command = new UpdateLiabilityCommand(LiabilityId, "KPR", "installment", 0m, null, null, null);
+
+        // Act / Assert
+        await Assert.ThrowsAsync<ValidationException>(() => UpdateLiability().Handle(command, CancellationToken.None));
+        Assert.Empty(_fake.Requests);
+    }
+
+    [Fact]
     public async Task UpdateLiability_NotFound_ReturnsNullAndSendsNoPatch()
     {
         // Arrange
@@ -468,8 +480,8 @@ public sealed class AssetsHandlersTests : IAsyncLifetime
         services.AddTransient<IRequestHandler<CreateAssetCommand, Asset>, CreateAssetCommandHandler>();
         services.AddTransient<IRequestHandler<UpdateAssetCommand, Asset?>, UpdateAssetCommandHandler>();
         services.AddTransient<IRequestHandler<DeleteAssetCommand, bool>, DeleteAssetCommandHandler>();
-        services.AddTransient<IRequestHandler<CreateLiabilityCommand, Liability>, CreateLiabilityCommandHandler>();
-        services.AddTransient<IRequestHandler<UpdateLiabilityCommand, Liability?>, UpdateLiabilityCommandHandler>();
+        services.AddTransient<IRequestHandler<CreateLiabilityCommand, LiabilityDto>, CreateLiabilityCommandHandler>();
+        services.AddTransient<IRequestHandler<UpdateLiabilityCommand, LiabilityDto?>, UpdateLiabilityCommandHandler>();
         services.AddTransient<IRequestHandler<DeleteLiabilityCommand, bool>, DeleteLiabilityCommandHandler>();
         services.AddTransient<IRequestHandler<CreateValuationCommand, Valuation>, CreateValuationCommandHandler>();
         services.AddTransient<IRequestHandler<DeleteValuationCommand, bool>, DeleteValuationCommandHandler>();

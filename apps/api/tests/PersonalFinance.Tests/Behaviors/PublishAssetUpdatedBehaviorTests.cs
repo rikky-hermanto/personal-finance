@@ -4,8 +4,8 @@ using Moq;
 using PersonalFinance.Application.Behaviors;
 using PersonalFinance.Application.Commands.Accounts;
 using PersonalFinance.Application.Commands.Assets;
-using PersonalFinance.Application.Commands.Liabilities;
 using PersonalFinance.Application.Commands.Valuations;
+using PersonalFinance.Application.Features.Liabilities;
 using PersonalFinance.Application.Interfaces;
 
 namespace PersonalFinance.Tests.Behaviors;

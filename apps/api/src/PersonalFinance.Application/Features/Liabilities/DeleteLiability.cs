@@ -1,8 +1,12 @@
 using MediatR;
 using Microsoft.Extensions.Logging;
-using PersonalFinance.Application.Commands.Liabilities;
+using PersonalFinance.Application.Interfaces;
 using PersonalFinance.Domain.Entities;
 using static Supabase.Postgrest.Constants;
+
+namespace PersonalFinance.Application.Features.Liabilities;
+
+public record DeleteLiabilityCommand(Guid Id) : IRequest<bool>, IAffectsJourney;
 
 public class DeleteLiabilityCommandHandler(
     Supabase.Client supabase,

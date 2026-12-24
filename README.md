@@ -237,6 +237,8 @@ Run live tests only through that script. They refuse to start against your norma
 
 ## 🏗️ Architecture
 
+New to the code? Start with [How the backend is layered, and why](docs/architecture/README.md), which follows one request from screen to database.
+
 The implemented paths are React → .NET REST → Supabase/PostgREST; .NET → FastAPI for AI operations; React → FastAPI directly for SSE chat/follow-ups; and React → Supabase Realtime for transaction INSERT notifications. FastAPI queries Supabase Postgres through asyncpg and uses configured generation/embedding providers. LangGraph advisor tools call back to .NET.
 
 Auth and extraction webhooks are planned; no statement_uploads table/worker completes asynchronous imports. Compose's standalone Postgres 16 remains separate from Supabase Postgres 17. See the [current architecture](docs/architecture/architecture-diagram.md) and [migration scope](docs/architecture/supabase-migration.md).

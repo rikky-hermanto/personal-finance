@@ -21,13 +21,17 @@ paths: apps/api/**,supabase/**
 **Rules:**
 - Domain MUST have zero dependencies on other projects (Supabase.Postgrest attribute/model package is the only external dep)
 - Application MUST NOT reference Infrastructure or Api
-- New controllers MUST NOT touch `Supabase.Client` directly — go through services or MediatR. Five existing ones still inject it (Accounts, Assets, Investments, Liabilities, Transactions); don't copy that pattern
+- New controllers MUST NOT touch `Supabase.Client` directly — go through services or MediatR. Four existing ones still inject it (Accounts, Assets, Investments, Transactions); don't copy that pattern. `Architecture/ControllerDependencyTests` fails on a new one, and on a listed one that no longer needs its exception
 
 **Key files** (paths under `apps/api/`): solution `PersonalFinance.slnx` · composition root `src/PersonalFinance.Api/Program.cs` · Supabase DI `src/PersonalFinance.Infrastructure/Supabase/DependencyInjection.cs` · tests `tests/PersonalFinance.Tests/`. Run `dotnet` commands from `apps/api/`.
 
 ## CQRS Pattern (MediatR)
 
-Follow these exact patterns from the existing codebase:
+**New features are slices.** Put them in `Application/Features/{Feature}/`, one file per use case holding its command or query, its handler and, where needed, its validator, with the feature's DTO beside them. Reference: [Features/Liabilities](../../apps/api/src/PersonalFinance.Application/Features/Liabilities/). Reasoning, and when code belongs in the shared core instead: [docs/architecture/README.md](../../docs/architecture/README.md).
+
+Older features keep `Application/Commands/`, `Application/Validation/` and `Application/Dtos/`. Move one only when you are already changing it.
+
+The shapes are the same in both layouts:
 
 **Command:** `public record Create{Entity}Command({Entity} {Entity}) : IRequest<{Entity}>;`
 **Handler:**
@@ -38,28 +42,25 @@ public class Create{Entity}CommandHandler : IRequestHandler<Create{Entity}Comman
     // 1. Validate via FluentValidation: await _validator.ValidateAndThrowAsync(request)
     // 2. Persist via PostgREST: var result = await _supabase.From<{Entity}>().Insert(entity)
     //    (reads: await _supabase.From<{Entity}>().Filter(...).Get(); updates: .Update(); deletes: .Delete())
-    // 3. Publish event: await _mediator.Publish(new {Entity}CreatedEvent(saved))
-    // 4. Return the saved entity (result.Models.First())
+    // 3. If the write changes what the Journey scores, mark the command IAffectsJourney; the pipeline publishes the event
+    // 4. Return the DTO (older handlers return the entity and let the controller map it)
 }
 ```
 **Validator:** `public class Create{Entity}CommandValidator : AbstractValidator<Create{Entity}Command>`
-
-All commands and handlers go in `Application/Commands/`.
-All validators go in `Application/Validation/`.
 
 ## Adding a New Entity (checklist)
 
 1. Entity class → `Domain/Entities/{Entity}.cs` — inherit `BaseModel` (Supabase.Postgrest.Models), annotate with `[Table("snake_case_name")]`, `[PrimaryKey("id", shouldInsert: false)]`, `[Column("snake_case")]` matching the DB schema
 2. SQL migration → `supabase/migrations/{yyyyMMddHHmmss}_add_{entity}.sql` (CREATE TABLE + indexes + RLS policy) — apply via `supabase db push --local`
-3. DTO → `Application/Dtos/`
-4. Command + Handler → `Application/Commands/Create{Entity}Command.cs` and handler
-5. Validator → `Application/Validation/Create{Entity}CommandValidator.cs`
+3. DTO → `Application/Features/{Feature}/{Entity}Dto.cs`; only DTOs shared across features or layers go in `Application/Dtos/`
+4. Command, handler and validator → one file, `Application/Features/{Feature}/Create{Entity}.cs`; queries the same way, `Get{Entities}.cs`
+5. A rule that create and update share → one helper in the slice, as in `LiabilityRules.cs`
 6. Domain Event → `Domain/Events/{Entity}CreatedEvent.cs` (implements `INotification`)
 7. Service interface + implementation → `Application/Interfaces/I{Entity}Service.cs` + `Application/Services/{Entity}Service.cs`
 8. Controller → `Api/Controllers/{Entity}Controller.cs` (`[ApiController]`, `[Route("api/[controller]")]`)
 9. DI registration → `Api/Program.cs` (AddScoped); Supabase client itself comes from `AddSupabase()` in `Infrastructure/Supabase/DependencyInjection.cs`
 10. Route allowlist → add the new `/api` path to the middleware in `Api/Program.cs`. With `CashflowPilot:Enabled` on, an unlisted route returns 404; with it off, every `/api` route does. Writes outside the owner-scoped modules also need an entry in the `checkedMutation` list
-11. Tests → `tests/PersonalFinance.Tests/Commands/Create{Entity}CommandHandlerTests.cs` and/or `Services/{Entity}ServiceTests.cs`
+11. Tests → `tests/PersonalFinance.Tests/Features/{Feature}/` for a slice, `Services/{Entity}ServiceTests.cs` for a shared service
 
 ## Supabase Data Conventions
 

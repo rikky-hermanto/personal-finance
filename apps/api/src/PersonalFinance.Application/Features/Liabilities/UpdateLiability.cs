@@ -1,17 +1,42 @@
+using FluentValidation;
 using MediatR;
 using Microsoft.Extensions.Logging;
-using PersonalFinance.Application.Commands.Liabilities;
+using PersonalFinance.Application.Interfaces;
 using PersonalFinance.Domain.Entities;
 using static Supabase.Postgrest.Constants;
 
+namespace PersonalFinance.Application.Features.Liabilities;
+
+public record UpdateLiabilityCommand(
+    Guid Id,
+    string Name,
+    string LiabilityType,
+    decimal Principal,
+    decimal? InterestRate,
+    DateOnly? EndDate,
+    decimal? MonthlyPayment
+) : IRequest<LiabilityDto?>, IAffectsJourney;
+
+public class UpdateLiabilityCommandValidator : AbstractValidator<UpdateLiabilityCommand>
+{
+    public UpdateLiabilityCommandValidator()
+    {
+        RuleFor(x => x.Name).ValidName();
+        RuleFor(x => x.LiabilityType).ValidLiabilityType();
+        RuleFor(x => x.Principal).ValidPrincipal();
+    }
+}
+
 public class UpdateLiabilityCommandHandler(
     Supabase.Client supabase,
+    IValidator<UpdateLiabilityCommand> validator,
     ILogger<UpdateLiabilityCommandHandler> logger
-) : IRequestHandler<UpdateLiabilityCommand, Liability?>
+) : IRequestHandler<UpdateLiabilityCommand, LiabilityDto?>
 {
-    public async Task<Liability?> Handle(UpdateLiabilityCommand request, CancellationToken cancellationToken)
+    public async Task<LiabilityDto?> Handle(UpdateLiabilityCommand request, CancellationToken cancellationToken)
     {
         logger.LogInformation("Updating liability: {Id}", request.Id);
+        await validator.ValidateAndThrowAsync(request, cancellationToken);
 
         var existing = await supabase.From<Liability>()
             .Filter("id", Operator.Equals, request.Id.ToString())
@@ -41,6 +66,6 @@ public class UpdateLiabilityCommandHandler(
         existing.Principal = request.Principal;
         existing.InterestRate = request.InterestRate;
         existing.MonthlyPayment = request.MonthlyPayment;
-        return existing;
+        return LiabilityDto.From(existing);
     }
 }

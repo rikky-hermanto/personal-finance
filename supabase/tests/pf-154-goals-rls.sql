@@ -1,7 +1,7 @@
 -- Disposable local database only. All fixtures roll back.
 -- PF-154 goals: B cannot read A's goals, cannot attach a contribution or cost item to A's goal
 -- (composite FK), cannot insert as A (RLS), and kind/tier cannot drift (goals_kind_tier).
--- Run: docker exec -i supabase_db_personal-finance psql -U postgres -d postgres < supabase/tests/pf-154-goals-rls.sql
+-- Run: node scripts/e2e-live.mjs run (or `test --phase sql` against a stack started with `up`)
 \set ON_ERROR_STOP on
 BEGIN;
 SELECT gen_random_uuid() AS a, gen_random_uuid() AS b, gen_random_uuid() AS goal_a \gset

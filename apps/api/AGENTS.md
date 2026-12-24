@@ -10,7 +10,8 @@ Read `../../.agents/rules/backend.md` and `../../.agents/rules/governance.md` fo
 - Keep project dependencies inward: Domain has no project references; Application references Domain; Infrastructure references Application/Domain; Api composes Application and Infrastructure.
 - Persistence uses Supabase/PostgREST. Do not reintroduce EF Core, DbContext, or in-memory EF test fixtures.
 - Keep controllers thin; route behavior through MediatR and Application services. Controllers should not access `Supabase.Client` directly.
-- Commands/handlers belong in `src/PersonalFinance.Application/Commands/`; validators in `Validation/`; interfaces in `Interfaces/`; shared DTOs in `Dtos/`.
+- New features go in `src/PersonalFinance.Application/Features/{Feature}/`, one file per use case (command or query, handler, validator) with the feature's DTO beside them. The reference slice is `Features/Liabilities/`; the reasoning is in `docs/architecture/README.md`.
+- Older features keep commands/handlers in `Commands/` and validators in `Validation/`. Move one only when already changing it. Interfaces stay in `Interfaces/`; DTOs shared across features stay in `Dtos/`.
 - Follow existing dependency injection, FluentValidation, and domain-event patterns. Preserve required events after successful mutations.
 - Entities in `src/PersonalFinance.Domain/Entities/` use PostgREST attributes and snake_case database columns. Schema changes belong in repository-root `supabase/migrations/`.
 - Match namespaces to paths, preserve nullable annotations, and use `Async` suffixes except framework methods such as MediatR `Handle` and controller actions.

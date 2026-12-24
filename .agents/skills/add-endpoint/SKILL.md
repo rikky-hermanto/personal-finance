@@ -21,13 +21,16 @@ Implement only requested operations, not an automatic full CRUD feature.
   do not assume every key is an integer.
 - Add timestamped SQL in root `supabase/migrations/` for schema changes, including
   appropriate indexes and access policies. Do not automatically push/reset a database.
-- DTOs belong in `apps/api/src/PersonalFinance.Application/Dtos/`. No Persistence
+- A feature's DTO sits in its slice; only DTOs shared across features belong in
+  `apps/api/src/PersonalFinance.Application/Dtos/`. No Persistence
   project, DbContext, EF migration, or Infrastructure-owned shared DTO is needed.
 
 ## Implementation
 
-- Keep orchestration in Application commands/handlers/services and validation in
-  `Application/Validation/`. Use the existing Supabase-backed service boundaries.
+- For a new feature, copy the reference slice `Application/Features/Liabilities/`: one
+  file per use case holding its command or query, handler and validator. Extend an older
+  feature where it already lives (`Commands/`, `Validation/`). Use the existing
+  Supabase-backed service boundaries.
 - Put interfaces in `Application/Interfaces/`; follow nearby implementations rather
   than imposing a new repository layer.
 - Preserve required domain events after successful persistence. Handle failures using

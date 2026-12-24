@@ -8,6 +8,13 @@ Domain's PostgREST attributes and MediatR dependency are intentional. Controller
 services/handlers rather than Supabase.Client. Follow actual nearby handlers rather
 than inventing an EF repository or a new Persistence project.
 
+New features are slices in `Application/Features/{Feature}/`: one file per use case with its
+command or query, handler and, where needed, validator, and the DTO beside them. Copy the
+reference slice, `Features/Liabilities`. Older features keep `Commands/`, `Validation/` and
+`Dtos/`; move one only when already changing it. Logic several features must agree on
+(scoring, quests, parsers) stays in the shared core. `ControllerDependencyTests` fails when
+a new controller injects Supabase.Client. Reasoning: `docs/architecture/README.md`.
+
 New entities need explicit table/key/column mappings, timestamped SQL migrations in
 `supabase/migrations/`, validation, DI wiring, and relevant events/tests. Inspect actual
 ID types. Record timezone meaning; specifying UTC is not conversion from local time.

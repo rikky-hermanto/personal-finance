@@ -87,7 +87,7 @@ Development uses Supabase CLI (Postgres 17, API 54321, DB 54322, Studio 54323). 
 - Some PostgREST consumers request large ranges without paging while local `max_rows=1000`; Dashboard/Spending/Buckets page separately. Requested ranges alone do not establish complete large-dataset coverage.
 - Durable advisor memory and complete container environment wiring are unfinished. Per-user isolation now comes from the PF-S08 owner RLS policies, not the earlier permissive ones.
 - Historical PF-AI008 record: 41 advisor checks passed; full AI suite 193 passed / 1 pre-existing merchant-suggester PII failure; dependency conflicts recorded. PF-141 has a separate offline verification record. These are previous runs, not October 8 results. On 2026-12-20 the deferred advisor checks ran live: 4 of 5 scenarios passed and the full AI suite had 600 passing tests.
-- CI: `.github/workflows/ci.yml` (PF-142) runs the local gates and the mocked e2e suite (PF-162) on every push and PR to `main`. `e2e-live.yml` runs the live journeys nightly and on demand; it does not block merges or deploys.
+- CI: `.github/workflows/ci.yml` (PF-142) runs the local gates and the mocked e2e suite (PF-162) on every push and PR to `main`. `e2e-live.yml` runs the SQL access tests (PF-163) and the live journeys nightly and on demand; it does not block merges or deploys.
 - This sync inspected source, migrations, manifests, tests and plans. Shell execution was unavailable (process helper initialization failed; Node spawning returned EPERM), so no build/test/live checks or GitHub reconciliation ran today.
 
 ## Product Decisions

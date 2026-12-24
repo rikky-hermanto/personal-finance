@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * Live end-to-end tests on a disposable stack. Never touches the normal local stack.
+ * Live end-to-end tests and SQL access tests on a disposable stack. Never touches the normal local stack.
  *
  *   node scripts/e2e-live.mjs run  [-- <playwright args>]   build, start, test, always clean up
  *   node scripts/e2e-live.mjs up                            start and keep running (Ctrl+C or `stop` ends it)
- *   node scripts/e2e-live.mjs test [--phase journeys|expiry|all] [-- <playwright args>]
- *                                                           run specs against a stack started with `up`
+ *   node scripts/e2e-live.mjs test [--phase sql|journeys|expiry|all] [-- <playwright args>]
+ *                                                           run checks against a stack started with `up`
  *   node scripts/e2e-live.mjs stop [--leftovers]            stop the stack; --leftovers also clears one
  *                                                           that has no state file (a crashed run)
  *
@@ -35,6 +35,15 @@ const SUPABASE_URL = 'http://127.0.0.1:55421';
 const FRONTEND_PORT = 8088; // playwright.live.config.ts; also the only origin the API's CORS allows
 const HARNESS_PORTS = [55420, 55421, 55422, 55423, 55424, 55425, 55426, 55427, 55429, 18083];
 const ENFORCE_MIGRATION = '20261009090000_pf_s08_owner_enforce.sql';
+
+// Who can read and write which rows, checked in the database itself. The .NET fake (FakePostgrest) cannot see
+// this. Each file only reads or rolls back its own fixtures. runSqlFile can reach DB_CONTAINER and nothing else.
+const ACCESS_TESTS = [
+  'pf-s08-rls-smoke.sql',
+  'pf-s08-deferred-modules-rls.sql',
+  'pf-154-goals-rls.sql',
+  'pf-s08-exposed-grants.sql',
+];
 
 const DEFAULT_JWT_EXPIRY = 3600;
 // Short enough to wait for, long enough to sign in and read a page before it runs out.
@@ -148,7 +157,7 @@ async function preflight() {
 }
 
 /** The PF-S08 staged copy: historical migrations up to owner-expand; the rest follow after the ownership gate. */
-function createWorkdir() {
+async function createWorkdir() {
   const workdir = fs.mkdtempSync(path.join(os.tmpdir(), 'pf-e2e-live-'));
   const migrations = path.join(workdir, 'supabase', 'migrations');
   fs.mkdirSync(migrations, { recursive: true });
@@ -165,13 +174,19 @@ function createWorkdir() {
   // Every run signs in several times from one address, and `up` mode repeats that within minutes.
   config = replace(config, 'sign_in_sign_ups = 30', 'sign_in_sign_ups = 1000');
   fs.writeFileSync(path.join(workdir, 'supabase', 'config.toml'), config);
-  copyMigrations(workdir, (name) => name < ENFORCE_MIGRATION);
+  await copyMigrations(workdir, (name) => name < ENFORCE_MIGRATION);
   return workdir;
 }
 
-function copyMigrations(workdir, include) {
+/**
+ * Asks Git for the list, so new uncommitted migrations count but ignored ones do not. An ignored file here is
+ * a personal seed: it must not reach the test database, and it makes the empty-harness guard refuse to go on.
+ */
+async function copyMigrations(workdir, include) {
   const source = path.join(REPO, 'supabase', 'migrations');
-  const names = fs.readdirSync(source).filter((name) => name.endsWith('.sql') && include(name)).sort();
+  const { stdout } = await run('git', ['ls-files', '--cached', '--others', '--exclude-standard', '--', source]);
+  const names = stdout.split('\n').map((line) => path.basename(line.trim()))
+    .filter((name) => name.endsWith('.sql') && fs.existsSync(path.join(source, name)) && include(name)).sort();
   if (!names.length) throw new Error('No migrations matched the stage');
   for (const name of names) fs.copyFileSync(path.join(source, name), path.join(workdir, 'supabase', 'migrations', name));
 }
@@ -222,7 +237,7 @@ async function buildDatabase(workdir) {
   await runSqlFile('scripts/pf-s08-ownership-preflight.sql');
   await runSqlFile('scripts/pf-s08-ownership-gate.sql');
   log('Applying the enforce stage and every later migration…');
-  copyMigrations(workdir, (name) => name >= ENFORCE_MIGRATION);
+  await copyMigrations(workdir, (name) => name >= ENFORCE_MIGRATION);
   await supabase(['migration', 'up', '--local', '--workdir', workdir]);
 }
 
@@ -377,7 +392,7 @@ async function startStack(onStop) {
   await preflight();
   const stack = { workdir: null, stub: null, api: null, supabaseStarted: false };
   try {
-    stack.workdir = createWorkdir();
+    stack.workdir = await createWorkdir();
     stack.runToken = randomUUID();
     stack.stub = await startStub(stack.runToken, onStop);
     writeState(stack);
@@ -475,14 +490,30 @@ async function runPlaywright(state, project, args) {
   });
 }
 
-/** Journeys first; the expiry journey needs its own Auth setting, so it runs after a restart. */
+/** Runs every file even after a failure, so one run reports everything that is wrong. */
+async function runAccessTests() {
+  let failed = 0;
+  for (const name of ACCESS_TESTS) {
+    try {
+      await runSqlFile(`tests/${name}`);
+      log(`SQL access test passed: ${name}`);
+    } catch (error) {
+      failed = 1;
+      log(`SQL access test FAILED: ${name}\n${error.message}`);
+    }
+  }
+  return failed;
+}
+
+/** SQL first, on a database no journey has touched. The expiry journey needs its own Auth setting, so it is last. */
 async function runPhases(state, phase, args) {
   let failed = 0;
-  if (phase !== 'expiry') {
+  if (phase === 'sql' || phase === 'all') failed = await runAccessTests();
+  if (phase === 'journeys' || phase === 'all') {
     await setJwtExpiry(state.workdir, DEFAULT_JWT_EXPIRY);
     if (await runPlaywright(state, 'journeys', args)) failed = 1;
   }
-  if (phase !== 'journeys') {
+  if (phase === 'expiry' || phase === 'all') {
     await setJwtExpiry(state.workdir, SHORT_JWT_EXPIRY);
     if (await runPlaywright(state, 'session-expiry', args)) failed = 1;
   }
@@ -578,7 +609,7 @@ async function commandStop(leftovers) {
 }
 
 function usage() {
-  console.log('Usage: node scripts/e2e-live.mjs <run|up|test|stop> [--phase journeys|expiry|all] [--leftovers] [-- <playwright args>]');
+  console.log('Usage: node scripts/e2e-live.mjs <run|up|test|stop> [--phase sql|journeys|expiry|all] [--leftovers] [-- <playwright args>]');
   return 2;
 }
 
@@ -587,10 +618,10 @@ async function main() {
   const split = rest.indexOf('--');
   const options = split === -1 ? rest : rest.slice(0, split);
   const passThrough = split === -1 ? [] : rest.slice(split + 1);
-  const known = new Set(['--phase', '--leftovers', 'journeys', 'expiry', 'all']);
+  const known = new Set(['--phase', '--leftovers', 'sql', 'journeys', 'expiry', 'all']);
   if (options.some((option) => !known.has(option))) return usage();
   const phase = options.includes('--phase') ? options[options.indexOf('--phase') + 1] : 'all';
-  if (!['journeys', 'expiry', 'all'].includes(phase)) return usage();
+  if (!['sql', 'journeys', 'expiry', 'all'].includes(phase)) return usage();
   switch (command) {
     case 'run': return commandRun(passThrough);
     case 'up': return commandUp();
