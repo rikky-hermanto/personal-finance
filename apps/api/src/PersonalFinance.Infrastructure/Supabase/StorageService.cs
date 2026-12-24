@@ -41,7 +41,7 @@ public class StorageService : IFileStorageService
         _logger.LogInformation("Downloading file from {Path} in bucket {Bucket}", path, BucketName);
         
         var bucket = _supabase.Storage.From(BucketName);
-        var fileBytes = await bucket.Download(path, null);
+        var fileBytes = await bucket.Download(path, (EventHandler<float>?)null);
 
         if (fileBytes == null || fileBytes.Length == 0)
         {

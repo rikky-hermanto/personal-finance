@@ -93,12 +93,11 @@ function run(command, args, { env = cleanEnv(), cwd = REPO, input, allowFailure 
 }
 
 function supabaseCli() {
-  const names = process.platform === 'win32' ? ['supabase.exe', 'supabase'] : ['supabase'];
-  const found = names.map((name) => path.join(REPO, 'node_modules', 'supabase', 'bin', name)).find((p) => fs.existsSync(p));
-  if (!found) throw new Refused('The Supabase CLI is not installed. Run `npm ci` in the repository root.');
-  return found;
+  const script = path.join(REPO, 'node_modules', 'supabase', 'dist', 'supabase.js');
+  if (!fs.existsSync(script)) throw new Refused('The Supabase CLI is not installed. Run `npm ci` in the repository root.');
+  return script;
 }
-const supabase = (args, options) => run(supabaseCli(), args, options);
+const supabase = (args, options) => run(process.execPath, [supabaseCli(), ...args], options);
 
 const canListen = (port, host) => new Promise((resolve) => {
   const server = net.createServer();
