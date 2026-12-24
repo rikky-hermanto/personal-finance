@@ -1,7 +1,9 @@
+import re
+from datetime import date as calendar_date
 from enum import Enum
 from typing import Literal
 from decimal import Decimal
-from pydantic import BaseModel, Field, ConfigDict, field_validator
+from pydantic import BaseModel, Field, ConfigDict, field_validator, model_validator
 
 
 class FlowType(str, Enum):
@@ -9,19 +11,56 @@ class FlowType(str, Enum):
     CR = "CR"   # Credit / deposit
 
 
+_ISO_DATE = re.compile(r"((?:19|20)\d{2}-\d{2}-\d{2})(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?)?")
+
+
 class TransactionResult(BaseModel):
+    """One extracted row. A value that could be misread fails validation, and the parser counts the
+    row as skipped, because a wrong amount or date in the preview looks like a normal one."""
+
     date: str                                          # ISO 8601: YYYY-MM-DD
     description: str
     remarks: str = ""                                  # secondary bank description
     flow: FlowType
     type: Literal["Expense", "Income"] = "Expense"    # categorization hint
-    amount_idr: float
+    amount_idr: float = Field(allow_inf_nan=False)     # positive: flow carries the direction
     currency: str = "IDR"
-    exchange_rate: float | None = None                 # Wise FX only, null for IDR banks
-    statement_balance: float | None = None             # balance from bank statement
+    exchange_rate: float | None = Field(default=None, allow_inf_nan=False)      # Wise FX only, null for IDR banks
+    statement_balance: float | None = Field(default=None, allow_inf_nan=False)  # balance from bank statement
     account_name: str = ""
     category: str = "Uncategorized"                    # .NET ICategoryRuleService re-categorizes
     raw_text: str = ""                                 # original bank line (audit trail)
+
+    @field_validator("date")
+    @classmethod
+    def _date_is_iso(cls, value: str) -> str:
+        match = _ISO_DATE.fullmatch(value)
+        if match is None:
+            raise ValueError("date is not ISO 8601")
+        calendar_date.fromisoformat(match.group(1))  # raises for 2025-02-30
+        return value
+
+    @field_validator("amount_idr", "exchange_rate", "statement_balance", mode="before")
+    @classmethod
+    def _number_is_not_text(cls, value: object) -> object:
+        """Pydantic would turn the text "105.000" (105 thousand rupiah) into 105.0."""
+        if isinstance(value, (str, bool)):
+            raise ValueError("expected a JSON number")
+        return value
+
+    @model_validator(mode="after")
+    def _amount_has_one_reading(self) -> "TransactionResult":
+        if self.amount_idr < 0:
+            # A minus on a debit repeats what flow says. On a credit, one of the two is wrong.
+            if self.flow is not FlowType.DB:
+                raise ValueError("credit with a negative amount")
+            self.amount_idr = -self.amount_idr
+        self.currency = self.currency.strip().upper() or "IDR"
+        if self.currency.rstrip(".") == "RP":
+            self.currency = "IDR"
+        if self.currency != "IDR" and self.exchange_rate is None:
+            raise ValueError("foreign amount without an exchange rate may not be in rupiah")
+        return self
 
 
 class ParseRequest(BaseModel):

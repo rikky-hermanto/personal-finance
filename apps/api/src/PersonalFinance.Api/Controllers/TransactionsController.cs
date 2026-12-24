@@ -8,6 +8,7 @@ using PersonalFinance.Api.Models;
 using PersonalFinance.Application.Commands;
 using PersonalFinance.Application.Dtos;
 using PersonalFinance.Application.Interfaces;
+using PersonalFinance.Application.Services;
 using PersonalFinance.Domain.Entities;
 using PersonalFinance.Infrastructure.External;
 using static Supabase.Postgrest.Constants;
@@ -37,6 +38,7 @@ public class TransactionsController : ControllerBase
     private readonly ILlmSearchClient _searchClient;
     private readonly IConfiguration _configuration;
     private readonly IUploadFileValidator _uploadFileValidator;
+    private readonly IStatementImportReport _importReport;
     private readonly TimeSpan _parseTimeout;
 
     public TransactionsController(
@@ -56,7 +58,8 @@ public class TransactionsController : ControllerBase
         ILlmSearchClient searchClient,
         IConfiguration configuration,
         IUploadFileValidator uploadFileValidator,
-        IOptions<UploadOptions> uploadOptions)
+        IOptions<UploadOptions> uploadOptions,
+        IStatementImportReport importReport)
     {
         _logger = logger;
         _statementImportService = statementImportService;
@@ -74,6 +77,7 @@ public class TransactionsController : ControllerBase
         _searchClient = searchClient;
         _configuration = configuration;
         _uploadFileValidator = uploadFileValidator;
+        _importReport = importReport;
         _parseTimeout = TimeSpan.FromSeconds(Math.Max(1, uploadOptions.Value.ParseTimeoutSeconds));
     }
 
@@ -165,7 +169,7 @@ public class TransactionsController : ControllerBase
             await ResolveAccountIdsAsync(transactions);
 
             var allTransactions = await _transactionService.IdentifyDuplicatesAsync(transactions);
-            return Ok(new { Transactions = allTransactions, Hash = hash });
+            return Ok(new { Transactions = allTransactions, Hash = hash, _importReport.UnreadRows });
         }
         catch (Exception ex)
         {
@@ -270,6 +274,10 @@ public class TransactionsController : ControllerBase
                 return this.LoggedError(_logger, exception, 503, "The AI reading service is temporarily busy.");
             case LlmExtractionException:
                 return this.LoggedError(_logger, exception, 422, "The AI service could not read this file.");
+            case StatementFormatException unreadable:
+                return this.LoggedError(_logger, exception, 422, unreadable.UserMessage);
+            case InvalidDataException:
+                return this.LoggedError(_logger, exception, 422, "This file could not be read as a bank statement.");
             case ParseTimeoutException:
                 return this.LoggedError(_logger, exception, 422,
                     "Reading this file took too long. Check the file is a valid bank statement and try again.");
@@ -557,7 +565,8 @@ public class TransactionsController : ControllerBase
 
             foreach (var t in transactions)
             {
-                csv.WriteField(t.Date.ToString("M/d/yy H:mm", CultureInfo.InvariantCulture));
+                // ISO has one reading, so the file can be imported again; seconds are part of the duplicate check.
+                csv.WriteField(t.Date.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture));
                 csv.WriteField(t.Description);
                 csv.WriteField(t.Remarks);
                 csv.WriteField(t.Flow);
@@ -634,6 +643,13 @@ public class TransactionsController : ControllerBase
                 continue;
             }
 
+            // The app's own export writes the account's ID in this column.
+            if (Guid.TryParse(wallet, out var exportedId) && accounts.Any(a => a.Id == exportedId))
+            {
+                walletToAccount[wallet] = exportedId;
+                continue;
+            }
+
             var (matchId, isFuzzy) = ScoreBestMatch(wallet, accounts, institutionNameById);
             walletToAccount[wallet] = matchId;
 
@@ -667,6 +683,8 @@ public class TransactionsController : ControllerBase
     {
         var normW = Normalize(wallet);
         var normC = Normalize(candidate);
+        // "-" stands for "no account in the file". It normalizes to nothing, and every name contains nothing.
+        if (normW.Length == 0 || normC.Length == 0) return 0f;
         if (normW.Contains(normC) || normC.Contains(normW)) return 1f;
 
         var wTokens = Tokenize(wallet);

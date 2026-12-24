@@ -24,8 +24,10 @@ public sealed class LlmExtractionClientContractTests
         }
     }
 
-    private static LlmExtractionClient Client(CapturingHandler handler) =>
-        new(new HttpClient(handler) { BaseAddress = new Uri("http://ai-service:8000") }, NullLogger<LlmExtractionClient>.Instance);
+    private readonly PersonalFinance.Application.Services.StatementImportReport _report = new();
+
+    private LlmExtractionClient Client(CapturingHandler handler) =>
+        new(new HttpClient(handler) { BaseAddress = new Uri("http://ai-service:8000") }, NullLogger<LlmExtractionClient>.Instance, _report);
 
     private static Stream Bytes() => new MemoryStream([0x25, 0x50, 0x44, 0x46]);
 
@@ -151,6 +153,41 @@ public sealed class LlmExtractionClientContractTests
         Assert.Equal(("GOPAY TOPUP", "DB", "E-Wallet", "Jago"), (row.Description, row.Flow, row.Category, row.AccountName));
         Assert.Null(row.StatementBalance);
         Assert.Equal(0m, row.Balance);
+        Assert.Equal(2, _report.UnreadRows); // the service's skipped rows reach the preview
+    }
+
+    [Theory]
+    [InlineData("03/04/2025")]   // used to be read by the host's culture
+    [InlineData("2025-13-01")]
+    [InlineData("")]
+    public async Task ParsePdfAsync_DateNotIso_LeavesTheRowOutAndCountsIt(string date)
+    {
+        // Arrange: one bad date used to fail the whole file
+        var good = OneRow[(OneRow.IndexOf('[') + 1)..OneRow.IndexOf(']')];
+        var bad = good.Replace("2025-04-02T12:30:00", date);
+        var handler = new CapturingHandler(HttpStatusCode.OK, $$"""{"transactions":[{{bad}},{{good}}],"total_parsed":2,"skipped_rows":1,"pages_processed":1}""");
+
+        // Act
+        var rows = await Client(handler).ParsePdfAsync(Bytes(), "jago.pdf", null, null);
+
+        // Assert
+        Assert.Equal(new DateTime(2025, 4, 2, 12, 30, 0), Assert.Single(rows).Date);
+        Assert.Equal(2, _report.UnreadRows); // one from the service, one here
+    }
+
+    [Fact]
+    public async Task ParsePdfAsync_LargeAmountAndOffsetDate_AreKeptExactly()
+    {
+        // Arrange: a double has room for about 15 digits; converting through it gave 12345678901234.6
+        var handler = new CapturingHandler(HttpStatusCode.OK,
+            OneRow.Replace("45500.5", "12345678901234.56").Replace("2025-04-02T12:30:00", "2025-04-02T02:30:00+07:00"));
+
+        // Act
+        var row = Assert.Single(await Client(handler).ParsePdfAsync(Bytes(), "jago.pdf", null, null));
+
+        // Assert
+        Assert.Equal(12_345_678_901_234.56m, row.AmountIdr);
+        Assert.Equal(new DateTime(2025, 4, 2, 2, 30, 0), row.Date); // the statement's clock, not 1 April 19:30 UTC
     }
 
     [Fact]

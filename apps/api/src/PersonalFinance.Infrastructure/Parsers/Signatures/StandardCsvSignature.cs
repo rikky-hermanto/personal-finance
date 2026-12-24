@@ -7,9 +7,11 @@ public sealed class StandardCsvSignature : IBankSignature
     public bool AppliesTo(string contentType) =>
         contentType.StartsWith("text/csv", StringComparison.OrdinalIgnoreCase);
 
-    public bool Matches(BankProbeContext ctx) =>
-        ctx.CsvTokenizedLines.Any(t =>
-            t.Contains("DATE") &&
-            (t.Contains("ITEM") || t.Contains("DESCRIPTION")) &&
-            t.Contains("AMOUNT"));
+    public bool Matches(BankProbeContext ctx) => ctx.CsvTokenizedLines.Any(IsHeader);
+
+    /// <summary>Shared with DefaultCsvParser, so a file recognised here is read from the same header line.</summary>
+    internal static bool IsHeader(HashSet<string> tokens) =>
+        tokens.Contains("DATE") &&
+        (tokens.Contains("ITEM") || tokens.Contains("DESCRIPTION")) &&
+        tokens.Contains("AMOUNT");
 }

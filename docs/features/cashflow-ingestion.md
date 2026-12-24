@@ -90,12 +90,21 @@ Each `IBankSignature` implementation declares:
 
 | Bank | Format | BankKey | Parser | Special Handling |
 |------|--------|---------|--------|-----------------|
-| BCA | CSV | `BCA` | `BcaCsvParser` | Semantic-anchor: scans up to 15 lines for `TANGGAL/KETERANGAN/JUMLAH/SALDO`; detects delimiter (`,` / `;` / `\t`); `CABANG` column = BCA-unique fingerprint |
-| NeoBank | PDF | `NEOBANK` | `NeoBankPdfParser` | PdfPig text extraction + regex (`dd MMM yyyy`); amount sign (`-`/`+`) determines `flow`; balance from last 2 numeric matches per entry |
+| BCA | CSV | `BCA` | `BcaCsvParser` | Semantic-anchor: scans up to 15 lines for `TANGGAL/KETERANGAN/JUMLAH/SALDO`; detects delimiter (`,` / `;` / `\t`); `CABANG` column = BCA-unique fingerprint. Dates have no year: the `Periode` line settles it, otherwise the latest year that is not in the future |
+| NeoBank | PDF | `NEOBANK` | `NeoBankPdfParser` | PdfPig text extraction + regex (`dd MMM yyyy`); English or Indonesian months; the first complete `mutation balance` pair after the date is the row's own, unless a later pair continues the running balance. Rows it cannot read are counted, not guessed |
 | Superbank | PDF | `SUPERBANK` | `LlmPdfParser` | Routes to LLM extraction; bank-specific prompt in Python `app/prompts/superbank_v1.py` — but currently `LlmPdfParser` passes `bankHint: null` to the client, so the Superbank prompt is NOT applied via the BankIdentifier path (see note below) |
 | Bank Jago | Screenshot | *(no BankKey)* | `LlmExtractionClient` | Image path bypasses BankIdentifier; `bankHint` passed from frontend `[FromForm]` parameter |
-| Standard / Wise | CSV | `STANDARD` | `DefaultCsvParser` | Generic CSV fallback; auto-detects delimiter; maps `DATE`, `ITEM`, `DESCRIPTION`, `AMOUNT`, `BALANCE`, `WALLET` / `BankAccount` / `Account` headers case-insensitively |
+| Standard / Wise | CSV | `STANDARD` | `DefaultCsvParser` | Generic CSV fallback; auto-detects delimiter; maps `DATE`, `ITEM`, `DESCRIPTION`, `AMOUNT`, `BALANCE`, `WALLET` / `BankAccount` / `Account` headers case-insensitively. Without a flow column, the sign of the amount gives the direction |
 | Unrecognised PDF | PDF | `LLM_PDF` | `LlmPdfParser` | Generic LLM extraction; `bankHint: null` (no bank-specific prompt) |
+
+### When a file is not clear
+
+A wrong number that looks normal is worse than a failed import, so the parsers do not guess.
+
+- **CSV:** the first cell with no single reading stops the import. `StatementFormatException` becomes a 422 that names the line, and nothing is imported, because the user can correct the file. Examples are an unclosed quote, `1,000,000` without quotes in a comma file, `1.23457E+12`, or a foreign amount with no rate.
+- **PDF and screenshot:** the user cannot correct these, so the readable rows are returned and `unreadRows` in the preview response counts the rest. The preview shows it as a warning. A PDF with an unreadable page or no text at all is refused.
+- **Day and month order:** one date such as `25/01/2024` settles the order for the whole file. If no date does, the format from Settings applies.
+- **Dots and commas:** `50.000` is fifty thousand, unless another cell in the same column shows that the dot marks decimals.
 
 > **Note on Superbank bank_hint gap (PF-128):** `IBankStatementParser.ParseAsync()` has no `bankHint` parameter. `LlmPdfParser` always calls `ParsePdfAsync(..., bankHint: null)`. The Superbank-specific prompt in `app/prompts/superbank_v1.py` is reachable only when `bank_hint` is supplied directly to `POST /parse-pdf` — it is currently not triggered by the BankIdentifier → LlmPdfParser routing path. This is known tech debt.
 
