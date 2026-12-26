@@ -253,7 +253,8 @@ Full instructions: [setup guide](../../docs/SETUP.md).
 
 The tests mock the AI vendor, so they cost nothing (598 passed on 2026-12-20). The scripts in
 `evals/` call real models and can cost money or use up a quota: see [evals/README.md](evals/README.md).
-Calls are traced with OpenTelemetry and Langfuse.
+Calls are traced with OpenTelemetry and Langfuse. `LANGFUSE_ENABLED=false` turns Langfuse off; see
+[what leaves the machine](../../docs/SETUP.md#what-leaves-the-machine-pf-149).
 
 ## Where the code is
 

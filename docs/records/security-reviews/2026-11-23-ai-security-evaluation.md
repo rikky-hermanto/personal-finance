@@ -62,6 +62,8 @@ The .NET API has no rate limiter anywhere; the only limits are two upload endpoi
 
 ### 6. MEDIUM — Third-party data decision is accepted but not recorded
 
+> **Status:** Recorded in PF-149 on 2026-12-26, with the `LANGFUSE_ENABLED` switch. The owner says the Gemini key is on the free tier and accepts that; see [accepted-risks.md](../../references/accepted-risks.md#third-party-data-pf-149).
+
 Statement text goes to Gemini for extraction and full prompts go to Langfuse cloud. The owner accepted the Langfuse exposure on 2026-10-22, but PF-149, which records it, confirms the Gemini billing tier (free-tier prompts may be used by Google to improve products) and adds a tracing kill switch, is still in the backlog. Until the tier is confirmed, this is the largest open privacy question.
 
 ### 7. LOW, LATENT — Injection paths that are not covered yet

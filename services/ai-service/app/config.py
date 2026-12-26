@@ -52,7 +52,9 @@ class Settings(BaseSettings):
     # PF-156: the Docker image bakes the reranker model here; /tmp on Cloud Run lives in RAM.
     flashrank_cache_dir: str = "/tmp/flashrank"
 
-    # Langfuse — AI observability
+    # Langfuse — AI observability. Traces hold prompt and response text (PF-149).
+    # LANGFUSE_ENABLED=false turns tracing off without removing the keys.
+    langfuse_enabled: bool = True
     langfuse_public_key: str = ""
     langfuse_secret_key: str = ""
     langfuse_host: str = "https://cloud.langfuse.com"

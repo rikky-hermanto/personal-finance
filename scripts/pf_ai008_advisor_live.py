@@ -164,7 +164,8 @@ def main(args) -> None:
     db_url = values["DB_URL"]
     require(base.endswith(":55421") and ":55422/" in db_url, "Status points outside the disposable harness")
 
-    require(settings.langfuse_public_key and settings.langfuse_secret_key, "Langfuse keys are not set")
+    require(settings.langfuse_enabled and settings.langfuse_public_key and settings.langfuse_secret_key,
+            "Langfuse is off: set LANGFUSE_ENABLED=true and both keys")
     project_id = langfuse_get("/api/public/projects")["data"][0]["id"]  # fails before any billed call
     observations_since(datetime.now(timezone.utc).isoformat())          # so does a changed read API
 

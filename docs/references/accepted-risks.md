@@ -6,6 +6,15 @@ Findings the owner has decided to live with, recorded so they are a conscious ch
 |---------|----------|------|--------|
 | Real names in the public category-rules export (`docs/references/data/category-rules-2026-05-07.csv`, plus two PF-107 docs), present in git history since commit `c77208a7` | Current tree scrubbed in PF-143. History is not rewritten and nothing is force-pushed. The copies in old commits stay exposed and that is accepted. | 2026-10-22 | Owner decision under E-001: a history rewrite plus force-push breaks every clone and open branch. |
 
+## Third-party data (PF-149)
+
+Which data goes where, and which setting controls it: [SETUP.md](../SETUP.md#what-leaves-the-machine-pf-149).
+
+| Finding | Decision | Date | Reason | Evidence | Reverse by |
+|---------|----------|------|--------|----------|------------|
+| Gemini data use: the Gemini API key is on the free tier, where Google may use prompts to improve its products. Statement text, descriptions and amounts are sent to Gemini. | Accepted | 2026-10-22 | Owner decision under E-001 | The owner's own statement on 2026-10-22. The billing state was not checked in Google AI Studio or Cloud Console. | Enable billing on the key's Google project, then update this row with the date checked |
+| Langfuse stores prompts: Langfuse cloud receives prompts and responses of LLM calls, including real statement text, transaction descriptions and amounts. No masking is applied for Langfuse. | Accepted, no masking | 2026-10-22 | Owner decision under E-001 | `services/ai-service/app/observability.py` | Set `LANGFUSE_ENABLED=false` in `services/ai-service/.env` and restart the AI service |
+
 ## Dependencies (PF-147)
 
 Known dependency advisories that are deliberately left open, with the reason each one cannot hurt users and the date the decision was made. Re-check each row when the package is next touched. Decided by the owner on 2026-10-22 under PF-147: fix what ships to users, accept build-time-only advisories in writing.

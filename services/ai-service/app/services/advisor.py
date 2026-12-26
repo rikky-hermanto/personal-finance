@@ -12,6 +12,7 @@ from app.agents.advisor_tools import caller_token
 from app.agents.chat_model_factory import GRAPH_RECURSION_LIMIT
 from app.agents.financial_advisor import advisor_graph, call_fallback
 from app.models import AdvisorRequest, AdvisorResponse
+from app.observability import tracing_enabled
 
 logger = logging.getLogger(__name__)
 
@@ -29,9 +30,10 @@ class AdvisorService:
         # callbacks: routes every node's LLM/tool spans into the existing
         # Langfuse dashboard (PF-AI001) with zero new tracing code — the
         # CallbackHandler reads the default client configured in observability.py.
+        # With tracing off (PF-149) no handler is attached, so it never builds a client.
         config = {
             "configurable": {"thread_id": thread_id},
-            "callbacks": [CallbackHandler()],
+            "callbacks": [CallbackHandler()] if tracing_enabled else [],
             # Groups a conversation's turns into one Langfuse session.
             "metadata": {"langfuse_session_id": session_id},
             "recursion_limit": GRAPH_RECURSION_LIMIT,

@@ -77,6 +77,7 @@ def harness(monkeypatch):
     monkeypatch.setattr(service, "advisor_graph", graph)
     callback = BaseCallbackHandler()
     monkeypatch.setattr(service, "CallbackHandler", lambda: callback)
+    monkeypatch.setattr(service, "tracing_enabled", True)  # PF-149: callback is attached only when tracing is on
     return agent, service, graph, llm, callback
 
 

@@ -54,8 +54,9 @@ separately, at a higher altitude.
                          │    public_key  = settings.langfuse_public_key│
                          │    secret_key  = settings.langfuse_secret_key│
                          │    host        = settings.langfuse_host      │
-                         │    enabled     = bool(keys are set)          │
                          │  )                                           │
+                         │  or a stand-in that does nothing when        │
+                         │  LANGFUSE_ENABLED=false or a key is empty    │
                          │                                              │
                          │  GEMINI_COST   = { gemini-2.5-flash: ... }   │
                          │  ANTHROPIC_COST= { claude-sonnet-4-6: ... }  │
@@ -139,6 +140,7 @@ Settings (pydantic BaseSettings)
 ├── ...existing fields...
 │
 └── «new PF-AI001»
+    ├── langfuse_enabled        LANGFUSE_ENABLED      (default: true; false = off, PF-149)
     ├── langfuse_public_key     LANGFUSE_PUBLIC_KEY   (default: "")
     ├── langfuse_secret_key     LANGFUSE_SECRET_KEY   (default: "")
     └── langfuse_host           LANGFUSE_HOST         (default: https://cloud.langfuse.com)

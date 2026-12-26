@@ -47,10 +47,36 @@ Configure the following locally without copying credentials into documentation o
 | AI generation | `AI_PROVIDER` (`gemini`, `anthropic`, `openai`, `deepseek`, `dashscope`, `groq`, `openai_compatible` or `litellm`), matching API key, matching `AI_MODEL` |
 | AI embeddings | `EMBEDDING_PROVIDER=gemini|openai` (default Gemini), matching key, optional `EMBEDDING_MODEL`, `DATABASE_URL` |
 | LangGraph tools | `NET_API_BASE_URL` (default `http://localhost:7208`) |
-| Tracing | OTEL endpoint/service name; `OTEL_ENABLED` (API and AI service, default `true`; `false` where no collector runs); optional Langfuse host/public/secret keys |
+| Tracing | OTEL endpoint/service name; `OTEL_ENABLED` (API and AI service, default `true`; `false` where no collector runs); optional Langfuse host/public/secret keys; `LANGFUSE_ENABLED=false` turns Langfuse off |
 | Health | API `/health` checks Database and AI Service, plus Grafana in Development or when `Monitoring:GrafanaHealthUrl` is set. Error text of a failed check is shown only in Development. `/health/live` runs no checks |
 | AI MCP server | `MCP_ENABLED` (default `false`). When `true`, `/mcp` requires the `X-Internal-Api-Key` header |
 | Residual categorization | `CATEGORIZATION_BACKEND=llm` by default; Jev requires separate key, pinned model and calibrated threshold after evaluation |
+
+### What leaves the machine (PF-149)
+
+What the app sends to third parties, checked against the code on 2026-12-26:
+
+| Data | Goes to | When | Controlled by |
+|---|---|---|---|
+| Statement text and screenshots | The active AI vendor (Gemini by default) | Upload of a PDF or image that needs LLM extraction. CSV files and NeoBank PDFs are parsed locally | `AI_PROVIDER` and that vendor's key |
+| Transaction descriptions, amounts, account names and category names | The active AI vendor | Categorization and category suggestions | `AI_PROVIDER` and that vendor's key |
+| Portfolio holdings, quantities, average cost and total value | The active AI vendor | Portfolio review | `AI_PROVIDER` and that vendor's key |
+| Chat questions, matching transactions, totals and scores | The active AI vendor | AI chat, the advisor and the categorizer agent (off by default) | `AI_CHAT_ENABLED`, `AI_AGENTS_ENABLED`, `AI_PROVIDER` |
+| Transaction text with category and account name, and search questions | Gemini (default) or OpenAI | Saving transactions and searching, only with AI chat on | `AiChat:Enabled`, `AI_CHAT_ENABLED`, `EMBEDDING_PROVIDER` |
+| Sanitized transaction text and category labels | TypeSafe (Jev) | Categorization, only with `CATEGORIZATION_BACKEND=jev` | `CATEGORIZATION_BACKEND`, `TYPESAFE_API_KEY` |
+| Traces of the calls above (details below) | Langfuse cloud | Every AI call while tracing is on | `LANGFUSE_ENABLED`, `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_HOST` |
+| A currency code and a date | Bank Indonesia | Exchange-rate lookup | Not configurable |
+| No financial data; the browser's IP address and user agent | Google Fonts | Opening the app | Not configurable |
+
+"The active AI vendor" is one of the `AI_PROVIDER` values above. Changing it sends the same data to that vendor instead, and `openai_compatible` and `litellm` can point anywhere.
+
+A Langfuse trace holds token counts, cost and call text. Extraction, categorization, suggestion and portfolio calls store the first 500 characters of the prompt and of the reply. Streamed chat answers store the full prompt but not the reply. The advisor and the categorizer agent store their full messages, tool inputs and tool results. Embedding calls store only the number of texts, and images are not stored. While Langfuse is on, its client also receives the service's request spans (route, status and timing).
+
+Chat and the categorizer agent mask ID, phone and account numbers and emails in transaction descriptions before a call, so the vendor and the trace get the masked text. Everything else, including the question you type, is sent as it is. See the [threat model](operations/ai-threat-model.md).
+
+The AI service can also serve MCP tools at `/mcp` (off by default, `MCP_ENABLED`). An MCP client that you connect receives the transactions and scores it asks for, and usually passes them to its own AI vendor.
+
+Langfuse tracing is off when `LANGFUSE_ENABLED=false` or either key is empty. No client is created in that state. Restart the AI service after changing it. Decisions and dates: [references/accepted-risks.md](references/accepted-risks.md#third-party-data-pf-149).
 
 Obtain local Supabase keys from `npx supabase status` after startup; keep service-role/secret keys server-side. The frontend Supabase module throws when its URL or anon key is missing. Keep `VITE_API_URL` at `http://localhost:7208`: `npm start` serves no HTTPS port.
 

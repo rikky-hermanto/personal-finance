@@ -31,7 +31,7 @@ The evaluation in [2026-11-23-ai-security-evaluation.md](../../docs/records/secu
 | 3. Advisor prompt contradicts the rubric | STEPS 8–9 |
 | 4. Portfolio review: no disclosure, browser-set provenance | STEPS 10–12 |
 | 5. Dependencies and no lockfile | STEPS 14–17. The `langgraph`/`langchain` `<1.0` pins are an **accepted risk (PF-147)** and stay. |
-| 6. Gemini tier and Langfuse prompts | **PF-149** (backlog). Not repeated here. |
+| 6. Gemini tier and Langfuse prompts | **PF-149** (done). Not repeated here. |
 | 7. Categorizer agent and `/advisor` guards | STEPS 4 and 6. Extraction (`/parse*`) stays as is: the upload preview and explicit submit step bound it. |
 | 8. Advisor memory unbounded | STEP 5 |
 | 9. Floating action and tool versions | STEP 18. Compose `:latest` images and the root container belong to **PF-148**. |

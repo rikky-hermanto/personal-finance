@@ -1,14 +1,15 @@
 ---
 id: PF-149
 epic: E-001
-flags: [Ready]
+flags: []
 ---
 
 # PF-149 — Record the third-party data decision (Gemini tier, Langfuse prompts)
 
 > **GitHub Issue:** _(create when scheduling)_
-> **Status:** To Do
-> **Started:** —
+> **Status:** Done
+> **Started:** 2026-10-22 (merged with main and re-checked 2026-12-26)
+> **Board objective:** Write down which outside services see your financial data, and add one setting that stops sending AI traces.
 > **Epic:** E-001 (slice 7 of 8)
 > **Sensitive:** privacy. Never print an API key or paste statement text.
 > **Planned from branch:** main
@@ -19,11 +20,11 @@ Statement text is sent to Gemini for extraction, and Langfuse cloud stores full 
 
 ## Acceptance Criteria
 
-- [ ] `docs/references/accepted-risks.md` has two rows: (1) Gemini data use — records the date the owner confirmed the key's billing tier (a plain statement from the owner; the executor must ask the owner and never guess) and the source they used; (2) Langfuse stores full prompts — decision "accepted, no masking", date `2026-10-22`, reason "owner decision under E-001", plus a note that real statement text, descriptions and amounts are in those prompts.
-- [ ] `docs/architecture/` (or `services/ai-service/README`/`docs/SETUP.md`, wherever the Langfuse variables are documented) lists exactly what leaves the machine: statement text to Gemini and Anthropic (alternate provider), full prompts and responses to Langfuse cloud, and which environment variables control each.
-- [ ] Langfuse tracing can be turned off by setting its keys empty or a single flag (for example `LANGFUSE_ENABLED=false`), with no code change at call sites. If this already exists, document it and add a test; if not, add the flag in the AI service's config and make `GeminiProvider` and `AnthropicProvider` skip tracing when it is off.
-- [ ] A pytest test shows that with tracing disabled no Langfuse client is created or called (LLM calls mocked).
-- [ ] No statement text, key, or personal data appears in the new docs or tests.
+- [x] `docs/references/accepted-risks.md` has two rows: (1) Gemini data use — records the date the owner confirmed the key's billing tier (a plain statement from the owner; the executor must ask the owner and never guess) and the source they used; (2) Langfuse stores full prompts — decision "accepted, no masking", date `2026-10-22`, reason "owner decision under E-001", plus a note that real statement text, descriptions and amounts are in those prompts.
+- [x] `docs/architecture/` (or `services/ai-service/README`/`docs/SETUP.md`, wherever the Langfuse variables are documented) lists exactly what leaves the machine: statement text to Gemini and Anthropic (alternate provider), full prompts and responses to Langfuse cloud, and which environment variables control each.
+- [x] Langfuse tracing can be turned off by setting its keys empty or a single flag (for example `LANGFUSE_ENABLED=false`), with no code change at call sites. If this already exists, document it and add a test; if not, add the flag in the AI service's config and make `GeminiProvider` and `AnthropicProvider` skip tracing when it is off.
+- [x] A pytest test shows that with tracing disabled no Langfuse client is created or called (LLM calls mocked).
+- [x] No statement text, key, or personal data appears in the new docs or tests.
 
 ## Approach
 
@@ -44,27 +45,29 @@ This is mostly a record-keeping ticket. The one code change is a kill switch for
 
 ## TODO
 
-### [ ] STEP 1 — Ask the owner about the Gemini billing tier
+### [x] STEP 1 — Ask the owner about the Gemini billing tier
 Ask: "Is the Gemini API key used by the AI service on a paid (billing enabled) project, and what date did you check?" Record the answer as given. If unknown, mark the row pending.
+
+> **Result:** Owner answered "Free tier", then chose to accept it in writing (2026-10-22). Evidence is the owner's statement; billing was not checked in the console.
 
 > **Why:** Only the key owner can see the billing state in Google AI Studio or Cloud Console. A guessed answer would make the risk record false.
 
-### [ ] STEP 2 — See how tracing is wired
+### [x] STEP 2 — See how tracing is wired
 Read how Langfuse is initialised in `services/ai-service/app/` and in both providers, and which environment variables enable it. Note whether a disabled state already exists.
 
 > **Why:** The cheapest correct change depends on whether a switch already exists.
 
-### [ ] STEP 3 — Add or document the kill switch
+### [x] STEP 3 — Add or document the kill switch
 If missing, add `LANGFUSE_ENABLED` (default true, to keep today's behaviour) in `config.py` and skip client creation and trace calls when false. Add the variable to the `.env.example` files.
 
 > **Why:** An accepted risk should be reversible with one setting instead of a code change.
 
-### [ ] STEP 4 — Test it
+### [x] STEP 4 — Test it
 Add a pytest test with mocked providers that sets the flag false and asserts the Langfuse client is never constructed or called, and a second that asserts it is used when true. Never call a real LLM or Langfuse.
 
 > **Why:** `.claude/rules/ai-service.md` requires mocked LLM calls and explicit path tests.
 
-### [ ] STEP 5 — Write the records
+### [x] STEP 5 — Write the records
 Add the two rows to `docs/references/accepted-risks.md` and the "what leaves the machine" table to the docs. Keep to the facts: provider, data, variable, decision, date. Do not commit.
 
 > **Why:** The epic's done-condition is that every remaining item is accepted in writing; this is that writing.
@@ -89,3 +92,26 @@ Before you start: ask the owner the billing-tier question (STEP 1).
 
 - The owner says the Gemini key is on the free tier. That changes the decision and needs the owner's call.
 - Disabling tracing would require touching the provider interface used by other services.
+
+## ✅ Owner Review Checklist (G3)
+
+State: closed on 2026-12-26 because the owner asked for this work to be merged. Unticked items were not reported as done by the owner. The Gemini row rests on the owner's statement; nobody checked the Google console.
+
+### B. Read the code
+- ☐ `services/ai-service/app/observability.py`: disabled stand-in, `is_tracing_enabled`, `build_langfuse_client`.
+- ☐ `services/ai-service/app/services/advisor.py`: callback attached only when tracing is on.
+- ☐ `docs/references/accepted-risks.md` ("Third-party data") and the table in `docs/SETUP.md` ("What leaves the machine").
+
+### C. Tests
+- ☐ From `services/ai-service`: `.venv/Scripts/python.exe -m pytest tests/test_tracing_switch.py tests/test_advisor_agent.py -q` passes.
+
+### D. Live check
+- ☐ Set `LANGFUSE_ENABLED=false` in `services/ai-service/.env`, restart the AI service, upload a statement that needs LLM extraction, and confirm no new trace appears in Langfuse.
+
+### F. Optional
+- ☐ Enable billing on the Gemini project and update the accepted-risks row.
+
+## Loop Notes
+
+- 2026-12-26: closed by hand, without `ready-to-review` or a verifier. The owner asked for every unmerged worktree to be verified, tested and merged. The live check (D) has not been done.
+- The work was written in October and merged with main in December. Main had added the LiteLLM vendors, owner-scoped chat and the injection guard since then. All of them use the shared client in `observability.py`, so the switch covers them; `tests/test_tracing_switch.py` fails if a new file imports Langfuse directly.
