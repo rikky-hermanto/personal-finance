@@ -29,6 +29,9 @@ EXTRACT_SCHEMA = {
                     "amount_idr":    {"type": "number"},
                     "currency":      {"type": "string"},
                     "exchange_rate": {"type": "number"},
+                    # Without the balance, two equal purchases on one day look like a duplicate, and
+                    # the import drops the second. Example: 84688.24. Maps to TransactionDto.StatementBalance.
+                    "statement_balance": {"type": "number", "description": "Running balance printed on this row; omit if there is none"},
                     "account_name":  {"type": "string"},
                     "raw_text":      {"type": "string"},
                 },
@@ -46,6 +49,7 @@ SYSTEM_PROMPT = (
     "Use DB for debit/withdrawal, CR for credit/deposit. "
     "Set type to Expense for DB and Income for CR unless context clearly indicates otherwise. "
     "Populate remarks with any secondary description, reference number, or memo field present. "
+    "Set statement_balance to the running balance printed on the same row. Omit it when none is printed; never calculate it. "
 )
 
 # Bank-specific prompt overrides keyed by bank_hint value (uppercase).
@@ -85,7 +89,8 @@ class LlmParser:
             try:
                 parsed.append(TransactionResult(**row))
             except Exception as e:
-                logger.warning("Skipping invalid row | row=%s | error=%s", row, e)
+                # Not the row: it is a line of someone's bank statement.
+                logger.warning("Skipping invalid row | error=%s", type(e).__name__)
                 skipped += 1
 
         logger.info("Parse complete | parsed=%d | skipped=%d", len(parsed), skipped)
@@ -116,7 +121,8 @@ class LlmParser:
             try:
                 parsed.append(TransactionResult(**row))
             except Exception as e:
-                logger.warning("Skipping invalid row | row=%s | error=%s", row, e)
+                # Not the row: it is a line of someone's bank statement.
+                logger.warning("Skipping invalid row | error=%s", type(e).__name__)
                 skipped += 1
 
         logger.info("Image parse complete | parsed=%d | skipped=%d", len(parsed), skipped)

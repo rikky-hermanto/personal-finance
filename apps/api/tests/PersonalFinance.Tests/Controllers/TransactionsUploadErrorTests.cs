@@ -88,7 +88,7 @@ public class TransactionsUploadErrorTests
                 Mock.Of<ILlmSearchClient>(),
                 configuration,
                 new UploadFileValidator(NullLogger<UploadFileValidator>.Instance),
-                Options.Create(Upload));
+                Options.Create(Upload), new StatementImportReport());
             controller.ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() };
             return controller;
         }
@@ -222,6 +222,36 @@ public class TransactionsUploadErrorTests
 
         // Assert
         AssertSanitized(controller, harness, result, ExpectedStatus(kind));
+    }
+
+    [Fact]
+    public async Task UploadPreview_StatementCannotBeReadSafely_Returns422WithTheLine()
+    {
+        // Arrange
+        var harness = new Harness();
+        harness.Import.Setup(i => i.ImportAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>()))
+            .ThrowsAsync(new StatementFormatException(StatementProblem.UnreadableAmount, 12));
+        var controller = harness.Build();
+
+        // Act
+        var (status, body) = Read(await controller.UploadPreview(File(CsvBytes, "bca.csv", "text/csv")));
+
+        // Assert
+        Assert.Equal(422, status);
+        Assert.Contains("Line 12: The amount is not a clear number. Nothing was imported.", body);
+    }
+
+    [Fact]
+    public async Task UploadPreview_InvalidData_Returns422WithoutExceptionText()
+    {
+        // Arrange
+        var harness = new Harness();
+        harness.Import.Setup(i => i.ImportAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>()))
+            .ThrowsAsync(new InvalidDataException(Marker));
+        var controller = harness.Build();
+
+        // Act + Assert (ERR-03)
+        AssertSanitized(controller, harness, await controller.UploadPreview(File(CsvBytes, "bca.csv", "text/csv")), 422);
     }
 
     [Fact]

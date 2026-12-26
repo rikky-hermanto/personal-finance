@@ -1,12 +1,26 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using PersonalFinance.Application.Dtos;
 using PersonalFinance.Application.Interfaces;
-using CsvHelper;
-using CsvHelper.Configuration;
+using PersonalFinance.Application.Services;
+using PersonalFinance.Infrastructure.Parsers;
+using PersonalFinance.Infrastructure.Parsers.Signatures;
 using Microsoft.Extensions.Logging;
 
+/// <summary>
+/// Reads the app's own CSV layout and close variants. A row that can only be read by guessing throws
+/// StatementFormatException with its line number; no row with money in it is dropped silently.
+/// </summary>
 public class DefaultCsvParser : IBankStatementParser
 {
+    private static readonly Regex SummaryLabel = new(
+        @"^\W*(?:grand\s*|sub\s*-?)?(?:total|saldo|balance|opening|closing|ending|jumlah|summary)\b",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex OpeningBalance = new(@"^\s*initial\s+balance\s*$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex GroupStart = new(@"^[^\d.,]*[1-9]\d{0,2}$", RegexOptions.Compiled);
+    private static readonly Regex GroupRest = new(@"^\d{3}(?!\d)", RegexOptions.Compiled);
+    private static readonly char[] ForeignSymbols = ['$', '€', '£', '¥'];
+
     private readonly ICategoryRuleService _categoryRuleService;
     private readonly ILogger<DefaultCsvParser> _logger;
 
@@ -19,70 +33,54 @@ public class DefaultCsvParser : IBankStatementParser
     public async Task<List<TransactionDto>> ParseAsync(Stream fileStream, string? password = null, string? dateFormat = null)
     {
         _logger.LogInformation("Starting default CSV parsing.");
-        var transactions = new List<TransactionDto>();
-
-        using var reader = new StreamReader(fileStream, leaveOpen: true);
-        using var csv = new CsvReader(reader, new CsvConfiguration(CultureInfo.InvariantCulture)
+        var csv = await CsvStatement.ReadAsync(fileStream, StandardCsvSignature.IsHeader);
+        var columns = Columns.From(csv.Header);
+        foreach (var row in csv.Rows)
         {
-            HeaderValidated = null,
-            MissingFieldFound = null,
-            HasHeaderRecord = true,
-            DetectDelimiter = true,
-            DetectDelimiterValues = [",", ";", "\t"],
-        });
+            CsvStatement.RejectShiftedColumns(row, csv.Header.Cells.Length);
+            RejectSplitThousands(row, csv.Header.Cells.Length, columns);
+        }
 
-        var records = csv.GetRecords<dynamic>().ToList();
+        var idrAmounts = new MoneyColumn(csv.Rows.Select(r => r.Cell(columns.AmountIdr)), StatementProblem.UnreadableAmount);
+        var amounts = new MoneyColumn(csv.Rows.Select(r => r.Cell(columns.Amount)), StatementProblem.UnreadableAmount);
+        var balances = new MoneyColumn(csv.Rows.Select(r => r.Cell(columns.Balance)), StatementProblem.UnreadableBalance);
 
-        foreach (var record in records)
+        var rows = csv.Rows.Where(r => IsTransaction(r, columns)).ToList();
+        var order = StatementDates.ResolveOrder(
+            rows.Select(r => (r.Line, r.Cell(columns.Date))).ToList(), StatementDates.OrderOf(dateFormat));
+
+        var read = rows.Select(row => (Row: row, Amount: ReadAmount(row, columns, idrAmounts, amounts))).ToList();
+        // When some amounts carry a minus, the file marks direction by sign, so its other amounts are money in.
+        var signed = read.Any(r => r.Amount.Value < 0);
+
+        var transactions = new List<TransactionDto>(read.Count);
+        foreach (var (row, amount) in read)
         {
-            var recordDict = (IDictionary<string, object>)record;
+            var date = StatementDates.Read(row.Cell(columns.Date), order)
+                ?? throw new StatementFormatException(StatementProblem.UnreadableDate, row.Line);
+            var (description, remarks) = Describe(row, columns);
+            var flow = ReadFlow(row, columns, amount.Value, signed);
+            var type = row.Cell(columns.Type);
+            // The preview counts an "Initial Balance" row apart by its label, so its blank type is left alone.
+            if (type.Length == 0 && !OpeningBalance.IsMatch(description))
+                type = TransactionTypeClassifier.Classify(description, flow);
+            var balance = balances.ReadOptional(row.Cell(columns.Balance), row.Line);
 
-            // Create a normalized header dictionary for easier lookup
-            var normalizedDict = CreateNormalizedHeaderDict(recordDict);
-
-            // Skip blank rows, disclaimer rows, and summary rows — any row without a date
-            if (string.IsNullOrWhiteSpace(GetFieldValue(normalizedDict, "Date")))
-                continue;
-
-            // Get the main description - prefer Item (merchant name) over Remarks (transaction details)
-            var itemValue = GetFieldValue(normalizedDict, "Item");
-            var remarksValue = GetFieldValue(normalizedDict, "Remarks");
-
-            string description;
-            string remarks;
-
-            if (!string.IsNullOrWhiteSpace(itemValue))
+            transactions.Add(new TransactionDto
             {
-                description = itemValue;
-                remarks = remarksValue ?? string.Empty;
-            }
-            else
-            {
-                description = remarksValue ?? string.Empty;
-                remarks = string.Empty;
-            }
-
-            string? accountName = GetFieldValue(normalizedDict, "Wallet", "BankAccount", "Bank", "Account");
-            var categoryValue = GetFieldValue(normalizedDict, "Category");
-            var parsedBalance = ParseNullableDecimal(GetFieldValue(normalizedDict, "Balance", "RunningBalance", "StatementBalance", "BankRunningBalance"));
-            var transaction = new TransactionDto
-            {
-                Date = ParseDate(GetFieldValue(normalizedDict, "Date"), dateFormat),
+                Date = date,
                 Description = description,
                 Remarks = remarks,
-                Flow = GetFieldValue(normalizedDict, "Flow") ?? "DB",
-                Type = GetFieldValue(normalizedDict, "Type") ?? "Expense",
-                // An empty cell comes back as "" (not null), so `??` alone left blank categories blank.
-                Category = string.IsNullOrWhiteSpace(categoryValue) ? "Uncategorized" : categoryValue,
-                AccountName = string.IsNullOrEmpty(accountName) ? "-" : accountName,
-                AmountIdr = ParseAmount(GetFieldValue(normalizedDict, "Amount(IDR)", "AmountIDR", "Amount")),
-                Currency = GetFieldValue(normalizedDict, "Currency") ?? "IDR",
-                ExchangeRate = ParseNullableDecimal(GetFieldValue(normalizedDict, "Exc.Rate", "ExchangeRate", "ExcRate")),
-                StatementBalance = parsedBalance,
-                Balance = parsedBalance ?? 0
-            };
-
-            transactions.Add(transaction);
+                Flow = flow,
+                Type = type,
+                Category = OrDefault(row.Cell(columns.Category), "Uncategorized"),
+                AccountName = OrDefault(row.Cell(columns.Account), "-"),
+                AmountIdr = Math.Abs(amount.Value),
+                Currency = amount.Currency,
+                ExchangeRate = amount.Rate,
+                StatementBalance = balance,
+                Balance = balance ?? 0
+            });
         }
 
         await _categoryRuleService.CategorizeBatchAsync(transactions);
@@ -91,131 +89,123 @@ public class DefaultCsvParser : IBankStatementParser
         return transactions;
     }
 
-    private static Dictionary<string, object> CreateNormalizedHeaderDict(IDictionary<string, object> originalDict)
+    /// <summary>False for notes, disclaimers and total lines. A row with an amount but no usable date throws.</summary>
+    private static bool IsTransaction(CsvRow row, Columns columns)
     {
-        var normalizedDict = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+        var date = row.Cell(columns.Date);
+        if (date.Length > 0 && Enum.GetValues<DateOrder>().Any(o => StatementDates.Read(date, o) is not null)) return true;
 
-        foreach (var kvp in originalDict)
-        {
-            var normalizedKey = NormalizeHeader(kvp.Key);
-            normalizedDict[normalizedKey] = kvp.Value;
-        }
+        var hasMoney = new[] { columns.AmountIdr, columns.Amount }
+            .Any(c => !CsvAmountParser.TryParse(row.Cell(c), out var amount) || amount != 0);
+        if (!hasMoney || SummaryLabel.IsMatch(date)) return false;
+        if (date.Length > 0) throw new StatementFormatException(StatementProblem.UnreadableDate, row.Line);
 
-        return normalizedDict;
+        // Undated: a total line has a label and no direction. Anything else is a transaction missing its date.
+        var isTotal = row.Cell(columns.Flow).Length == 0 &&
+                      (SummaryLabel.IsMatch(Describe(row, columns).Description) || Describe(row, columns).Description.Length == 0);
+        return isTotal ? false : throw new StatementFormatException(StatementProblem.MissingDate, row.Line);
     }
 
-    private static string NormalizeHeader(string header)
+    /// <summary>
+    /// "50,000" without quotes in a comma file is two cells, 50 and 000. When the row does not end in extra
+    /// text, only its width shows it: too many or too few cells, and an amount followed by three digits.
+    /// </summary>
+    private static void RejectSplitThousands(CsvRow row, int width, Columns columns)
     {
-        if (string.IsNullOrEmpty(header))
-            return string.Empty;
-
-        // Remove all whitespace characters, parentheses, and dots for better matching
-        return header
-            .Replace("\n", "")
-            .Replace("\r", "")
-            .Replace("\t", "")
-            .Replace(" ", "")
-            .Replace("(", "")
-            .Replace(")", "")
-            .Replace(".", "")
-            .Trim();
+        if (row.Cells.Length == width) return;
+        foreach (var column in new[] { columns.Amount, columns.AmountIdr }.Where(c => c >= 0))
+            if (GroupStart.IsMatch(row.Cell(column)) && GroupRest.IsMatch(row.Cell(column + 1)))
+                throw new StatementFormatException(StatementProblem.ColumnShift, row.Line);
     }
 
-    private static string? GetFieldValue(IDictionary<string, object> record, params string[] possibleHeaders)
+    private static (string Description, string Remarks) Describe(CsvRow row, Columns columns)
     {
-        foreach (var header in possibleHeaders)
+        // Prefer Item (merchant name) or Description over Remarks (transaction details)
+        var item = OrDefault(row.Cell(columns.Item), row.Cell(columns.Description));
+        var remarks = row.Cell(columns.Remarks);
+        return item.Length > 0 ? (item, remarks) : (remarks, string.Empty);
+    }
+
+    private readonly record struct RowAmount(decimal Value, string Currency, decimal? Rate);
+
+    /// <summary>The rupiah amount: the IDR column, or the original amount times its rate.</summary>
+    private static RowAmount ReadAmount(CsvRow row, Columns columns, MoneyColumn idrAmounts, MoneyColumn amounts)
+    {
+        var line = row.Line;
+        var currencyCell = row.Cell(columns.Currency);
+        var currency = currencyCell.TrimEnd('.').ToUpperInvariant() is "" or "RP" or "RUPIAH" ? "IDR" : currencyCell.ToUpperInvariant();
+        if (currency.Length != 3 || !currency.All(char.IsAsciiLetterUpper))
+            throw new StatementFormatException(currency.Any(char.IsAsciiDigit) ? StatementProblem.ColumnShift : StatementProblem.ForeignCurrency, line);
+
+        // "15.800" is a normal rupiah rate and "108.345" a normal yen one, so a rate that reads two ways is no rate.
+        var rateCell = row.Cell(columns.Rate);
+        decimal? rate = CsvAmountParser.AmbiguousSeparator(rateCell) is null &&
+                        CsvAmountParser.TryParse(rateCell, out var r) && r > 0 ? r : null;
+
+        if (row.Cell(columns.AmountIdr) is { Length: > 0 } idr && idr.IndexOfAny(ForeignSymbols) < 0)
+            return new(idrAmounts.ReadSigned(row.Cell(columns.AmountIdr), line), currency, rate);
+
+        var original = amounts.ReadSigned(row.Cell(columns.Amount), line);
+        var isForeign = currency != "IDR" || (rateCell.Length > 0 && rate != 1) ||
+                        (row.Cell(columns.Amount) + row.Cell(columns.AmountIdr)).IndexOfAny(ForeignSymbols) >= 0;
+        if (!isForeign || (original == 0 && row.Cell(columns.AmountIdr).Length == 0)) return new(original, currency, rate);
+        // Wise prints the rate of the exchange it made, so a USD to EUR rate says nothing about rupiah.
+        var rateIsForAnotherCurrency = row.Cell(columns.ExchangeTo) is { Length: > 0 } to && !to.Equals("IDR", StringComparison.OrdinalIgnoreCase);
+        if (rate is null || rateIsForAnotherCurrency || currencyCell.Length > 0 && currency == "IDR")
+            throw new StatementFormatException(StatementProblem.ForeignCurrency, line);
+        return new(Math.Round(original * rate.Value, 2), currency, rate);
+    }
+
+    private static string ReadFlow(CsvRow row, Columns columns, decimal amount, bool signed)
+    {
+        var marker = row.Cell(columns.Flow);
+        if (marker.Length > 0) return FlowReader.Read(marker, amount, row.Line);
+        if (amount == 0) return FlowReader.Debit; // moves no money; the preview sets it aside
+        var bySign = !signed ? null : amount < 0 ? FlowReader.Debit : FlowReader.Credit;
+        var byType = row.Cell(columns.Type).ToUpperInvariant() switch
         {
-            var normalizedHeader = NormalizeHeader(header);
-            if (record.TryGetValue(normalizedHeader, out var value))
+            "INCOME" => FlowReader.Credit,
+            "EXPENSE" => FlowReader.Debit,
+            _ => null,
+        };
+        // One refund written as -10,000 makes the file look signed, while its plain amounts still follow the type.
+        if (bySign is not null && byType is not null && bySign != byType)
+            throw new StatementFormatException(StatementProblem.DirectionUnclear, row.Line);
+        return bySign ?? byType ?? throw new StatementFormatException(StatementProblem.DirectionUnclear, row.Line);
+    }
+
+    private static string OrDefault(string value, string fallback) => value.Length == 0 ? fallback : value;
+
+    /// <summary>Column positions by heading; -1 when the file has no such column.</summary>
+    private sealed record Columns(int Date, int Item, int Description, int Remarks, int Flow, int Type, int Category,
+        int Account, int Amount, int AmountIdr, int Currency, int Rate, int ExchangeTo, int Balance)
+    {
+        public static Columns From(CsvRow header)
+        {
+            var names = header.Cells.Select(Normalize).ToList();
+
+            int Find(params string[] headings)
             {
-                return value?.ToString()?.Trim();
+                foreach (var heading in headings)
+                {
+                    var matches = names.Count(n => n == heading);
+                    if (matches > 1) throw new StatementFormatException(StatementProblem.DuplicateColumn, header.Line);
+                    if (matches == 1) return names.IndexOf(heading);
+                }
+                return -1;
             }
-        }
-        return null;
-    }
 
-    private static DateTime ParseDate(string? dateString, string? preferredFormat = null)
-    {
-        if (string.IsNullOrWhiteSpace(dateString))
-            return DateTime.UtcNow;
-
-        var formats = new List<string>();
-
-        // If user provided a preferred format, try it first
-        if (!string.IsNullOrEmpty(preferredFormat))
-        {
-            // Normalize common frontend formats to .NET formats
-            var dotnetFormat = preferredFormat
-                .Replace("DD", "dd")
-                .Replace("YYYY", "yyyy");
-
-            formats.Add(dotnetFormat);
-            // Also try with time if the input might have it
-            formats.Add($"{dotnetFormat} H:mm");
-            formats.Add($"{dotnetFormat} h:mm tt");
-            formats.Add($"{dotnetFormat} H:mm:ss");
-            formats.Add($"{dotnetFormat} h:mm:ss tt");
+            return new Columns(
+                Date: Find("DATE"), Item: Find("ITEM"), Description: Find("DESCRIPTION"), Remarks: Find("REMARKS"),
+                Flow: Find("FLOW"), Type: Find("TYPE"), Category: Find("CATEGORY"),
+                Account: Find("WALLET", "BANKACCOUNT", "BANK", "ACCOUNT"),
+                Amount: Find("AMOUNT"), AmountIdr: Find("AMOUNTIDR"), Currency: Find("CURRENCY"),
+                Rate: Find("EXCRATE", "EXCHANGERATE"), ExchangeTo: Find("EXCHANGETO"),
+                Balance: Find("BALANCE", "RUNNINGBALANCE", "STATEMENTBALANCE", "BANKRUNNINGBALANCE"));
         }
 
-        formats.AddRange(new[]
-        {
-            "M/d/yy h:mm tt", "M/d/yyyy h:mm tt",
-            "M/d/yy h:mm:ss tt", "M/d/yyyy h:mm:ss tt",
-            "M/d/yy H:mm", "M/d/yyyy H:mm", "M/d/yy", "M/d/yyyy",
-            "dd/MM/yyyy", "MM/dd/yyyy", "yyyy-MM-dd", "dd-MM-yyyy",
-            "dd/MM/yy", "MM/dd/yy", "yy-MM-dd", "dd-MM-yy",
-            "dd MMM yyyy", "MMM dd yyyy", "yyyy MMM dd",
-            "dd/MM/yyyy HH:mm", "dd/MM/yy HH:mm"
-        });
-
-        foreach (var format in formats)
-        {
-            if (DateTime.TryParseExact(dateString, format, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var date))
-            {
-                return date;
-            }
-        }
-
-        if (DateTime.TryParse(dateString, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var parsedDate))
-        {
-            return parsedDate;
-        }
-
-        throw new FormatException($"Unable to parse date: {dateString}");
-    }
-
-    private static decimal ParseAmount(string? amountString)
-    {
-        return CsvAmountParser.Parse(amountString);
-    }
-
-    private static decimal ParseDecimal(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-            return 0;
-
-        try
-        {
-            return ParseAmount(value);
-        }
-        catch
-        {
-            return 0;
-        }
-    }
-
-    private static decimal? ParseNullableDecimal(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-            return null;
-
-        try
-        {
-            return ParseAmount(value);
-        }
-        catch
-        {
-            return null;
-        }
+        // Letters and digits only: "Exc.\nRate", "Amount (IDR)" and headings with non-breaking spaces all match.
+        private static string Normalize(string heading) =>
+            string.Concat(heading.Where(char.IsLetterOrDigit)).ToUpper(CultureInfo.InvariantCulture);
     }
 }

@@ -1,138 +1,73 @@
-using System;
-using System.Collections.Generic;
-using System.Globalization;
-using System.IO;
-using System.Linq;
-using System.Threading.Tasks;
+using System.Text.RegularExpressions;
 using PersonalFinance.Application.Dtos;
 using PersonalFinance.Application.Interfaces;
-using Microsoft.Extensions.Logging;
+using PersonalFinance.Application.Services;
 using PersonalFinance.Infrastructure.Parsers;
-using CsvHelper;
-using CsvHelper.Configuration;
+using Microsoft.Extensions.Logging;
 
+/// <summary>
+/// Reads a BCA mutation CSV. Every row between the header and the end of the file is either a
+/// transaction, a blank line or a known total line; anything else throws StatementFormatException.
+/// </summary>
 public class BcaCsvParser : IBankStatementParser
 {
+    private static readonly Regex FooterLabel = new(@"^(?:saldo|kredit|debet|debit|mutasi|total)\b[^\d]*$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex DayAndMonth = new(@"^(?<d>\d{1,2})[/\-](?<m>\d{1,2})$", RegexOptions.Compiled);
+    private static readonly Regex DayAndMonthName = new(@"^(?<d>\d{1,2})[ \-](?<m>[A-Za-z]{3,})$", RegexOptions.Compiled);
+    private static readonly Regex FullDate = new(@"\d{1,2}/\d{1,2}/\d{4}", RegexOptions.Compiled);
+    private static readonly Regex AmountWithFlow = new(@"^(?<amount>.*\d.*?)\s*(?<flow>CR|DB)$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
     private readonly ICategoryRuleService _categoryRuleService;
     private readonly ILogger<BcaCsvParser> _logger;
+    private readonly TimeProvider _clock;
 
-    public BcaCsvParser(ICategoryRuleService categoryRuleService, ILogger<BcaCsvParser> logger)
+    public BcaCsvParser(ICategoryRuleService categoryRuleService, ILogger<BcaCsvParser> logger, TimeProvider? clock = null)
     {
         _categoryRuleService = categoryRuleService;
         _logger = logger;
+        _clock = clock ?? TimeProvider.System;
     }
+
+    private sealed record Entry(int Line, string Date, string Description, string Amount, string Flow, string Balance);
 
     public async Task<List<TransactionDto>> ParseAsync(Stream fileStream, string? password = null, string? dateFormat = null)
     {
         _logger.LogInformation("Starting BCA CSV parsing.");
-        var transactions = new List<TransactionDto>();
-        using var reader = new StreamReader(fileStream, leaveOpen: true);
+        var csv = await CsvStatement.ReadAsync(fileStream, tokens =>
+            tokens.Contains("TANGGAL") && tokens.Contains("KETERANGAN") && tokens.Contains("JUMLAH") && tokens.Contains("SALDO"));
 
-        // 1. Scan until header found via token-set
-        string? headerLine = null;
-        var headerTokens = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        int scannedLines = 0;
+        RejectForeignCurrency(csv.Preamble);
+        var entries = ReadEntries(csv);
+        var toDate = DateReader(entries, StatementPeriod(csv.Preamble));
 
-        while ((headerLine = await reader.ReadLineAsync()) != null && scannedLines < 15)
+        // One convention for both columns: BCA writes the amount and the balance the same way.
+        var cells = entries.SelectMany(e => new[] { e.Amount, e.Balance }).ToList();
+        var amounts = new MoneyColumn(cells, StatementProblem.UnreadableAmount);
+        var balances = new MoneyColumn(cells, StatementProblem.UnreadableBalance);
+
+        var transactions = new List<TransactionDto>(entries.Count);
+        foreach (var entry in entries)
         {
-            scannedLines++;
-            headerTokens = CsvTokenizer.Tokenize(headerLine);
-            if (headerTokens.Contains("TANGGAL") && 
-                headerTokens.Contains("KETERANGAN") && 
-                headerTokens.Contains("JUMLAH") && 
-                headerTokens.Contains("SALDO"))
+            if (string.IsNullOrWhiteSpace(entry.Amount)) throw new StatementFormatException(StatementProblem.UnreadableAmount, entry.Line);
+            var amount = amounts.ReadSigned(entry.Amount, entry.Line);
+            var flow = FlowReader.Read(entry.Flow, amount, entry.Line);
+            var balance = balances.ReadOptional(entry.Balance, entry.Line);
+
+            transactions.Add(new TransactionDto
             {
-                break;
-            }
-            headerLine = null;
-        }
-
-        if (headerLine == null)
-        {
-            _logger.LogWarning("BCA CSV header not found within the first 15 lines.");
-            throw new InvalidDataException("BCA CSV header not found");
-        }
-
-        // 2. Detect delimiter
-        char delimiter = DetectDelimiter(headerLine);
-        
-        // 3. Build column-index map by normalized header name
-        var headerParts = SplitLine(headerLine, delimiter);
-        int dateIdx = -1, descIdx = -1, amountIdx = -1, balanceIdx = -1;
-
-        for (int i = 0; i < headerParts.Length; i++)
-        {
-            var token = headerParts[i].Trim('\"', ' ', '\'').ToUpperInvariant();
-            if (token == "TANGGAL") dateIdx = i;
-            else if (token == "KETERANGAN") descIdx = i;
-            else if (token == "JUMLAH") amountIdx = i;
-            else if (token == "SALDO") balanceIdx = i;
-        }
-
-        if (dateIdx == -1 || descIdx == -1 || amountIdx == -1 || balanceIdx == -1)
-        {
-            throw new InvalidDataException("Missing required BCA CSV headers");
-        }
-
-        int flowIdx = amountIdx + 1; // BCA exports flow without header next to amount
-
-        var config = new CsvConfiguration(CultureInfo.InvariantCulture)
-        {
-            Delimiter = delimiter.ToString(),
-            HasHeaderRecord = false,
-            BadDataFound = null,
-            MissingFieldFound = null,
-        };
-
-        using var csv = new CsvReader(reader, config);
-
-        // 4. Per-row parsing
-        while (await csv.ReadAsync())
-        {
-            var row = csv.Parser.Record;
-            if (row == null || row.Length == 0) continue;
-
-            string firstCol = row[0].Trim('\"', ' ', '\'');
-            
-            // Terminate when first column starts with "Saldo " or row is blank
-            if (string.IsNullOrWhiteSpace(firstCol) || firstCol.StartsWith("Saldo ", StringComparison.OrdinalIgnoreCase))
-                break;
-
-            if (row.Length <= Math.Max(flowIdx, Math.Max(dateIdx, Math.Max(descIdx, Math.Max(amountIdx, balanceIdx)))))
-                continue;
-
-            var dateStr = row[dateIdx];
-            var descStr = row[descIdx].Trim('\'', ' ', '"');
-            var amountStr = row[amountIdx];
-            var flowStr = row[flowIdx].Trim().ToUpperInvariant();
-            var balanceStr = row[balanceIdx];
-
-            var date = ParseBcaDate(dateStr);
-            
-            if (!CsvAmountParser.TryParse(amountStr, out var amount))
-                continue; // Skip invalid amounts
-
-            decimal? balance = null;
-            if (CsvAmountParser.TryParse(balanceStr, out var parsedBalance))
-                balance = parsedBalance;
-
-            var transaction = new TransactionDto
-            {
-                Date = date,
-                Description = descStr,
+                Date = toDate(entry),
+                Description = entry.Description,
                 Remarks = "",
-                Flow = flowStr,
-                Type = TransactionTypeClassifier.Classify(descStr, flowStr),
+                Flow = flow,
+                Type = TransactionTypeClassifier.Classify(entry.Description, flow),
                 Category = "Uncategorized",
                 AccountName = "BCA",
-                AmountIdr = amount,
+                AmountIdr = Math.Abs(amount),
                 Currency = "IDR",
                 ExchangeRate = null,
                 StatementBalance = balance,
                 Balance = balance ?? 0
-            };
-
-            transactions.Add(transaction);
+            });
         }
 
         await _categoryRuleService.CategorizeBatchAsync(transactions);
@@ -141,53 +76,91 @@ public class BcaCsvParser : IBankStatementParser
         return transactions;
     }
 
-    private char DetectDelimiter(string line)
+    private static List<Entry> ReadEntries(CsvStatement csv)
     {
-        int commaCount = line.Count(c => c == ',');
-        int semicolonCount = line.Count(c => c == ';');
-        int tabCount = line.Count(c => c == '\t');
+        var headings = csv.Header.Cells.Select(c => c.Trim('"', ' ', '\'').ToUpperInvariant()).ToList();
+        int Find(string heading) => headings.IndexOf(heading) is var i and >= 0
+            ? i
+            : throw new StatementFormatException(StatementProblem.MissingHeader, csv.Header.Line);
+        int date = Find("TANGGAL"), description = Find("KETERANGAN"), amount = Find("JUMLAH"), balance = Find("SALDO");
 
-        if (tabCount > commaCount && tabCount > semicolonCount) return '\t';
-        if (semicolonCount > commaCount) return ';';
-        return ','; // default
-    }
-
-    private string[] SplitLine(string line, char delimiter)
-    {
-        var result = new List<string>();
-        bool inQuotes = false;
-        int start = 0;
-        for (int i = 0; i < line.Length; i++)
+        var entries = new List<Entry>();
+        foreach (var row in csv.Rows)
         {
-            if (line[i] == '"') inQuotes = !inQuotes;
-            else if (line[i] == delimiter && !inQuotes)
+            var dateText = row.Cell(date).Trim('\'', ' ', '"');
+            if (FooterLabel.IsMatch(dateText)) continue;
+            if (dateText.Length == 0)
             {
-                result.Add(line.Substring(start, i - start));
-                start = i + 1;
+                if (row.Cell(amount).Length == 0) continue; // a wrapped description, no money on it
+                throw new StatementFormatException(StatementProblem.MissingDate, row.Line);
             }
+
+            // BCA puts CR or DB in an unnamed column after the amount. Some copies leave that column
+            // out of the header, which moves the balance one to the right, or write "1,000.00 CR".
+            var (amountText, flowText, balanceAt, width) = (row.Cell(amount), row.Cell(amount + 1), balance, headings.Count);
+            if (AmountWithFlow.Match(amountText) is { Success: true } joined)
+                (amountText, flowText) = (joined.Groups["amount"].Value, joined.Groups["flow"].Value);
+            else if (balance == amount + 1 && FlowReader.Normalize(flowText) is not null)
+                (balanceAt, width) = (balance + 1, width + 1);
+
+            CsvStatement.RejectShiftedColumns(row, width);
+            entries.Add(new Entry(row.Line, dateText, row.Cell(description).Trim('\'', ' ', '"'), amountText, flowText, row.Cell(balanceAt)));
         }
-        result.Add(line.Substring(start));
-        return result.ToArray();
+        return entries;
     }
 
-    private DateTime ParseBcaDate(string input)
+    private Func<Entry, DateTime> DateReader(List<Entry> entries, (DateTime From, DateTime To)? period)
     {
-        var now = DateTime.UtcNow;
-        var trimmed = input.Trim('\'', ' ', '"');
-        DateTime date;
+        var yearless = new Dictionary<int, (int Day, int Month)>();
+        foreach (var entry in entries)
+        {
+            if (entry.Date.StartsWith("PEND", StringComparison.OrdinalIgnoreCase))
+                throw new StatementFormatException(StatementProblem.PendingRow, entry.Line);
+            if (ReadDayAndMonth(entry.Date) is { } dayAndMonth) yearless[entry.Line] = dayAndMonth;
+        }
 
-        if (DateTime.TryParseExact(trimmed, new[] { "dd/MM/yyyy", "d/M/yyyy", "d/M/yy", "dd/MM/yy" }, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out date))
-        {
-            return date;
-        }
-        if (DateTime.TryParseExact(trimmed, new[] { "dd/MM", "d/M" }, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out date))
-        {
-            return new DateTime(now.Year, date.Month, date.Day, 0, 0, 0, DateTimeKind.Utc);
-        }
-        if (DateTime.TryParse(trimmed, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out date))
-        {
-            return date;
-        }
-        throw new FormatException($"Invalid BCA date format: '{input}'");
+        var infer = period is null && yearless.Count > 0
+            ? YearlessDates.Infer(yearless.Values, _clock.GetUtcNow().UtcDateTime)
+            : null;
+
+        return entry => yearless.TryGetValue(entry.Line, out var d)
+            ? period is { } p ? YearlessDates.ResolveWithin(d.Day, d.Month, p.From, p.To, entry.Line) : infer!(d.Day, d.Month)
+            : StatementDates.Read(entry.Date, DateOrder.DayFirst) ?? throw new StatementFormatException(StatementProblem.UnreadableDate, entry.Line);
     }
+
+    private static (int Day, int Month)? ReadDayAndMonth(string text)
+    {
+        int month;
+        if (DayAndMonth.Match(text) is { Success: true } numeric) month = int.Parse(numeric.Groups["m"].ValueSpan);
+        else if (DayAndMonthName.Match(text) is { Success: true } named)
+            (numeric, month) = (named, StatementDates.MonthNumber(named.Groups["m"].Value));
+        else return null;
+
+        var day = int.Parse(numeric.Groups["d"].ValueSpan);
+        return month is >= 1 and <= 12 && day >= 1 && day <= DateTime.DaysInMonth(2000, month) ? (day, month) : null;
+    }
+
+    /// <summary>The "Periode" line above the table, when the export has one. It settles the year.</summary>
+    private static (DateTime From, DateTime To)? StatementPeriod(IEnumerable<CsvRow> preamble)
+    {
+        foreach (var row in preamble.Where(r => Label(r).StartsWith("PERIOD", StringComparison.Ordinal)))
+        {
+            var dates = FullDate.Matches(string.Join(' ', row.Cells))
+                .Select(m => StatementDates.Read(m.Value, DateOrder.DayFirst)).OfType<DateTime>().ToList();
+            if (dates.Count == 2 && dates[0] <= dates[1]) return (dates[0], dates[1]);
+        }
+        return null;
+    }
+
+    private static void RejectForeignCurrency(IEnumerable<CsvRow> preamble)
+    {
+        foreach (var row in preamble.Where(r => Label(r).Contains("MATA UANG", StringComparison.Ordinal)))
+        {
+            var currency = row.Cells.Skip(1).Select(c => c.Trim(' ', '"', '\'', '=', ':')).LastOrDefault(c => c.Length > 0);
+            if (currency is not null && currency.ToUpperInvariant() is not ("IDR" or "RP" or "RUPIAH"))
+                throw new StatementFormatException(StatementProblem.ForeignCurrency, row.Line);
+        }
+    }
+
+    private static string Label(CsvRow row) => row.Cell(0).Trim('"', ' ').ToUpperInvariant();
 }

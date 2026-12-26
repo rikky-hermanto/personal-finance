@@ -22,7 +22,7 @@ public sealed class SupabaseCashflowMutationService(
 
         var rows = transactions.Select(t => new
         {
-            date = t.Date.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+            date = ToStatementUtc(t.Date).ToString("O", System.Globalization.CultureInfo.InvariantCulture),
             description = t.Description,
             remarks = t.Remarks,
             flow = t.Flow,
@@ -59,6 +59,11 @@ public sealed class SupabaseCashflowMutationService(
             throw new CashflowMutationException(CashflowMutationFailure.BackendFailure);
         }
     }
+
+    // A date edited in the preview arrives as "2026-03-10", with no zone. ToUniversalTime would read it as
+    // host-local and store the day before on a UTC+7 host; it is the statement's own date (StatementDate).
+    private static DateTime ToStatementUtc(DateTime date) =>
+        date.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(date, DateTimeKind.Utc) : date.ToUniversalTime();
 
     public async Task<int> ResetAsync(CancellationToken cancellationToken = default)
     {

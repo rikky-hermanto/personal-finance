@@ -182,6 +182,7 @@ namespace PersonalFinance.Api
                 var internalAiKey = builder.Configuration["AiService:InternalApiKey"];
                 if (!string.IsNullOrWhiteSpace(internalAiKey)) client.DefaultRequestHeaders.Add("X-Internal-Api-Key", internalAiKey);
             });
+            builder.Services.AddScoped<IStatementImportReport, PersonalFinance.Application.Services.StatementImportReport>();
             builder.Services.AddScoped<BcaCsvParser>();
             builder.Services.AddScoped<NeoBankPdfParser>();
             builder.Services.AddScoped<DefaultCsvParser>();

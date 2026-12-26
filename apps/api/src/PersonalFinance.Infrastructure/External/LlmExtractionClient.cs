@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -11,6 +12,7 @@ public class LlmExtractionClient : ILlmExtractionClient
 {
     private readonly HttpClient _http;
     private readonly ILogger<LlmExtractionClient> _logger;
+    private readonly IStatementImportReport _report;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -18,10 +20,11 @@ public class LlmExtractionClient : ILlmExtractionClient
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
-    public LlmExtractionClient(HttpClient http, ILogger<LlmExtractionClient> logger)
+    public LlmExtractionClient(HttpClient http, ILogger<LlmExtractionClient> logger, IStatementImportReport report)
     {
         _http = http;
         _logger = logger;
+        _report = report;
     }
 
     public async Task<List<TransactionDto>> ParsePdfAsync(
@@ -70,7 +73,7 @@ public class LlmExtractionClient : ILlmExtractionClient
         _logger.LogInformation("AI service parsed {Count} transactions, skipped {Skipped}, pages {Pages}",
             parsed.TotalParsed, parsed.SkippedRows, parsed.PagesProcessed);
 
-        return parsed.Transactions.Select(MapToDto).ToList();
+        return MapRows(parsed.Transactions, parsed.SkippedRows);
     }
 
     public async Task<List<TransactionDto>> ParseImageAsync(
@@ -109,7 +112,7 @@ public class LlmExtractionClient : ILlmExtractionClient
         _logger.LogInformation("AI service parsed {Count} image transactions, skipped {Skipped}",
             parsed.TotalParsed, parsed.SkippedRows);
 
-        return parsed.Transactions.Select(MapToDto).ToList();
+        return MapRows(parsed.Transactions, parsed.SkippedRows);
     }
 
     private static string ExtractDetail(string body)
@@ -122,22 +125,36 @@ public class LlmExtractionClient : ILlmExtractionClient
         catch { return body; }
     }
 
-    private static TransactionDto MapToDto(TransactionResult r) => new()
+    /// <summary>Rows without a complete ISO date are counted for the preview, never given a guessed date.</summary>
+    private List<TransactionDto> MapRows(List<TransactionResult> results, int skippedByService)
     {
-        Date = DateTime.Parse(r.Date, null,
-            System.Globalization.DateTimeStyles.AssumeUniversal |
-            System.Globalization.DateTimeStyles.AdjustToUniversal),
+        var rows = results.Select(r => (Result: r, Date: ReadIsoDate(r.Date))).ToList();
+        _report.AddUnreadRows(skippedByService + rows.Count(r => r.Date is null));
+        return rows.Where(r => r.Date is not null).Select(r => MapToDto(r.Result, r.Date!.Value)).ToList();
+    }
+
+    // The contract is ISO 8601. DateTime.Parse would also take "03/04/2025" and read it by the host's
+    // culture. An offset is dropped, not applied: dates keep the statement's own clock time (StatementDate).
+    private static DateTime? ReadIsoDate(string text) =>
+        DateTimeOffset.TryParseExact(text, ["yyyy-MM-dd", "yyyy-MM-ddTHH:mm:ss", "yyyy-MM-ddTHH:mm:ssK", "yyyy-MM-ddTHH:mm:ss.FFFFFFFK"],
+            CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var date)
+            ? DateTime.SpecifyKind(date.DateTime, DateTimeKind.Utc)
+            : null;
+
+    private static TransactionDto MapToDto(TransactionResult r, DateTime date) => new()
+    {
+        Date = date,
         Description = r.Description,
         Remarks = r.Remarks,
         Flow = r.Flow,
         Type = r.Type,
         Category = r.Category,
         AccountName = r.AccountName,
-        AmountIdr = (decimal)r.AmountIdr,
+        AmountIdr = r.AmountIdr,
         Currency = r.Currency,
-        ExchangeRate = r.ExchangeRate.HasValue ? (decimal?)r.ExchangeRate.Value : null,
-        StatementBalance = r.StatementBalance.HasValue ? (decimal?)r.StatementBalance.Value : null,
-        Balance = r.StatementBalance.HasValue ? (decimal)r.StatementBalance.Value : 0,
+        ExchangeRate = r.ExchangeRate,
+        StatementBalance = r.StatementBalance,
+        Balance = r.StatementBalance ?? 0,
     };
 
     // ── Response models (mirror Python ParseResponse / PdfParseResponse) ─────
@@ -164,10 +181,10 @@ public class LlmExtractionClient : ILlmExtractionClient
         public string Remarks { get; set; } = string.Empty;
         public string Flow { get; set; } = "DB";
         public string Type { get; set; } = "Expense";
-        public double AmountIdr { get; set; }
+        public decimal AmountIdr { get; set; }
         public string Currency { get; set; } = "IDR";
-        public double? ExchangeRate { get; set; }
-        public double? StatementBalance { get; set; }
+        public decimal? ExchangeRate { get; set; }
+        public decimal? StatementBalance { get; set; }
         public string AccountName { get; set; } = string.Empty;
         public string Category { get; set; } = "Uncategorized";
     }
