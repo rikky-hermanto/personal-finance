@@ -31,7 +31,7 @@ run:
 # PF-156 — Deploy Bundle A (Vercel + Cloud Run + Supabase Cloud) with auto deploy on merge
 
 > **GitHub Issue:** (to create: `[PF-156] Deploy Bundle A with auto deploy on merge to main`)
-> **Status:** In Progress (Phase 1 is in PR #130, which is open and conflicts with `main`; Phases 2 and 3 not started)
+> **Status:** In Progress (Phase 1 merged through PR #130 on 2026-12-26; Phases 2 and 3 not started)
 > **Started:** 2026-11-22
 > **Planned from branch:** main
 > **Sensitive:** security (first public exposure of the API and AI service, secrets, Supabase Auth settings), schema (migrations auto-applied to the cloud database)
@@ -69,7 +69,7 @@ The step-by-step commands live in [deployment-runbook.md](../../docs/deployment/
 - [ ] Measured cold start and AI service peak RAM are written into the comparison doc in place of the ⚠ guesses.
   > Not met yet: local idle RAM (404 MiB) and time to healthy (about 15 s) are in the comparison doc. Cloud cold start and peak RAM during chat need the deployment (STEP 14).
 - [ ] Local `npm start` and `docker compose up` behave exactly as before (Grafana check, OTel export, MCP available when enabled).
-  > Not met yet: `HealthEndpointTests` prove Development keeps the Grafana check and OTel is on by default, and the pilot-gate tests prove `/mcp` opens with `MCP_ENABLED=true` plus the key. Not run side by side with `npm start`. Intended change: a local MCP client now has to send `X-Internal-Api-Key`.
+  > Not met yet: `HealthEndpointTests` prove Development keeps the Grafana check and OTel is on by default, and the pilot-gate tests prove `/mcp` opens with `MCP_ENABLED=true` plus the key. A real FastMCP client connected over SSE with the key and listed the four tools, and got 401 without it (2026-12-26, stubbed database). Not run side by side with `npm start`. Intended change: a local MCP client now has to send `X-Internal-Api-Key`.
 
 ## Approach
 
@@ -102,7 +102,7 @@ The workflow only swaps container images. Env vars and secrets stay in Cloud Run
 
 ### [x] STEP 0 — Runbook and deploy workflow written
 
-[deployment-runbook.md](../../docs/deployment/deployment-runbook.md) and [deploy.yml](../../.github/workflows/deploy.yml) exist, uncommitted. The workflow is inert until the repository variable `DEPLOY_ENABLED` is `true`.
+[deployment-runbook.md](../../docs/deployment/deployment-runbook.md) and [deploy.yml](../../.github/workflows/deploy.yml) exist on `main`. The workflow is inert until the repository variable `DEPLOY_ENABLED` is `true`.
 
 > **Why:** Recorded so the executor does not rewrite them. Commit them with the Phase 1 PR.
 > **Check:** `git status` lists both files.
@@ -298,9 +298,11 @@ In `services/ai-service/.env.example`, add `MCP_ENABLED=false` and `OTEL_ENABLED
 
 ---
 
-### [!] STEP 9 — Phase 1 gate
+### [x] STEP 9 — Phase 1 gate
 
-> **Failure:** partial. Done: backend build (0 errors) and tests (875 passed, 9 skipped), frontend lint (0 errors, 9 existing warnings), both tsc projects, `npm run build`, full pytest (367 passed), both images built, and the AI container run against local Supabase (`/health` 200, `/mcp/` 404, idle RAM 404 MiB, about 15 s to healthy). Open: the owner reviews and merges the PR, the `npm start` side-by-side check with a real MCP client, and peak RAM during chat (needs a Gemini key and data, moved to STEP 14). gitleaks runs in CI on the PR.
+> **Merged through PR #130 on 2026-12-26**, after updating the branch to `main` and rerunning all nine gates. `/mcp` was also checked with a real MCP client, and for path and `Host` header bypasses. The public `/health` no longer shows connection errors (host, port, database user) outside Development. Still open, and not blocking Phase 2: the side-by-side check with `npm start` (section D of the review checklist).
+>
+> **First run, 2026-11-22:** backend build (0 errors) and tests (875 passed, 9 skipped), frontend lint (0 errors, 9 existing warnings), both tsc projects, `npm run build`, full pytest (367 passed), both images built, and the AI container run against local Supabase (`/health` 200, `/mcp/` 404, idle RAM 404 MiB, about 15 s to healthy). Left for later: peak RAM during chat (needs a Gemini key and data, moved to STEP 14). gitleaks runs in CI on the PR.
 
 ```bash
 # from repo root; ci-check skill runs all CI gates
@@ -342,7 +344,7 @@ Follow runbook Langkah 4 and 5: billing link, enabled APIs, the $2 budget alert,
 
 ### [!] STEP 12 — First manual deploy of the AI service and API
 
-> **Skipped:** prerequisite STEP 9 (PR merge) and STEP 11 (GCP access) are not done, plus a Gemini key from AI Studio.
+> **Skipped:** STEP 11 (GCP access) is not done, and it needs a Gemini key from AI Studio. The code it needs is merged (STEP 9).
 
 Follow runbook Langkah 6 to 8, using the full commit SHA as the image tag. Set `OTEL_ENABLED: "false"` in both env files, with `--memory` for `pf-ai` from the STEP 9 measurement. Deploy `pf-ai` first, then `pf-api`.
 
@@ -466,11 +468,11 @@ Before you start: STEP 14 smoke test passes.
 
 ## ✅ Owner Review Checklist (G3)
 
-State: Phase 1 code is done in `.worktrees/pf-156` on branch `loop/pf-156`, with all local gates green. Nothing is deployed. Phase 2 and 3 need your accounts and logins first. The verifier could not check anything cloud-side.
+State: Phase 1 is merged into `main` (PR #130). Nothing is deployed, and `DEPLOY_ENABLED` is not set. Phase 2 and 3 need your accounts and logins first. The verifier could not check anything cloud-side.
 
 ### A. Before you start
 
-- ☐ Check out the branch or open the PR for `loop/pf-156`. Pass: the diff touches only the files in the Affected Files table, plus the plan copy.
+- ☐ Pull `main`, or open PR #130. Pass: the code changes are the files in the Affected Files table; the rest are docs and plans.
 - ☐ Have Docker Desktop and local Supabase running (`npx supabase status` shows it running).
 
 ### B. Read the code
@@ -481,8 +483,8 @@ State: Phase 1 code is done in `.worktrees/pf-156` on branch `loop/pf-156`, with
 
 ### C. Run the tests
 
-- ☐ `cd apps/api && dotnet test PersonalFinance.slnx`. Pass: 875 passed, 9 skipped, 0 failed (6 of them in `HealthEndpointTests`).
-- ☐ `cd services/ai-service && .venv/Scripts/python -m pytest -q`. Pass: 367 passed.
+- ☐ `cd apps/api && dotnet test PersonalFinance.slnx`. Pass: 0 failed, 0 skipped, including the 6 `HealthEndpointTests`.
+- ☐ `cd services/ai-service && .venv/Scripts/python -m pytest -q`. Pass: 0 failed.
 
 ### D. Start the stack and check
 
@@ -501,9 +503,10 @@ State: Phase 1 code is done in `.worktrees/pf-156` on branch `loop/pf-156`, with
 
 ### G. Decide and close
 
-- ☐ Phase 1 is accepted when B to D pass. Merge the PR yourself. Do not run `/loop-accept`, because the branch goes in through a PR. Then tell Claude to continue with Phase 2 once `gcloud`, `supabase` and `vercel` are logged in.
+- ☐ Phase 1 is accepted when B to D pass. Its code is already merged, so do not run `/loop-accept`. Then tell Claude to continue with Phase 2 once `gcloud`, `supabase` and `vercel` are logged in.
 - ☐ The whole ticket is accepted when every acceptance criterion is ticked. Then ask Claude to move the plan to `done/` and remove the worktree and branch.
 
 
 ## Loop Notes
 - 2026-11-22 17:58 Asia/Makassar Phase 1 STEP 1-8 done, all local gates green, images built; STEP 9 awaits PR merge; Phase 2-3 blocked on owner logins (gcloud, supabase, vercel)
+- 2026-12-26 Asia/Makassar Phase 1 updated to `main`, retested and merged through PR #130; Phases 2 and 3 still open

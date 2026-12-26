@@ -24,7 +24,7 @@ Bundle E pada dasarnya adalah Bundle G dengan vendor Tencent. Saya tidak menemuk
 
 ### Biaya per bulan
 
-Dicek 2026-12-13, belum termasuk pajak, domain, database, dan token LLM. Asumsi: API 1 vCPU / 1 GB dan AI service 1 vCPU / 2 GB, kecuali disebut. "Demo" berarti jarang dipakai. "Selalu nyala" berarti 24 jam sebulan penuh. RAM AI service belum diukur, jadi ukuran ini masih perkiraan.
+Dicek 2026-12-13, belum termasuk pajak, domain, database, dan token LLM. Asumsi: API 1 vCPU / 1 GB dan AI service 1 vCPU / 2 GB, kecuali disebut. "Demo" berarti jarang dipakai. "Selalu nyala" berarti 24 jam sebulan penuh. RAM AI service baru diukur saat idle (404 MiB, lihat bagian 5.3). Puncaknya saat chat belum, jadi ukuran ini masih perkiraan.
 
 | Bundle | Demo | Selalu nyala | Catatan |
 |---|---|---|---|
@@ -61,7 +61,7 @@ Skor dan kriteria perbandingan ada di bagian 6, dan alternatif per lapisan di ba
 
 Alasan utamanya bukan harga atau performa, tapi jarak ke live. Bundle A adalah satu-satunya opsi yang pekerjaannya sudah hampir selesai:
 
-- Perubahan kode supaya API dan AI service aman di-deploy sudah selesai di PR #130 (PF-156 Phase 1). PR itu bisa di-merge tanpa konflik. Build, 875 tes backend, 367 tes pytest, dan kedua image sudah lolos.
+- Perubahan kode supaya API dan AI service aman di-deploy sudah di-merge lewat PR #130 (PF-156 Phase 1).
 - Runbook langkah demi langkah sudah ada: [deployment-runbook.md](deployment-runbook.md).
 - Workflow deploy otomatis ([deploy.yml](../../.github/workflows/deploy.yml)) sudah ditulis dan tinggal dinyalakan.
 
@@ -98,7 +98,7 @@ Jadi biaya awalnya $0. Biaya pertama yang nyata adalah sekitar $25/bulan untuk S
 
 ### 1.4 Langkah menuju live
 
-1. Merge PR #130 (PF-156 Phase 1).
+1. ✅ Merge PR #130 (PF-156 Phase 1).
 2. Jalankan PF-156 Phase 2 (STEP 10 sampai STEP 14), dengan frontend diganti ke Cloudflare Pages. Langkah akun, kartu, dan dashboard dikerjakan owner. Perintah `gcloud` dan `supabase` bisa dijalankan agent setelah owner login.
 3. Nyalakan deploy otomatis (PF-156 Phase 3) setelah deploy manual pertama berhasil.
 
@@ -153,7 +153,7 @@ Stack yang sekarang berjalan secara lokal, dan apa yang perlu di-host di cloud:
 |---|---|---|---|
 | **Frontend** | React 18 + Vite SPA, build jadi file statis | Ya | Env saat build: `VITE_API_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_AI_CHAT_ENABLED`. Perlu SPA fallback (semua route diarahkan ke `index.html`). |
 | **API** | .NET 10, Docker image (`apps/api/Dockerfile`, port 7208) | Ya | Runtime .NET (container). Banyak call PostgREST per request, jadi **harus satu region dengan database**. Startup .NET butuh CPU yang layak. |
-| **AI service** | FastAPI Python 3.12 (`services/ai-service/Dockerfile`, port 8000) | Ya | Dependency berat: langgraph, langchain, litellm, smolagents, PyMuPDF, flashrank (model reranker ONNX), asyncpg. RAM belum diukur, tapi kemungkinan besar di atas 512 MB. Ada streaming SSE untuk chat. Konek langsung ke Postgres (pgvector). |
+| **AI service** | FastAPI Python 3.12 (`services/ai-service/Dockerfile`, port 8000) | Ya | Dependency berat: langgraph, langchain, litellm, smolagents, PyMuPDF, flashrank (model reranker ONNX), asyncpg. RAM idle 404 MiB (diukur lokal, bagian 5.3), jadi puncaknya kemungkinan besar di atas 512 MB. Ada streaming SSE untuk chat. Konek langsung ke Postgres (pgvector). |
 | **Database + BaaS** | Supabase: Postgres 17 + pgvector, Auth (GoTrue), Storage (`bank-statements`), Realtime, PostgREST | Ya | App bergantung ke semua fitur Supabase, bukan hanya Postgres. |
 | **Observability** | OTel → Alloy → Prometheus + Loki + Tempo → Grafana (Docker lokal) | Opsional | Di cloud, stack lokal ini tidak perlu di-host. Ganti dengan layanan OTLP managed. |
 | **LLM observability** | Langfuse | Opsional | Sudah pakai Langfuse Cloud (`langfuse_host` default `cloud.langfuse.com`). |
@@ -237,7 +237,9 @@ Soal lisensi: Hobby hanya untuk **non-commercial personal use**. Demo portfolio 
 
 **Kenapa Cloud Run menang:** RAM bisa diatur sesuai kebutuhan nyata, region sama dengan DB dan API, dan satu platform dengan API. Tanpa kartu, tidak ada lagi pilihan gratis dengan RAM besar: Docker Space di Hugging Face sekarang butuh PRO, sehingga tersisa Render dengan 512 MB. Di AWS, Lambda belum dicek apakah muat untuk dependency berat dan chat SSE.
 
-**Yang harus diukur dulu:** RAM AI service saat idle dan saat chat/agent berjalan (runbook Langkah 2). Angka ini menentukan apakah opsi 512 MB (Render, Koyeb) masih layak dipertimbangkan.
+**Hasil ukur lokal (2026-11-22, PF-156):** image AI service (dengan model flashrank di dalamnya) berukuran 1.56 GB. Container memakai sekitar **404 MiB saat idle** dan butuh sekitar 15 detik dari start sampai `/health` menjawab, termasuk koneksi ke Postgres. RAM puncak saat chat belum diukur, karena butuh Gemini key dan data. Dengan idle 404 MiB, opsi 512 MB hampir pasti OOM begitu chat berjalan, jadi Render Free dan Koyeb Free tetap dicoret untuk AI service. Cloud Run dimulai dengan `--memory=2Gi`, lalu diturunkan ke `1Gi` kalau puncak di Cloud Run Metrics di bawah 700 MiB.
+
+**Yang masih harus diukur:** RAM AI service saat chat/agent berjalan (runbook Langkah 2).
 
 ### 5.4 Database + Auth + Storage + Realtime
 
@@ -340,7 +342,7 @@ Untuk cerita interview, nilai Alibaba rendah kecuali kamu melamar ke perusahaan 
 | Model | Prompt engineering, versioning, structured output | Prompt engineering 34,7% (skill dengan kenaikan tercepat). Function calling 14,3% (Agustus). | Sebagian | Structured output dipaksa lewat JSON schema (Gemini) dan `tool_use` (Anthropic). Prompt punya konstanta versi (`legacy-categorizer-v1`, `jev-categorizer-v1`, `superbank_v1`). | Versi prompt hanya konstanta di kode. Tidak ditemukan pemakaian prompt registry atau Langfuse Prompt Management ⚠. Saran: pindahkan prompt utama ke registry bila PF-AI012b butuh eval per versi prompt. | Sedang |
 | Orkestrasi | Framework agent (LangChain, LangGraph) | LangChain 22,0%, LangGraph 13,8% (naik dari 7,4% ke 17,2%). Keduanya sering berpasangan: 700 job meminta keduanya. | Ada | Advisor LangGraph dengan empat tool, batas jumlah call dan timeout, dan fallback ([financial_advisor.py](../../services/ai-service/app/agents/financial_advisor.py)). Dependency dibatasi `<1.0` dengan alasan tertulis di accepted-risks (PF-147). | Advisor mengembalikan reply fallback di model Gemini 3 (thought signature hilang di `langchain-google-genai`, tercatat di STATUS). Itu gap kualitas nyata untuk demo, bukan hanya gap fitur. | Sedang |
 | Orkestrasi | Framework lain: LlamaIndex, CrewAI, AutoGen, Semantic Kernel, DSPy | LlamaIndex 8,3%, CrewAI 6,7%, AutoGen 5,3%, Semantic Kernel 3,2%, DSPy 0,8%. | Sebagian | `smolagents` untuk categorizer agent, bukan salah satu framework di kolom kiri. | Field guide: framework dipasang berlapis, dan multi-agent hanya masuk akal bila pemisahan peran mempermudah evaluasi. Tidak perlu mengejar semuanya. Satu catatan: Semantic Kernel adalah framework agent Microsoft untuk .NET, relevan kalau melamar ke perusahaan .NET. | Rendah |
-| Orkestrasi | Tool calling dan MCP | MCP 14,1% (9,9% sampai 17,6%, naik stabil), function calling 14,3%. | Ada, dengan celah keamanan | MCP server FastMCP dengan empat tool, di-mount di `/mcp`. Advisor memanggil empat tool lewat API .NET. | **Celah:** `/mcp` dikecualikan dari gate API key internal ([main.py:200-203](../../services/ai-service/app/main.py#L200-L203)), dan query langsung ke Postgres melewati RLS ([mcp_server.py](../../services/ai-service/app/mcp_server.py)). Bila service AI di Cloud Run bisa dijangkau publik, `/mcp` menjadi jalan masuk tanpa auth ke data owner. Perbaikannya ada di PR #130 (runbook Langkah 1c): `/mcp` mati kecuali dinyalakan, dan tetap butuh API key internal. Per 2026-12-13 PR itu belum di-merge. Gap kecil: tanggal dari user masuk ke prompt, bukan ke input tool terstruktur (STATUS). | Tinggi |
+| Orkestrasi | Tool calling dan MCP | MCP 14,1% (9,9% sampai 17,6%, naik stabil), function calling 14,3%. | Ada, dengan gap kecil | MCP server FastMCP dengan empat tool, di-mount di `/mcp`. Advisor memanggil empat tool lewat API .NET. | Celah `/mcp` tanpa auth sudah ditutup di PR #130 (runbook Langkah 1c): `/mcp` mati kecuali dinyalakan, dan tetap butuh API key internal. Gap kecil: query tool MCP langsung ke Postgres masih melewati RLS ([mcp_server.py](../../services/ai-service/app/mcp_server.py)), jadi biarkan mati di cloud. Selain itu, tanggal dari user masuk ke prompt, bukan ke input tool terstruktur (STATUS). | Tinggi |
 | Orkestrasi | Memori agent dan percakapan | Interview: "Design ChatGPT's cross-conversation memory". | Sebagian | `MemorySaver` di proses ([financial_advisor.py:143](../../services/ai-service/app/agents/financial_advisor.py#L143)). Frontend chat tidak mengirim riwayat. | Memori hilang saat restart dan tidak dibagi antar instance. Di Cloud Run yang scale to zero ini terjadi terus. Saran: checkpointer berbasis Postgres (Supabase) dengan kunci user dan session. | Sedang |
 | Kualitas | Evaluasi (eval harness, LLM-as-judge, golden dataset) | 59,7% job AI-first menuntut skill evaluasi. LLM evaluation 30,9%, guardrails 17,9%. Disebut sebagai pembeda utama kandidat. | Ada, kuat | Ekstraksi (row F1 dan akurasi field), kategorisasi, retrieval (MRR), faithfulness (RAGAS dan versi tulis sendiri), numeric accuracy, dan injection (offline dan live). | Eval masih manual dan di luar CI (PF-AI012b sudah direncanakan). Eval numeric formal masih ditunda karena kuota. Field guide: "CI menjalankan tes dan eval kecil" sebagai tanda repo yang matang. Prioritaskan eval kecil yang murah di CI dan gerbang upgrade model. | Tinggi |
 | Kualitas | Observability LLM dan tracing | Observability 24,5% (AI-first), 22,2% (semua job). Langfuse, LangSmith, dan Guardrails naik dari 26,7% ke 30,1%. | Ada | OpenTelemetry ke Prometheus, Loki, Tempo, Grafana. Langfuse mencatat biaya, latensi, dan token per call. | Tidak ditemukan pemakaian Langfuse dataset, score, atau experiment ⚠, jadi trace belum terhubung ke eval. Field guide menyarankan log: request ID, model, versi prompt, sumber retrieval, tool call, error validasi, latensi, token, biaya, feedback. Di cloud, exporter OTel perlu diubah (runbook Langkah 1b dan 16). | Sedang |
@@ -363,7 +365,7 @@ Untuk cerita interview, nilai Alibaba rendah kecuali kamu melamar ke perusahaan 
 
 **Lima gap yang paling layak dikerjakan sebelum interview atau go public:**
 
-1. **Amankan `/mcp`.** Ini satu-satunya gap yang bisa membocorkan data begitu service AI dibuka ke internet. Perbaikannya sudah ada di PR #130 dan tinggal di-merge.
+1. ✅ **Amankan `/mcp`.** Ini dulu satu-satunya gap yang bisa membocorkan data begitu service AI dibuka ke internet. Sudah ditutup di PR #130.
 2. **Batas biaya per user.** Rate limit per user sudah ada (PF-157). Yang tersisa adalah batas token atau biaya, supaya kunci LLM tidak bisa dihabiskan satu user.
 3. **Eval kecil di CI dan gerbang upgrade model** (PF-AI012b). Eval adalah pembeda utama kandidat di field guide, dan kita sudah punya harness-nya.
 4. **Caching** (PF-AI012). Pertanyaan interview tentang biaya dan latensi hampir selalu berujung ke sini.

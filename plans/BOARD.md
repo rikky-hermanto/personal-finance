@@ -187,7 +187,7 @@ This file is the shared local snapshot. GitHub Project #4 remains the source of 
 | PF-163 | Committed 2026-12-24; waits for the owner's review and the local migration | Liabilities slice and access tests. [Plan](in-progress/PF-163-liabilities-feature-slice-todo.md). |
 | PF-164 | Committed 2026-12-24; two owner steps and three criteria open | AI coding setup (was PF-161). [Plan](in-progress/PF-164-ai-setup-hardening-remove-rtk-todo.md). |
 | PF-158 | Phases 1 to 5 done; Phase 6 open | Unit-test coverage per module. [Plan](in-progress/PF-158-unit-test-coverage-per-module-todo.md). |
-| PF-156 | Phase 1 in PR #130, which conflicts with `main`; cloud steps not started | Deploy Bundle A. [Plan](in-progress/PF-156-deploy-bundle-a-auto-deploy-todo.md). |
+| PF-156 | Phase 1 merged (PR #130); cloud steps wait for the owner's accounts | Deploy Bundle A. [Plan](in-progress/PF-156-deploy-bundle-a-auto-deploy-todo.md). |
 
 ## Ready — Backlog shortlist
 

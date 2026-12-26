@@ -65,7 +65,7 @@ Superbank prompt dispatch exists in Python, but the .NET LLM PDF parser passes n
 - `/ask/followups` generates self-contained optional chips from the last answer/context. UI message history is local, not stateful backend conversation memory.
 - `/categorize-agent` runs smolagents with category-rule, similar-transaction and vocabulary tools; it is a separate debug/demo path.
 - `/advisor` runs LangGraph with four HTTP tools back to .NET, bounded model calls/timeouts and a bounded in-memory saver keyed by user plus session_id. Memory is lost on process restart. The transaction chat UI does not route here.
-- `/mcp` serves four read tools over SSE. It has no authentication, so it is for local use only.
+- `/mcp` serves four read tools over SSE. It is closed (404) unless `MCP_ENABLED=true`, and then needs the internal API key. Two of its tools do not filter by owner, so it is for local use only.
 - `/categorize` can opt into Jev independently of extraction/embedding providers. Default is llm; Jev abstains and prohibits rule seeding. Its runtime switch does not wire the residual pipeline into standard upload.
 
 ## Persistence
@@ -81,7 +81,7 @@ Presence of desk journal/open-trade tables does not mean Journal/Pre-Trade scree
 | Event-driven extraction | statement_uploads table, webhook handler/worker, extraction writeback |
 | Upload-status realtime | Job status source and subscription; transaction INSERT realtime already exists |
 | Durable advisor sessions | Persistent checkpointer |
-| Public/container deployment | PF-156, Phase 1 in open PR #130; current Compose lacks complete Supabase/AI/frontend settings injection |
+| Public/container deployment | PF-156, Phase 1 (code changes) merged, cloud setup not started; current Compose lacks complete Supabase/AI/frontend settings injection |
 
 The experimental `upload-preview-new` stores PDFs/images and returns 202 without a completing worker. Its CSV branch alone invokes the full normalization/categorization pipeline. The route allowlist answers the endpoint with 404.
 
