@@ -1,7 +1,7 @@
 # PF-S02 — Migrate EF Core schema to Supabase SQL migrations
 
 > **GitHub Issue:** #65  
-> **Status:** Not Started / Ready  
+> **Status:** Done  
 > **Started:** TBD  
 
 ## Objective

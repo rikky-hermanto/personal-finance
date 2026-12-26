@@ -1,7 +1,8 @@
-# PF-161 — AI coding setup: remove RTK and harden for Opus 5.6
+# PF-164 — AI coding setup: remove RTK and harden for Opus 5.6
 
 > **GitHub Issue:** not created yet
-> **Status:** In Progress (STEPs 1, 3 to 18, 20 and 22 done; STEP 19 done for `tech-write` only, its theme merge undone at the owner's request; STEPs 21 and 23 wait for the owner; nothing committed)
+> **Status:** In Progress (STEPs 1, 3 to 18, 20 and 22 done; STEP 19 done for `tech-write` only, its theme merge undone at the owner's request; STEPs 21 and 23 wait for the owner; committed as `d2653c51` on 2026-12-24)
+> **Renumbered:** 2026-12-24, from PF-161, which the Cashflow v2 plan also used. Commit `d2653c51` and the backup folder names keep the old number.
 > **Started:** 2026-12-22
 > **Planned from branch:** main
 > **Sensitive:** security and permissions. A live access token, command guards, and user-level files that affect every project on this machine.
@@ -487,7 +488,7 @@ Run these by hand, not with `/loop-run`: the loop works in a worktree that does 
 Before phase 1, commit this plan, then move it to in-progress yourself in the main checkout and set its Status line to In Progress:
 
 ```bash
-git mv plans/backlog/PF-161-ai-setup-hardening-remove-rtk-todo.md plans/in-progress/
+git mv plans/backlog/PF-164-ai-setup-hardening-remove-rtk-todo.md plans/in-progress/
 node "$HOME/.claude/skills/loop-lib/scripts/board.mjs" --root . --write
 ```
 
@@ -499,7 +500,7 @@ Model: **Opus 5.6** · Effort: **high**. A token, permission rules and files sha
 Before you start: STEPs 1 and 2 are done.
 
 ```
-/execute plans/in-progress/PF-161-ai-setup-hardening-remove-rtk-todo.md phase 1
+/execute plans/in-progress/PF-164-ai-setup-hardening-remove-rtk-todo.md phase 1
 ```
 
 ### Phase 2 — Model
@@ -507,7 +508,7 @@ Before you start: STEPs 1 and 2 are done.
 Model: **Haiku 5.5** · Effort: **low**. Two keys in one JSON file.
 
 ```
-/execute plans/in-progress/PF-161-ai-setup-hardening-remove-rtk-todo.md phase 2
+/execute plans/in-progress/PF-164-ai-setup-hardening-remove-rtk-todo.md phase 2
 ```
 
 ### Phase 3 — Instructions match the code
@@ -515,7 +516,7 @@ Model: **Haiku 5.5** · Effort: **low**. Two keys in one JSON file.
 Model: **Sonnet 5.6** · Effort: **high**. A wrong sentence here is followed silently, so confirm each one against the code.
 
 ```
-/execute plans/in-progress/PF-161-ai-setup-hardening-remove-rtk-todo.md phase 3
+/execute plans/in-progress/PF-164-ai-setup-hardening-remove-rtk-todo.md phase 3
 ```
 
 ### Phase 4 — A green result means something
@@ -523,7 +524,7 @@ Model: **Sonnet 5.6** · Effort: **high**. A wrong sentence here is followed sil
 Model: **Sonnet 5.6** · Effort: **medium**.
 
 ```
-/execute plans/in-progress/PF-161-ai-setup-hardening-remove-rtk-todo.md phase 4
+/execute plans/in-progress/PF-164-ai-setup-hardening-remove-rtk-todo.md phase 4
 ```
 
 ### Phase 5 — Less noise
@@ -531,7 +532,7 @@ Model: **Sonnet 5.6** · Effort: **medium**.
 Model: **Sonnet 5.6** · Effort: **medium**. STEP 23 uses whatever model the project then defaults to.
 
 ```
-/execute plans/in-progress/PF-161-ai-setup-hardening-remove-rtk-todo.md phase 5
+/execute plans/in-progress/PF-164-ai-setup-hardening-remove-rtk-todo.md phase 5
 ```
 
 ### Stop and ask if
@@ -590,4 +591,4 @@ Model: **Sonnet 5.6** · Effort: **medium**. STEP 23 uses whatever model the pro
 ### F. Decide and close
 
 - ☐ Choose how to commit. The plan wants one commit per phase, but `CLAUDE.md` and `.claude/settings.json` hold changes from several phases, so separate commits mean splitting those two files. The archive moves are already staged.
-- ☐ When the open criteria are met or you drop them, tell Claude "PF-161 is accepted". Claude then moves the plan to `plans/done/` and regenerates the board.
+- ☐ When the open criteria are met or you drop them, tell Claude "PF-164 is accepted". Claude then moves the plan to `plans/done/` and regenerates the board.

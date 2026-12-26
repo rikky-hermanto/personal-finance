@@ -1,15 +1,16 @@
 # Personal Finance — HTTP Endpoint Reference
 
-> **Code reviewed:** 2026-10-08. Inventory derived from controller attributes, Program.cs and FastAPI decorators. Contract source remains the DTO/request models. This reference does not claim the services were running today.
+> **Code reviewed:** 2026-12-24. Inventory derived from controller attributes, Program.cs and FastAPI decorators. Contract source remains the DTO/request models. This reference does not claim the services were running today.
 
 ## Common behavior
 
 - .NET local base: `http://localhost:7208`; FastAPI base: `http://localhost:8000`.
-- No application JWT authentication is registered. Current app-table policies/placeholders are not authenticated tenant isolation.
-- .NET CORS allows frontend localhost ports 8080/8081/8082; Python's coded defaults allow localhost 7208/8080.
+- **Sign-in:** every .NET route except `/health` needs a Supabase access token (`Authorization: Bearer <token>`); without one the answer is 401. The API passes the token on to PostgREST, so row-level security limits every read and write to the caller's own rows.
+- **Route allowlist** (`Program.cs`): with `CashflowPilot:Enabled` off, every `/api` route returns 404. With it on, only listed prefixes are served; `upload-preview-new` is refused with 404, and `/api/chat/*` also needs `AiChat:Enabled`. Some writes also need `CashflowPilot:CheckedMutationsEnabled`.
+- .NET CORS allows the origins in `Cors:AllowedOrigins` (default: localhost ports 8080/8081/8082); Python's coded defaults allow localhost 7208/8080.
 - JSON is camelCase on normal .NET DTO responses and snake_case on Python models. Uploaded files use multipart form data.
 - `GET /health` on .NET checks configured dependencies; `GET /api/transactions/health` and Python `GET /health` are simple liveness responses.
-- .NET development OpenAPI is `GET /openapi/v1.json`; FastAPI schema/docs are `/openapi.json` and `/docs`. No WeatherForecast controller exists.
+- .NET development OpenAPI is `GET /openapi/v1.json`; the AI service's `/openapi.json` and `/docs` return 404, because its route gate serves only listed paths.
 
 ## .NET route inventory
 
@@ -39,6 +40,9 @@ Route constraints below (`:guid` / `:int`) describe parameter types; omit the co
 | GET | `/api/assets/valuations/{subjectType}/{subjectId:guid}` | GetValuations |
 | POST | `/api/assets/valuations` | CreateValuation |
 | DELETE | `/api/assets/valuations/{id:guid}` | DeleteValuation |
+| POST | `/api/chat/ask/stream` | AskStream (SSE; needs `AiChat:Enabled`) |
+| POST | `/api/chat/followups` | FollowUps |
+| POST | `/api/chat/advisor` | Advisor (also needs `AiChat:AgentsEnabled`; no UI calls it) |
 | GET | `/api/buckets` | GetBuckets |
 | GET | `/api/buckets/month-close` | GetMonthClose |
 | POST | `/api/buckets/future-plan` | SetFuturePlan |
@@ -115,7 +119,7 @@ Route constraints below (`:guid` / `:int`) describe parameter types; omit the co
 | GET | `/api/transactions/export` | ExportCsv |
 | DELETE | `/api/transactions/reset` | ResetAllTransactions |
 
-Controller sources: [directory](../../apps/api/src/PersonalFinance.Api/Controllers/). Desk Pre-Trade/Journal mutation routes and a .NET chat/advisor proxy are absent. Macro scenarios support list/create/delete, not an update route.
+Controller sources: [directory](../../apps/api/src/PersonalFinance.Api/Controllers/). Desk Pre-Trade/Journal mutation routes are absent. Macro scenarios support list/create/delete, not an update route.
 
 ## Transaction contracts
 
@@ -125,9 +129,9 @@ Controller sources: [directory](../../apps/api/src/PersonalFinance.Api/Controlle
 
 `POST /api/transactions/upload-preview` accepts `file` plus optional `pdfPassword`, `bankHint` and `dateFormat`. Allowed MIME types: text/csv, application/pdf, image/png, image/jpeg, image/webp; request limit 10 MiB. Success returns `{transactions, hash}`, not a bare array. File-hash conflict returns 409. Bad/unsupported input returns 400, extraction failure 422, transient extraction failure 503 with Retry-After:30, unexpected processing failure 500.
 
-`bankHint` is forwarded on the image path; the PDF parser currently supplies null to Python even when Superbank is detected. Full TransactionPipelineService is not invoked by this standard endpoint.
+`bankHint` is forwarded on the image path; the PDF parser currently supplies null to Python even when Superbank is detected. Full TransactionPipelineService is not invoked by this standard endpoint. The file's magic bytes must match its type, and parsing stops after `Upload:ParseTimeoutSeconds` (60).
 
-`POST /api/transactions/upload-preview-new` is experimental: CSV storage roundtrip + full pipeline; PDF/image returns 202 processing_id with no completing worker. Do not use it as a finished asynchronous upload API.
+`POST /api/transactions/upload-preview-new` is experimental: CSV storage roundtrip + full pipeline; PDF/image returns 202 processing_id with no completing worker. The route allowlist answers it with 404, so it cannot be called today.
 
 ### Preview suggestions and submit
 
@@ -137,15 +141,16 @@ Controller sources: [directory](../../apps/api/src/PersonalFinance.Api/Controlle
 
 ```json
 {
+  "requestId": "3f2b8c1e-5d47-4a90-9c1b-7e6a2d5f8b10",
   "transactions": [
-    {"date":"2026-10-01", "description":"Lunch", "flow":"DB", "type":"Expense", "category":"Food & Drinks", "accountName":"Example Account", "amountIdr":50000, "currency":"IDR"}
+    {"date":"2026-10-01T00:00:00Z", "description":"Lunch", "flow":"DB", "type":"Expense", "category":"Food & Drinks", "accountName":"Example Account", "amountIdr":50000, "currency":"IDR"}
   ],
   "fileHash": "<hash-from-preview>",
   "fileName": "example.csv"
 }
 ```
 
-Returns message + confirmed inserted transactions (or an empty list when all duplicate). Background embeddings are optional and do not establish a durable job completion contract.
+`requestId` must be a non-empty GUID and `transactions` must hold 1 to 5,000 rows, otherwise the answer is 400 `{"code":"invalid_import"}`. Sending the same `requestId` again returns the first result and inserts nothing. Returns the inserted IDs, the inserted count and the duplicate count. Other codes: 404 `account_unavailable`; 409 `idempotency_conflict`, `file_already_processed` or `import_constraint_conflict`; 503 `retry_import`. Background embeddings are optional and do not establish a durable job completion contract.
 
 ### Lists and summaries
 
@@ -159,6 +164,8 @@ Returns message + confirmed inserted transactions (or an empty list when all dup
 - `GET /api/spending-analysis/safe-to-spend` and `variance` accept optional `accountId`.
 
 ## FastAPI route inventory
+
+The AI service serves the .NET API, not the browser. Its gate returns 404 for unlisted paths and for features whose flag is off (`CASHFLOW_PILOT_ENABLED`, `AI_CHAT_ENABLED`, `AI_AGENTS_ENABLED`). Protected routes need the internal API key; chat, search, embedding and agent routes also need the signed owner token.
 
 | Method | Route | Purpose |
 |---|---|---|
@@ -176,6 +183,7 @@ Returns message + confirmed inserted transactions (or an empty list when all dup
 | POST | `/ask/followups` | Optional contextual suggestion list; provider failure → empty list |
 | POST | `/categorize-agent` | Separate smolagents tool-calling demo/debug path |
 | POST | `/advisor` | Separate LangGraph stateful financial advisor |
+| — | `/mcp` | MCP server over SSE with four read tools. No authentication and no flag; keep it local |
 
 Source: [main.py](../../services/ai-service/app/main.py), [models.py](../../services/ai-service/app/models.py). No webhook processing route exists.
 
@@ -192,13 +200,13 @@ SSE events:
 | metadata | contexts, intent, and aggregate total_idr/count when applicable |
 | token | Plain answer chunk |
 | done | confident, verified, intent, optional total_idr |
-| error | JSON detail for planner/generation failure |
+| error | JSON detail: `planner_failed`, `generation_failed`, or `output_flagged` (discard the streamed text) |
 
 For aggregate answers the numeric value comes from SQL, but verified does not validate planner interpretation or prose claims. For lookup answers it checks citation-marker mapping, not entailment. JSON monetary payloads retain existing float/number serialization.
 
 `/ask/followups` accepts question, answer, optional intent/total_idr and up to five context rows. Returns `{questions}`. Frontend aborts/times out optional suggestions and falls back to static chips.
 
-`/advisor` accepts query, optional session_id/date_from/date_to and returns answer/session_id/steps_taken. Sessions are process-local threads in a bounded saver (at most 200, oldest dropped). `session_id` must match `^[A-Za-z0-9_-]+$` and be at most 100 characters (422 from the AI service, 400 from the .NET API). A query the injection scanner flags returns 400 `input_flagged`. Dates are prompt context rather than tool arguments. The transaction chat UI calls ask/stream, not advisor.
+`/advisor` accepts query, optional session_id/date_from/date_to and returns answer/session_id/steps_taken. Sessions are process-local threads in a bounded saver (at most 200, oldest dropped). `session_id` must match `^[A-Za-z0-9_-]+$` and be at most 100 characters (422 from the AI service, 400 from the .NET API). A query the injection scanner flags returns 400 `input_flagged`. Dates are prompt context rather than tool arguments. The transaction chat UI calls `/api/chat/ask/stream`, not advisor.
 
 ### Rate limits (PF-157)
 
@@ -214,14 +222,14 @@ A user's limits are read when their bucket is first created, so a changed value 
 
 ## Errors and development examples
 
-Errors vary by controller/client. FluentValidation/model validation handles invalid input; missing resources commonly return 404. Unhandled .NET errors return 500 with DEBUG detail; upload catches still expose some exception text. Python extraction/review/agent failures commonly map to 502, malformed requests to 422; suggestions may degrade to an empty list. Inspect the individual action before relying on a uniform error schema.
+Errors vary by controller/client. FluentValidation/model validation handles invalid input; missing resources commonly return 404. Unhandled .NET errors return 500; DEBUG builds add the exception message. Upload errors return a fixed message with a correlation ID, never exception text. Python extraction/review/agent failures commonly map to 502, malformed requests to 422; suggestions may degrade to an empty list. Inspect the individual action before relying on a uniform error schema.
 
-PowerShell examples (read-only requests):
+PowerShell examples (read-only requests). `$token` is the access token of a signed-in session:
 
 ```powershell
-curl.exe 'http://localhost:7208/api/transactions?page=1&pageSize=50'
-curl.exe 'http://localhost:7208/api/desk/state'
+curl.exe -H "Authorization: Bearer $token" 'http://localhost:7208/api/transactions?page=1&pageSize=50'
+curl.exe -H "Authorization: Bearer $token" 'http://localhost:7208/api/desk/state'
 curl.exe 'http://localhost:8000/health'
 ```
 
-See [setup](../SETUP.md) and [current status](../STATUS.md). Live/paid LLM evaluation was not performed by this sync.
+See [setup](../SETUP.md) and [current status](../STATUS.md).

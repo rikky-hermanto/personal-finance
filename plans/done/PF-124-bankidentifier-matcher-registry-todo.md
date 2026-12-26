@@ -1,7 +1,7 @@
 # PF-124 — BankIdentifier Matcher Registry (Chain of Responsibility + Strategy)
 
 > **GitHub Issue:** _(create on merge)_
-> **Status:** To Do
+> **Status:** Done
 > **Started:** 2026-05-31
 > **Absorbs:** PF-123 (Fix ARCH-02 — IBankIdentifier move is Step 4 of this plan)
 

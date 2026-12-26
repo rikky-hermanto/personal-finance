@@ -15,7 +15,7 @@ strictness is not fully enabled, so report reality rather than claiming strict m
 Place shared types in src/types and response shapes beside clients as appropriate.
 Follow local filenames instead of mechanically renaming existing hooks.
 
-Use the datatable skill for server-paginated/filterable data tables. Keep loading,
+For server-paginated/filterable data tables, follow the existing table components. Keep loading,
 empty, partial, error, and unevaluated states distinct. Check keyboard/touch access,
 focus, labels, layout responsiveness, and monetary units. Preserve readable temporal
 labels such as Last Month instead of ambiguous abbreviations.

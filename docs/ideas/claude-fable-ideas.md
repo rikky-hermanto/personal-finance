@@ -5,7 +5,7 @@
 Claude **Fable 5** (`claude-fable-5`) just launched — the new top intelligence tier
 above Opus, 1M context, **$10 in / $50 out per MTok**. That price is ~2× Opus 4.8 and
 ~20–30× the Gemini 2.5 Flash currently driving extraction. The project's own cost
-discipline ([.claude/rules/ai-service.md](.claude/rules/ai-service.md)) already bans
+discipline ([.claude/rules/ai-service.md](../../.claude/rules/ai-service.md)) already bans
 Opus-tier from the extraction pipeline; Fable is more expensive still.
 
 **The governing rule for where Fable fits:** use it only where (a) superior reasoning
@@ -14,11 +14,11 @@ price is irrelevant. That excludes extraction / categorization / high-frequency
 narratives and points at the **advisory** surfaces — which happen to be the product's
 core (the Financial Pyramid), not a feature.
 
-API note: Fable is a drop-in on the existing [AnthropicProvider](services/ai-service/app/providers/anthropic.py)
+API note: Fable is a drop-in on the existing [AnthropicProvider](../../services/ai-service/app/providers/anthropic.py)
 — swap the model id to `claude-fable-5` and use **adaptive thinking only**. Fable
 removes `temperature` / `top_p` / `top_k` (sending them → 400) and rejects an explicit
 `thinking: {type:"disabled"}` (omit the param instead). The extraction rule mandating
-`temperature=0.0` ([ai-service.md](.claude/rules/ai-service.md)) is exactly why Fable is
+`temperature=0.0` ([ai-service.md](../../.claude/rules/ai-service.md)) is exactly why Fable is
 wrong for extraction and fine for advisory generation.
 
 ## Scorecard (1–5)
@@ -47,7 +47,7 @@ L2 first." This is the single place where a smarter model is felt directly. Low 
 Reasoning over allocation, concentration risk, and the IDX/bonds/crypto/P2P mix — plus
 pyramid-aware ordering (defense before growth). Advisory-grade output vs. generic
 summary. Same low-volume, high-value profile as #1.
-→ [portfolio_reviewer.py](services/ai-service/app/services/portfolio_reviewer.py)
+→ [portfolio_reviewer.py](../../services/ai-service/app/services/portfolio_reviewer.py)
 
 ### 3. Make Fable the answer-generation step of the planned `/ask` RAG endpoint (PF-AI004)
 RAG Phase 2 is already on the roadmap. Keep retrieval cheap (embeddings + pgvector from
@@ -58,7 +58,7 @@ rate so a chatty user can't run up the bill.
 
 ### 4. Use Fable as an LLM-as-judge in the eval harness (PF-AI002) — the cheapest, smartest first move
 Before spending on advisory inference, *measure whether Fable's advice is actually
-better.* The eval harness already exists ([evals/](services/ai-service/evals/)). Add a
+better.* The eval harness already exists ([evals/](../../services/ai-service/evals)). Add a
 Fable judge to grade advice/extraction quality and to help author ground truth. Offline,
 batchable (Batches API = 50% off), so the premium price barely registers — and it
 directly serves the 90-day AI-engineering learning track. This is the data that justifies

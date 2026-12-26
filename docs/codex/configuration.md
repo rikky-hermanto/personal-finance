@@ -1,6 +1,6 @@
 # Codex adaptation inventory
 
-Codex has independent instructions, 33 standalone skills and six rules. Claude configuration remains separate; its shared-plan directory setting now points to root `plans/`. Both agents actively share that directory.
+Codex has independent instructions, 22 standalone skills and six rules. Claude configuration remains separate; its shared-plan directory setting now points to root `plans/`. Both agents actively share that directory.
 
 | Source | Codex destination |
 |---|---|
@@ -28,7 +28,7 @@ Planner behavior is covered by plan/execute skills using shared plans. The old C
 
 ## Usage
 
-Ask for a standalone skill by its actual name, such as `$plan`, `$execute`, or `$review-plan`, or read its SKILL.md directly. Use `$mentor` for AI Engineering learning guidance. `.agents/` must not contain a `.claude-plugin/plugin.json` or `.codex-plugin/plugin.json` marker: those package the skill collection and can introduce a plugin namespace. Refresh the client or start a new session to reload discovery metadata; a running conversation retains its injected skill catalog.
+Ask for a standalone skill by its actual name, such as `$plan` or `$execute`, or read its SKILL.md directly. Use `$mentor` for AI Engineering learning guidance. `.agents/` must not contain a `.claude-plugin/plugin.json` or `.codex-plugin/plugin.json` marker: those package the skill collection and can introduce a plugin namespace. Refresh the client or start a new session to reload discovery metadata; a running conversation retains its injected skill catalog.
 
 The manifest archive preserves the original package metadata for history, not active discovery. If a separately installed/cached `mentor` plugin still appears after refresh, inspect its registration before disabling it; do not rename the standalone skills or edit plugin caches to compensate.
 

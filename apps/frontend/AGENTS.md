@@ -2,7 +2,7 @@
 
 Applies to `apps/frontend/`, including configuration and `src/`; also follow the root `AGENTS.md`.
 
-Read `../../.agents/rules/frontend.md` for implementation and reviews. For paginated/filterable data tables, also read `../../.agents/skills/datatable/SKILL.md`.
+Read `../../.agents/rules/frontend.md` for implementation and reviews. For paginated/filterable data tables, follow the existing table components.
 
 ## Implementation
 
@@ -30,12 +30,11 @@ Run from `apps/frontend/`:
 ```powershell
 npm run lint
 npm run build
-npm run test:desk
-npm run test:macro
+npm run test:coverage
 # Targeted browser test:
 npm run e2e:mocked -- journey
 ```
 
-Run the relevant Vitest suite for desk or macro changes; these suites already exist in `package.json`. For other areas, inspect nearby tests and choose behavior-focused coverage.
+`test:coverage` runs every Vitest file, as CI does; `package.json` has per-area scripts for quick runs. For other areas, inspect nearby tests and choose behavior-focused coverage.
 
 `playwright.config.ts` runs `e2e/mocked/` on a fake API at port 8089 (`E2E_MOCKED_PORT` changes it) and needs no backend. `playwright.live.config.ts` runs `e2e/live/` and refuses any stack but the disposable one; use `node scripts/e2e-live.mjs run` from the root.

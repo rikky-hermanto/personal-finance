@@ -79,7 +79,7 @@ CSV fingerprinting, PDF text matching, and stream lifecycle are interleaved in o
 
 ### 6. ARCH-02 — `IBankIdentifier` has no namespace and lives in the wrong layer
 
-**Line:** [IBankIdentifier.cs:1](../../apps/api/src/PersonalFinance.Infrastructure/Parsers/IBankIdentifier.cs#L1)
+**Line:** [IBankIdentifier.cs:1](../../../apps/api/src/PersonalFinance.Application/Interfaces/IBankIdentifier.cs#L1)
 **Severity:** Low (architectural consistency)
 
 `BankIdentifier` got its namespace fixed, but the interface it implements is still in the **global namespace** and physically under `Infrastructure/Parsers/`. Per [governance ARCH-02](../../../.claude/rules/governance.md), consumer-facing interfaces belong in `Application/Interfaces/`. The implementation now sits in `PersonalFinance.Infrastructure.Parsers` while its contract sits in the global namespace — inconsistent and a known tech-debt item.
@@ -182,5 +182,5 @@ If the project were frozen at 2–3 banks with no roadmap, the inline method + `
 | P2 | 1 | Dead `firstFiveLines` list | [BankIdentifier.cs:23](../../../apps/api/src/PersonalFinance.Infrastructure/Parsers/BankIdentifier.cs#L23) |
 | P2 | 7 | Null `contentType` NRE guard | [BankIdentifier.cs:19](../../../apps/api/src/PersonalFinance.Infrastructure/Parsers/BankIdentifier.cs#L19) |
 | P2 | 3,4,5 | Matcher-registry refactor (CoR/Strategy) — folds in SRP, `try/finally`, double-reset | [BankIdentifier.cs](../../../apps/api/src/PersonalFinance.Infrastructure/Parsers/BankIdentifier.cs), [Program.cs](../../../apps/api/src/PersonalFinance.Api/Program.cs) |
-| P3 | 6 | Move `IBankIdentifier` to `Application/Interfaces/` (+ namespace) | [IBankIdentifier.cs](../../apps/api/src/PersonalFinance.Infrastructure/Parsers/IBankIdentifier.cs) |
+| P3 | 6 | Move `IBankIdentifier` to `Application/Interfaces/` (+ namespace) | [IBankIdentifier.cs](../../../apps/api/src/PersonalFinance.Application/Interfaces/IBankIdentifier.cs) |
 | P3 | 8 | Anchor PDF markers to header region | [BankIdentifier.cs:80](../../../apps/api/src/PersonalFinance.Infrastructure/Parsers/BankIdentifier.cs#L80) |

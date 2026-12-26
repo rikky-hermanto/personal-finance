@@ -67,7 +67,7 @@ Enumerate and read per strategy:
 ### 1D — AI Service (focus = `ai-service`, `data-flow`, or full)
 Anchors: `services/ai-service/app/main.py`, `app/models.py` (Python side of the frozen contract).
 Enumerate and read per strategy:
-- `app/services/`, `app/providers/`, `app/prompts/`, `app/routers/`, `app/config.py`, `app/observability.py`
+- `app/services/`, `app/providers/`, `app/prompts/`, `app/agents/`, `app/config.py`, `app/observability.py`
 - `tests/` and `evals/` — eval harness health
 
 ### 1E — Infrastructure (full review)

@@ -42,12 +42,12 @@ Learning plans (PF-AIxxx) stay in `plans/<status>/learning/`, and each Indonesia
 | AI feature — portfolio review (interactive) | [services/ai-service/docs/portfolio-review/diagram-ai-portfolio-review.html](../services/ai-service/docs/portfolio-review/diagram-ai-portfolio-review.html) | Investment holdings → CQRS command → typed client → 7-section forced-schema review → persisted snapshot; click a stage to drill in, open in a browser |
 | Retired: LLM quest generator, removed in PF-152 (interactive) | [services/ai-service/docs/advisor/diagram-ai-journey-advisor-retired.html](../services/ai-service/docs/advisor/diagram-ai-journey-advisor-retired.html) | Pyramid scores → weakest indicators → three generated quests, with the deterministic fallback when the LLM fails; click a stage to drill in, open in a browser |
 | AI feature — chat / grounded Q&A (interactive) | [services/ai-service/docs/chat/diagram-ai-chat-rag.html](../services/ai-service/docs/chat/diagram-ai-chat-rag.html) | Two lanes over one database: top = indexing (submit → chunk unit → embed → pgvector), bottom = query (plan → SQL aggregation or retrieve+rerank → grounded SSE answer → PF-139 follow-up chips); click a stage to drill in, open in a browser |
-| API endpoints reference | [architecture/API-endpoints.md](architecture/API-endpoints.md) | All REST endpoints with curl examples |
+| API endpoints reference | [architecture/API-endpoints.md](architecture/API-endpoints.md) | All .NET and AI service routes, sign-in and route allowlist, contracts, rate limits, error codes |
 | How the backend is layered, and why | [interactive page](architecture/how-the-backend-is-layered.html) · [Markdown](architecture/README.md) | One request followed from screen to database, what each .NET project is for, when to use a feature slice or the shared core, how each layer is tested, and where the rules are bent on purpose |
 | Clean Architecture vs vertical slice | [interactive page](architecture/clean-architecture-vs-vertical-slice.html) · [Markdown](architecture/clean-architecture-vs-vertical-slice.md) | The Liabilities feature before and after it became a slice, what a full vertical slice would look like, and which code must stay shared |
-| Backend architecture | [architecture/API-backend.md](architecture/API-backend.md) | .NET Clean Architecture layer details |
+| Backend architecture | [architecture/API-backend.md](architecture/API-backend.md) | .NET composition, feature owners, security and tests |
 | Frontend architecture | [architecture/Front-End.md](architecture/Front-End.md) | React component structure, routing, state |
-| Supabase migration phases | [architecture/supabase-migration.md](architecture/supabase-migration.md) | 6-phase migration plan, PF-S series tasks |
+| Supabase migration phases | [architecture/supabase-migration.md](architecture/supabase-migration.md) | Status of the 6 migration phases (PF-S series), cloud go-live checklist |
 
 ---
 
@@ -92,7 +92,7 @@ Learning plans (PF-AIxxx) stay in `plans/<status>/learning/`, and each Indonesia
 
 | Topic | File | What it covers |
 |-------|------|----------------|
-| Full setup guide | [SETUP.md](SETUP.md) | Docker, Supabase CLI, env vars, first-run checklist |
+| Full setup guide | [SETUP.md](SETUP.md) | Install, env vars and flags, first user, start, migrations, local checks |
 
 ---
 
@@ -110,12 +110,12 @@ Learning plans (PF-AIxxx) stay in `plans/<status>/learning/`, and each Indonesia
 
 | Topic | File | What it covers |
 |-------|------|----------------|
-| **Manual — how to use the finance skills** | [reference/finance-domain/README.md](references/finance-domain/README.md) | Which skill for which question, where each sits in the workflow, when it's mandatory, worked examples |
+| **Manual — how to use the finance skills** | [references/finance-domain/README.md](references/finance-domain/README.md) | Which skill for which question, where each sits in the workflow, when it's mandatory, worked examples |
 | Finance invariants (always loaded) | [../.claude/rules/finance-domain.md](../.claude/rules/finance-domain.md) | FIN-01…FIN-06 — decimal money, no magic thresholds, TWR vs MWR labelling, green-means-checked, advice boundary, perishable tax rates |
-| Formula library | [reference/finance-domain/formulas.md](references/finance-domain/formulas.md) | Health ratios, live journey breakpoints and their provenance, returns, risk, position sizing, allocation, FIRE math |
-| Financial Pyramid scoring rubric | [reference/finance-domain/scoring-rubric.md](references/finance-domain/scoring-rubric.md) | Source of truth for tier indicators, breakpoints and the Cleared/Mastered thresholds (moved here from `ideas/`) |
-| Indonesian instrument mechanics | [reference/finance-domain/instruments-id.md](references/finance-domain/instruments-id.md) | IDX lots/settlement, SBN/ORI/SR/ST, fund cut-offs, crypto venues, P2P, deposits/LPS, FX |
-| Investment tax reference | [reference/finance-domain/tax-id.md](references/finance-domain/tax-id.md) | Rate per instrument with regulation citation and verification date — crypto moved to 0.21% on 2026-01-01 |
+| Formula library | [references/finance-domain/formulas.md](references/finance-domain/formulas.md) | Health ratios, live journey breakpoints and their provenance, returns, risk, position sizing, allocation, FIRE math |
+| Financial Pyramid scoring rubric | [references/finance-domain/scoring-rubric.md](references/finance-domain/scoring-rubric.md) | Source of truth for tier indicators, breakpoints and the Cleared/Mastered thresholds (moved here from `ideas/`) |
+| Indonesian instrument mechanics | [references/finance-domain/instruments-id.md](references/finance-domain/instruments-id.md) | IDX lots/settlement, SBN/ORI/SR/ST, fund cut-offs, crypto venues, P2P, deposits/LPS, FX |
+| Investment tax reference | [references/finance-domain/tax-id.md](references/finance-domain/tax-id.md) | Rate per instrument with regulation citation and verification date — crypto moved to 0.21% on 2026-01-01 |
 
 Domain judgment routes to `/cio` (is the finance sound), `/risk-officer` (limits and sizing), and
 `/compliance` (regulatory and tax) — see [../ai/MAP.md](../ai/MAP.md).
@@ -128,8 +128,9 @@ Domain judgment routes to `/cio` (is the finance sound), `/risk-officer` (limits
 |-------|------|----------------|
 | Pre-open-source security audit | [records/security-reviews/2026-05-31-pre-opensource-audit.md](records/security-reviews/2026-05-31-pre-opensource-audit.md) | PII + credentials audit results |
 | AI threat model | [operations/ai-threat-model.md](operations/ai-threat-model.md) | Prompt injection, data exposure and governance risks for the AI paths |
-| Accepted risks | [reference/accepted-risks.md](references/accepted-risks.md) | Risks knowingly left open and why |
+| Accepted risks | [references/accepted-risks.md](references/accepted-risks.md) | Risks knowingly left open and why |
 | Cashflow pilot runbook | [operations/runbooks/pf-s08-cashflow-pilot.md](operations/runbooks/pf-s08-cashflow-pilot.md) | Turning on auth, AI chat and agents for the owner account |
+| AI security evaluation | [records/security-reviews/2026-11-23-ai-security-evaluation.md](records/security-reviews/2026-11-23-ai-security-evaluation.md) | Findings of 2026-11-23 behind PF-157 |
 | Loop engineering runbook | [operations/runbooks/loop-engineering.md](operations/runbooks/loop-engineering.md) | Running the epic → plan → execute → verify loop |
 | BankIdentifier code reviews | [records/code-reviews/BankIdentifier-review.md](records/code-reviews/BankIdentifier-review.md) | Review and design-pattern notes behind PF-124 |
 | Full-stack architecture baseline | [records/archreview-20260610-full-stack-baseline.md](records/archreview-20260610-full-stack-baseline.md) | The 2026-06-10 architecture review |
@@ -158,11 +159,11 @@ Domain judgment routes to `/cio` (is the finance sound), `/risk-officer` (limits
 | Feature | File | Status |
 |---------|------|--------|
 | Cashflow ingestion — parser, bank profiles, validation pipeline, master schema | [features/cashflow-ingestion.md](features/cashflow-ingestion.md) | Reference doc |
-| Cashflow Statement tab | [features/cashflow-statement-tab.md](features/cashflow-statement-tab.md) | Design spec |
+| Cashflow Statement tab | [features/cashflow-statement-tab.md](features/cashflow-statement-tab.md) | Design spec, implemented; the current tab is Cashflow v2 |
 | Spending Analysis (PF-108) | [records/battle-plans/PF-108-spending-analysis-verdict.md](records/battle-plans/PF-108-spending-analysis-verdict.md) | Verdict — implemented |
-| Investment Portfolio (PF-113) | [records/battle-plans/PF-113-INVESTMENT-Portfolio-builder-thin-MVP.md](records/battle-plans/PF-113-INVESTMENT-Portfolio-builder-thin-MVP.md) | Thin MVP spec |
+| Investment Portfolio (PF-113) | [records/battle-plans/PF-113-INVESTMENT-Portfolio-builder-thin-MVP.md](records/battle-plans/PF-113-INVESTMENT-Portfolio-builder-thin-MVP.md) | Thin MVP spec, implemented |
 | Buckets budgeting | [features/budgeting/README.md](features/budgeting/README.md) | Implemented module plus historical prototype/spec boundaries |
-| Jev residual categorization | [../services/ai-service/README.md#residual-transaction-categorization](../services/ai-service/README.md#residual-transaction-categorization) | Opt-in implementation; live evaluation/promotion pending |
+| Jev residual categorization | [../services/ai-service/README.md#optional-jev-backend](../services/ai-service/README.md#optional-jev-backend) | Opt-in implementation; live evaluation/promotion pending |
 | Trading Desk / Macro Lab | [STATUS.md#implemented-product-surface](STATUS.md#implemented-product-surface) | Coded scope and deferred screens/verification |
 | Cash reconciliation (ATM breakdown) | [ideas/brainstorms/pm-cash-reconciliation-analysis.md](ideas/brainstorms/pm-cash-reconciliation-analysis.md) · [prerequisites graph (interactive)](ideas/brainstorms/diagram-cash-reconciliation-prerequisites.html) | No-Go for now (2026-10-24); prerequisites mapped, open the graph in a browser |
 | Journey quests, level by level | [ideas/brainstorms/pm-journey-quests-analysis.md](ideas/brainstorms/pm-journey-quests-analysis.md) · [new-user journey (interactive)](ideas/brainstorms/diagram-journey-quests-new-user.html) · [Quest Engine v1 design](features/quest-engine-v1-design.md) · [engine HLD (interactive)](features/diagram-quest-engine-v1.html) | Go, phased (2026-10-25), CIO guardrails; the diagram walks a new user from day 1 through the monthly loop to a level boss, open it in a browser |
@@ -176,4 +177,5 @@ Domain judgment routes to `/cio` (is the finance sound), `/risk-officer` (limits
 
 | Topic | File | What it covers |
 |-------|------|----------------|
-| AI observability metrics | [operations/ai-observability-metrics.md](operations/ai-observability-metrics.md) | Langfuse dashboard targets, token cost tracking |
+| AI observability metrics | [operations/ai-observability-metrics.md](operations/ai-observability-metrics.md) | Dated latency, cost and retrieval measurements (historical record) |
+| Unit-test coverage | [records/coverage/README.md](records/coverage/README.md) | Latest coverage per module and the trend |

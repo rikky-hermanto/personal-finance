@@ -6,7 +6,7 @@ size: L
 sensitive: []
 rework: 0
 loopFailures: 0
-review: accepted
+review: none
 recommended:
   model: opus
   effort: high

@@ -1,5 +1,7 @@
 # Provider + Parser Class Diagram
 
+> Snapshot from before PF-160 (2026-12-15). Vendors now come from a registry and model facts from `models.toml`; see [Plug and play an LLM vendor](../app/providers/README.md).
+
 Format: Plain text / ASCII art
 Render: any Markdown viewer, GitHub, VS Code Preview — no plugin required
 

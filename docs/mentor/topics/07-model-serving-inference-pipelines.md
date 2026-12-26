@@ -25,7 +25,7 @@ notebook would fall over on. These are different skills, which is why "model ser
 line on the AI-First skills list, separate from "fine-tuned LLMs for specific domains."
 
 Concretely, this project already has one real example of local inference — not an LLM, but the
-same category of problem. [`reranker.py`](../../services/ai-service/app/services/reranker.py) loads
+same category of problem. [`reranker.py`](../../../services/ai-service/app/services/reranker.py) loads
 a cross-encoder model once, at process start:
 
 ```python
@@ -72,7 +72,7 @@ infrastructure, not building one. `ProviderFactory.create(settings)` picks a pro
 provider is something this codebase runs, scales, or pays a GPU bill for.
 
 That's not a gap to apologize for — it's the correct architectural call for a two-person finance
-app (see `THINK-01` in [governance.md](../../.claude/rules/governance.md): route to the simplest
+app (see `THINK-01` in [governance.md](../../../.claude/rules/governance.md): route to the simplest
 correct thing, and "call a frontier API" beats "run your own inference cluster" for almost every
 real product at this stage). But it does mean the *interview-ready* version of this topic has to be
 built from the two things this project actually does that count as real serving problems, plus a
@@ -82,8 +82,8 @@ clear answer for what's missing.
 
 | Component | Location | What makes it "serving," not just "an API call" |
 |-----------|----------|--------------------------------------------------|
-| **FlashRank cross-encoder** | [`reranker.py`](../../services/ai-service/app/services/reranker.py) | Local model, loaded once, held in process memory, CPU inference offloaded from the event loop — the full lifecycle in one class |
-| **Embedding pipeline** | [`embedder.py`](../../services/ai-service/app/services/embedder.py) + [`embedding_factory.py`](../../services/ai-service/app/providers/embedding_factory.py) | Not local inference (Gemini/OpenAI embedding APIs), but a real **inference pipeline**: batch texts → call → get vectors → `asyncpg` + `pgvector.register_vector` to write straight to Postgres, bypassing PostgREST because pgvector needs the raw `<=>` operator |
+| **FlashRank cross-encoder** | [`reranker.py`](../../../services/ai-service/app/services/reranker.py) | Local model, loaded once, held in process memory, CPU inference offloaded from the event loop — the full lifecycle in one class |
+| **Embedding pipeline** | [`embedder.py`](../../../services/ai-service/app/services/embedder.py) + [`embedding_factory.py`](../../../services/ai-service/app/providers/embedding_factory.py) | Not local inference (Gemini/OpenAI embedding APIs), but a real **inference pipeline**: batch texts → call → get vectors → `asyncpg` + `pgvector.register_vector` to write straight to Postgres, bypassing PostgREST because pgvector needs the raw `<=>` operator |
 | **LLM calls via typed HttpClients** | `Infrastructure/External/*.cs` on the .NET side | Consuming someone else's serving layer through a stable internal contract (`TransactionDto`) — the resilience half of the topic (timeouts, retries, error mapping) without the GPU half |
 
 **What's genuinely absent, and would be the next step if this ever changed:**
@@ -286,9 +286,9 @@ Two follow-ups worth having an answer for:
 - NVIDIA Triton — Architecture overview → https://docs.nvidia.com/deeplearning/triton-inference-server/user-guide/docs/index.html — read for the concept of dynamic batching across models, not to adopt it here
 
 **Project-local**
-- [`reranker.py`](../../services/ai-service/app/services/reranker.py) — the one real local-inference example in this codebase, worth reading end to end
-- [`embedder.py`](../../services/ai-service/app/services/embedder.py) + [`embedding_factory.py`](../../services/ai-service/app/providers/embedding_factory.py) — the batched inference pipeline pattern, API-backed
-- [.claude/rules/ai-service.md](../../.claude/rules/ai-service.md) — the error-handling contract that stands in for a serving SLA when the "serving" is a hosted API
+- [`reranker.py`](../../../services/ai-service/app/services/reranker.py) — the one real local-inference example in this codebase, worth reading end to end
+- [`embedder.py`](../../../services/ai-service/app/services/embedder.py) + [`embedding_factory.py`](../../../services/ai-service/app/providers/embedding_factory.py) — the batched inference pipeline pattern, API-backed
+- [.claude/rules/ai-service.md](../../../.claude/rules/ai-service.md) — the error-handling contract that stands in for a serving SLA when the "serving" is a hosted API
 - [`03-prompt-engineering.md`](03-prompt-engineering.md) — Part 3 (versioning) applies unchanged to a pinned local model name, not just a prompt string
 
 ---

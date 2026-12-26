@@ -25,6 +25,7 @@ before fallbacks. Inspect BankProbeContext, CsvTokenizer, BankKeys, and registra
 before adding a bank. Reuse existing validation/deduplication and categorize in batches.
 Test positive/negative detection, field semantics, locale/date edges, and fallback behavior.
 
-Use xUnit/Moq, Arrange/Act/Assert, and isolated pure logic/service boundaries. Existing
-Supabase integration skips do not establish coverage. Build/test commands are in the
+Use xUnit/Moq, Arrange/Act/Assert, and isolated pure logic/service boundaries. Test
+Supabase-backed classes on `Support/FakePostgrest.cs`, which checks requests but not RLS or
+SQL. No test is skipped; don't add a `Skip`. Build/test commands are in the
 API AGENTS.md; new schema files are not authorization to reset or push a database.
