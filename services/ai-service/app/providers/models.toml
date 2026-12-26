@@ -1,0 +1,66 @@
+# Per-model facts: list price and what the API accepts. Data, not code.
+# Prices are USD per 1M tokens, written as strings so they load as Decimal (FIN-01).
+# Every block names its source and when a person last checked it (FIN-02).
+# A model with no block still runs with default settings, and its cost is logged as unknown.
+
+[models."gemini-3.5-flash-lite"]
+source = "https://aistudio.google.com/docs/pricing"
+verified = 2026-12-15
+structured = "json_schema"
+vision = true
+tiers = [ { input = "0.30", output = "2.50" } ]
+
+[models."gemini-2.5-flash"]
+# Shut down 2026-12-01; Google routes it to gemini-3.5-flash-lite, so it bills at that price.
+source = "https://aistudio.google.com/docs/deprecations"
+verified = 2026-12-15
+structured = "json_schema"
+vision = true
+tiers = [ { input = "0.30", output = "2.50" } ]
+
+[models."claude-haiku-5-5"]
+source = "https://platform.claude.com/docs/en/about-claude/pricing"
+verified = 2026-12-15
+temperature = false          # non-default sampling parameters return 400
+stream_max_tokens = 4096     # thinking is on by default and counts against max_tokens
+structured = "json_schema"
+vision = true
+tiers = [
+  { up_to_input_tokens = 100000, input = "0.10", output = "0.50" },
+  { input = "0.50", output = "2.50" },
+]
+
+[models."claude-haiku-4-5"]
+source = "https://platform.claude.com/docs/en/about-claude/pricing"
+verified = 2026-12-15
+structured = "json_schema"
+vision = true
+tiers = [ { input = "1.00", output = "5.00" } ]
+
+[models."claude-sonnet-4-6"]
+source = "https://platform.claude.com/docs/en/about-claude/pricing"
+verified = 2026-12-15
+structured = "json_schema"
+vision = true
+tiers = [ { input = "3.00", output = "15.00" } ]
+
+[models."gemini-embedding-001"]
+# List price. The Gemini embedding API reports no token count, so recorded cost stays 0.
+source = "https://aistudio.google.com/docs/pricing"
+verified = 2026-12-15
+tiers = [ { input = "0.15", output = "0" } ]
+
+[models."text-embedding-3-small"]
+source = "https://openai.com/api/pricing"
+verified = 2026-05-01
+tiers = [ { input = "0.02", output = "0" } ]
+
+[models."text-embedding-3-large"]
+source = "https://openai.com/api/pricing"
+verified = 2026-05-01
+tiers = [ { input = "0.13", output = "0" } ]
+
+[models."text-embedding-ada-002"]
+source = "https://openai.com/api/pricing"
+verified = 2026-05-01
+tiers = [ { input = "0.10", output = "0" } ]

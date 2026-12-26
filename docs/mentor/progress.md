@@ -1,6 +1,6 @@
 # Mentor Progress Log
 
-> **Current implementation pointer (2026-10-08):** [STATUS.md](../STATUS.md) and the [use-case map](ai-engineering-usecase-map.md) reflect the current code. Entries and Day-0 baseline below are dated historical learning records, not current missing-feature claims. PF-AI008 acceptance retains deferred checks; PF-AI007 smoke validation and PF-AI005-PART2 formal numeric evaluation remain pending. Curriculum, targets and learning preferences are preserved.
+> **Current implementation pointer (2026-12-20):** [STATUS.md](../STATUS.md) and the [use-case map](ai-engineering-usecase-map.md) reflect the current code. Entries and Day-0 baseline below are dated historical learning records, not current missing-feature claims. PF-AI007 smoke validation passed and PF-AI008's deferred live checks ran on 2026-12-20 (4 of 5 agent scenarios passed). Curriculum, targets and learning preferences are preserved.
 
 **Pivot goal:** Backend Engineer → AI Engineering / Backend AI Engineering
 **Started:** 2026-05-27
@@ -76,27 +76,27 @@
 
 ## Phase 2 Task Checklist (Days 31–60)
 
-### Chapter 5: Streaming + Production UX
-- [ ] Implement SSE streaming in FastAPI for the chat endpoint (`StreamingResponse` + `EventSourceResponse`)
-- [ ] Implement chunked streaming in React (EventSource API or `@microsoft/fetch-event-source`)
-- [ ] Wire the RAG `/ask` endpoint to stream tokens as they arrive
-- [ ] Replace polling-based upload status with Supabase Realtime subscription
-- [ ] Test under load: verify no buffering, proper error handling for dropped connections
-- [ ] Build minimal React chat UI on `/chat` route consuming the streaming endpoint
+### Chapter 5: Streaming + Production UX ✅ DONE except upload-status Realtime
+- [x] Implement SSE streaming in FastAPI for the chat endpoint (`StreamingResponse` + `EventSourceResponse`)
+- [x] Implement chunked streaming in React (EventSource API or `@microsoft/fetch-event-source`)
+- [x] Wire the RAG `/ask` endpoint to stream tokens as they arrive
+- [ ] Replace polling-based upload status with Supabase Realtime subscription ← open (PF-S12); only transaction inserts use Realtime
+- [x] Test under load: verify no buffering, proper error handling for dropped connections
+- [x] Build minimal React chat UI on `/chat` route consuming the streaming endpoint
 
-### Chapter 6: Advanced RAG Patterns
-- [ ] Implement sentence-window retrieval (small chunks indexed, expanded window returned)
-- [ ] Implement auto-merging retrieval (hierarchical chunks, merge siblings when threshold hit)
-- [ ] Add hybrid search: combine pgvector similarity with PostgreSQL full-text search (BM25-ish)
-- [ ] Run eval harness against each variant — capture MRR / answer-faithfulness deltas
-- [ ] Pick the winning combination as the production default
+### Chapter 6: Advanced RAG Patterns ✅ DONE for hybrid search (2026-07-24)
+- [ ] Implement sentence-window retrieval (small chunks indexed, expanded window returned) ← cancelled 2026-10-24
+- [ ] Implement auto-merging retrieval (hierarchical chunks, merge siblings when threshold hit) ← cancelled 2026-10-24
+- [x] Add hybrid search: combine pgvector similarity with PostgreSQL full-text search (BM25-ish)
+- [ ] Run eval harness against each variant — capture MRR / answer-faithfulness deltas ← done for vector, BM25 and hybrid; other variants cancelled
+- [x] Pick the winning combination as the production default (vector)
 - [ ] Write a 1-paragraph "what I learned" note for each technique (feeds future blog post)
 
-### Chapter 7: First Agent — smolagents
+### Chapter 7: First Agent — smolagents ✅ DONE (2026-12-20; course units still open)
 - [ ] Complete relevant units of Hugging Face Agents Course
-- [ ] Build "Transaction Categorizer Agent" with smolagents (tools: `search_existing_rules`, `lookup_similar_transactions`, `suggest_category`)
-- [ ] Wire as an optional endpoint in personal-finance AI service
-- [ ] Log every tool call and decision to Langfuse — traces become demo material
+- [x] Build "Transaction Categorizer Agent" with smolagents (tools: `search_existing_rules`, `lookup_similar_transactions`, `suggest_category`) — smoke test 5 of 5 on real data (2026-12-20)
+- [x] Wire as an optional endpoint in personal-finance AI service
+- [x] Log every tool call and decision to Langfuse — traces become demo material
 - [ ] Stretch: complete DeepLearning.AI Functions, Tools and Agents with LangChain (~3h)
 
 ### Chapter 8: LangGraph — State, Routing, Multi-Step ✅ COMPLETED (2026-09-15, accepted scope)
@@ -104,10 +104,11 @@
 - [x] Implement tools: `get_cashflow_summary`, `get_pyramid_scores`, `get_spending_by_category` — plus a 4th, `get_investment_summary` (2026-08-21)
 - [x] Build LangGraph graph: `agent` ⇄ `tools` ReAct loop + `fallback` node, conditional routing via `should_continue` (2026-08-21)
 - [x] Add conversation memory (session-scoped) — `MemorySaver` + `thread_id` (2026-08-21)
-- [ ] Test 5 financial scenarios with expected agent behavior — deferred follow-up by chapter closure decision (2026-09-15); definitions written, full live suite not run
+- [x] Test 5 financial scenarios with expected agent behavior — run 2026-12-20: 4 of 5 passed, graded by hand (S2 failed)
 - [x] Provider-agnostic advisor with Gemini defaults and bounded calls/tokens/timeouts/retries
-- [x] AdvisorService ACT accepted with live second-turn verification deferred
-- [x] Langfuse ACT accepted: persisted live trace includes steps, token usage and node latency; browser visual check deferred
+- [x] AdvisorService ACT accepted (2026-09-15); the live second turn passed on 2026-12-20
+- [x] Langfuse ACT accepted: persisted live trace includes steps, token usage and node latency
+- [x] Look at the 2026-12-20 traces in the Langfuse dashboard — S1 and the S4 follow-up viewed, both as expected
 
 ## Phase 3 Task Checklist (Days 61–90)
 
@@ -771,7 +772,7 @@
 
 - Answered a question about the PF-AI007 walkthrough table (Step / Observe / Reason / Act / Result): for each of the 3 agent tools, does it actually hit a live DB, an LLM, or something else? Traced it in the real code instead of guessing.
 - Confirmed `search_category_rules` (Step 1) and `list_all_categories` (Step 3) both read **in-memory snapshots** — `_CATEGORY_RULES` and `_CATEGORIES`, populated once from Postgres (`SELECT keyword, category FROM category_rules`, and the categories vocabulary) during FastAPI's `lifespan()` startup, never re-queried per request. `find_similar_transactions` (Step 2) is the one live call — it hits `app.state.retriever`, the same pgvector-backed retriever `/search` uses, so newly-ingested transactions are searchable immediately, unlike the other two which only refresh on service restart.
-- Added a **Data source** column to the walkthrough table in [PF-AI007-tool-calling-agents-smolagents-todo.md](../../plans/in-progress/learning/PF-AI007-tool-calling-agents-smolagents-todo.md), documenting this snapshot-vs-live distinction per step with file/line links — the tradeoff (a new category rule needs a service restart to take effect; similarity search doesn't) is now explicit instead of implicit.
+- Added a **Data source** column to the walkthrough table in [PF-AI007-tool-calling-agents-smolagents-todo.md](../../plans/done/learning/PF-AI007-tool-calling-agents-smolagents-todo.md), documenting this snapshot-vs-live distinction per step with file/line links — the tradeoff (a new category rule needs a service restart to take effect; similarity search doesn't) is now explicit instead of implicit.
 - Noted in passing, not fixed: `docs/architecture/diagram-pf-ai007-agent-loop.html` and `docs/mentor/resources/diagram-pf-ai007-agent-loop.html` are both currently tracked in git with the same content — the `docs/architecture/` copy was deleted from the working tree but never staged, so it still shows as a pending deletion. Flagged for cleanup, not touched this session.
 
 **Chapter 7 (PF-AI007) checklist progress:**
@@ -792,7 +793,7 @@
 
 - Extracted `create-diagram` as its own skill, delegated from `tech-write` (commit `5afd6fc3`) — formalizes the diagram-engine upgrades built ad hoc during Chapter 7 (Day 65: computed layered layout, drag-position persistence, the light/dark `color`-inheritance fix) into a reusable, named tool instead of leaving them buried inside `tech-write`.
 - Wired Status page rows to open the real service URL (Supabase Studio, FastAPI docs, Grafana) when known, and gave the chat's empty state 3 random example questions instead of a blank slate (commit `e84b734a`).
-- Authored the PF-139 plan ([PF-139-contextual-chat-followup-suggestions-todo.md](../../plans/in-progress/PF-139-contextual-chat-followup-suggestions-todo.md)) and logged it on `BOARD.md` in the same commit. Acceptance criteria drafted; no build steps executed yet.
+- Authored the PF-139 plan ([PF-139-contextual-chat-followup-suggestions-todo.md](../../plans/done/PF-139-contextual-chat-followup-suggestions-todo.md)) and logged it on `BOARD.md` in the same commit. Acceptance criteria drafted; no build steps executed yet.
 
 **Chapter 7 (PF-AI007) checklist progress:** unchanged — the Day-75 outstanding item (re-run `scripts/test_agent.py` for all 5 transactions with the prose-scan fix) was not touched this session.
 
@@ -995,7 +996,7 @@ The user then requested a live check. Ran the opt-in `scripts/smoke_advisor_gemi
   - Four code samples were corrected (Langfuse v3 API, the `+62` phone regex, a case-insensitive delimiter strip, and the step 10 commands).
   - Four held-out attacks were added, so the 80% block rate isn't measured only on the attacks the patterns were written for.
   - Marked Ready for the loop (size L, opus/high).
-- Built sequence diagrams for the six PF-AI009 use cases: [diagram-ai-security-governance-sequence.html](../architecture/sequences/diagram-ai-security-governance-sequence.html).
+- Built sequence diagrams for the six PF-AI009 use cases: [diagram-ai-security-governance-sequence.html](../../services/ai-service/docs/diagram-ai-security-governance-sequence.html).
 - Catch-up: logged Sep 26 to Oct 16 from Claude and Codex history (entries above).
 
 **Retros (blockers & surprises):**
@@ -1098,3 +1099,71 @@ The user then requested a live check. Ran the opt-in `scripts/smoke_advisor_gemi
 - Answer the PF-AI009 STEP 0 recall questions.
 
 **Streak: 1 day** (no log entries between 2026-10-22 and 2026-10-23)
+
+### 2026-12-19 — Day 207
+
+**Session: ran the blocked AI evals on a paid Claude key** (logged 2026-12-20)
+
+- Extraction: Haiku 5.5 and Sonnet 4.6 both scored row F1 1.000 and critical-field accuracy 1.000 on 20 fixtures. Haiku 5.5 costs $0.00063 per document, 28 times less. ([results](../../services/ai-service/evals/results/20261219-eval-results.md))
+- Chat accuracy (PF-AI005-PART2): numeric 9/10 and faithfulness 0.583 on real data. Four defects were fixed, then 10/10 and 0.914 on synthetic data.
+- Categorizer agent (PF-AI007): 2 of 5 on real data, then 4 of 5 on synthetic data after a markdown parser fix.
+
+**Chapter 7 checklist progress:**
+- [ ] PF-AI007 STEP 7 smoke test, 5 of 5 ← 4 of 5 (`Electricity` against the expected `Bill`)
+
+**Remaining:**
+- Restore the real data, then rerun the numeric eval, the faithfulness eval and the smoke test.
+- Decide whether `Electricity` is an acceptable answer for the electricity row.
+- Run one `/advisor` turn with a tool call, then the five agent scenarios.
+
+### 2026-12-20 — Day 208
+
+**Session: closed PF-AI005-PART2 with the rerun on real data**
+
+- Re-imported the spreadsheet (4,458 transactions), backed up the database and filled the embeddings again.
+- Numeric exact-match 10/10, routing 11/11, RAGAS faithfulness 0.943 (was 0.583), `/ask/stream` verified 9/10 on a new set of lookup questions.
+- Coffee, empty-period and no-data questions return zero with no sources. All acceptance criteria are ticked and the plan is in `plans/done/learning/`.
+
+**Chapter 5 checklist progress:**
+- [x] PF-AI005-PART2: all acceptance criteria and STEP 8
+
+**Retros (blockers & surprises):**
+- **The database had been emptied by another repository's test suite:** the real-data rerun could not happen on 2026-12-19. → **Fix:** re-imported, then saved a dump to `pf-backups` before running anything.
+- **Another project held port 8080:** → **Fix:** ran the front end on 8081, which the API already accepts.
+
+**Remaining for tomorrow:**
+- PF-AI007 smoke test (not touched today).
+
+**Streak: 2 days** (2026-12-19 and 2026-12-20)
+
+**Later the same day: closed PF-AI007**
+
+- Smoke test 5 of 5 on real data with `claude-haiku-5-5`. The electricity row now expects `Electricity`, which is how my own transactions are filed.
+- Added the stop condition (4 steps, `hit_step_limit`) and a repeated-tool-failure test with a scripted model. The full AI service suite passed (600 tests).
+
+**Concept learned:** in smolagents the final answer is a step of its own. A limit equal to the number of tools forces the answer every time the agent uses them all.
+
+**Retros (blockers & surprises):**
+- **`category_rules` is empty:** the rules tool always answers "No rules matched", so the 5 of 5 does not test rule matching. → **Follow-up:** add harder rows and rerun with rules present.
+
+**Later the same day: ran the deferred PF-AI008 checks**
+
+- Ran the two-turn conversation and the five agent scenarios on Claude Haiku 5.5 through the real .NET API, with made-up data on the throwaway database: two turns passed, 4 of 5 scenarios passed, 15 model calls, $0.0078 at list price. ([evidence](resources/evidence/PF-AI008-advisor-live.json))
+- Fixed three defects: the cashflow and spending tools reported six months as one month, `steps_taken` counted the whole conversation, and turns were not grouped into one Langfuse session.
+- The full AI service suite passed (600 tests). Not committed yet.
+
+**Chapter 8 checklist progress:**
+- [x] Five agent scenarios run and graded
+- [x] Live second turn
+- [x] Visual check of the traces in Langfuse
+
+**Concept learned:** mocked tool tests only prove the code matches the response you invented. The six-month bug passed every test, and it showed only when the real API answered. An agent eval needs the real data source and a ground truth recorded from it.
+
+**Retros (blockers & surprises):**
+- **Langfuse removed `/api/public/traces` on 2026-11-16:** the first run got no traces back. → **Fix:** read `/api/public/v2/observations` and re-read the same run without new model calls.
+- **A stale harness:** Temp cleanup had removed the harness config, and one leftover folder used the development ports. → **Fix:** generated a fresh folder, then stopped and restarted the harness, keeping its volume.
+
+**Remaining for tomorrow:**
+- Decide on S2 (the answer never mentions the 100 mastery mark), then the account-balance gap in the tools.
+
+**Streak: 2 days** (2026-12-19 and 2026-12-20)

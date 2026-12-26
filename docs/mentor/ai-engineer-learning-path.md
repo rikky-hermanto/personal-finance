@@ -34,21 +34,21 @@ The entire path on one screen. Follow the numbers. The build + positioning layer
 | 2 | Ch2 | ✅ | **LLM eval harness** (golden sets, accuracy, faithfulness) | "How do you know it's correct?" — must exist before you can claim any RAG number | RAGAS docs · Promptfoo docs | [PF-AI002](../../plans/done/learning/PF-AI002-llm-evaluation-framework.md) |
 | 3 | Ch3 | ✅ | **Embeddings + vector search** | The retrieval foundation everything in RAG stands on | Google Cloud Skills Boost: *Vector Search and Embeddings* | [PF-AI003](../../plans/done/learning/PF-AI003-rag-embeddings-retrieval.md) · [PF-AI003b](../../plans/done/learning/PF-AI003b-embedding-provider-toggle.md) |
 | 4 | Ch3–4 | ✅ | **RAG core**: chunk → retrieve → re-rank → grounded generation | The #1 applied AI-Eng skill | Coursera (LlamaIndex): *RAG with LlamaIndex* · NVIDIA: *Building RAG Agents with LLMs* | [PF-AI004](../../plans/done/learning/PF-AI004-rag-reranking-generation.md) |
-| 5 | Ch5 | ✅ 🔄 | **Streaming (SSE)** — plus the answer-accuracy addendum (PF-AI005-PART2, in progress) | Production UX; cheap once RAG works | FastAPI docs (`StreamingResponse` / `sse-starlette`) | [PF-AI005](../../plans/done/learning/PF-AI005-streaming-sse-todo.md) · [PART2](../../plans/in-progress/learning/PF-AI005-PART2-answer-accuracy-todo.md) |
+| 5 | Ch5 | ✅ | **Streaming (SSE)** — plus the answer-accuracy addendum (PF-AI005-PART2) | Production UX; cheap once RAG works | FastAPI docs (`StreamingResponse` / `sse-starlette`) | [PF-AI005](../../plans/done/learning/PF-AI005-streaming-sse-todo.md) · [PART2](../../plans/done/learning/PF-AI005-PART2-answer-accuracy-todo.md) |
 | 6 | Ch6 | ✅ | **Advanced RAG**: hybrid search (shipped and measured; vector won). Sentence-window + auto-merging deferred (PF-AI006-PART2) | Squeeze accuracy; measure the lift on P@5 + faithfulness (MRR is already saturated) | Google Cloud / LlamaIndex courses (advanced sections) | [PF-AI006](../../plans/done/learning/PF-AI006-advanced-rag-patterns-todo.md) · [PART2 (cancelled)](../../plans/cancelled/learning/PF-AI006-PART2-sentence-window-automerging-todo.md) |
-| 7 | Ch7 | 🔄 | **Tool-calling agents** (smolagents) — code shipped, smoke gate at 2 of 5 | Smallest agent surface — grok the Thought-Action-Observation loop first | Hugging Face: *Agents Course* | [PF-AI007](../../plans/in-progress/learning/PF-AI007-tool-calling-agents-smolagents-todo.md) |
+| 7 | Ch7 | ✅ | **Tool-calling agents** (smolagents) — smoke test 5/5 on real data (2026-12-20) | Smallest agent surface — grok the Thought-Action-Observation loop first | Hugging Face: *Agents Course* | [PF-AI007](../../plans/done/learning/PF-AI007-tool-calling-agents-smolagents-todo.md) |
 | 8 | Ch8 | ✅ | **Stateful orchestration** (LangGraph) | State, routing, memory, error handling — "industrial smolagents" | LangGraph docs · Coursera (IBM): *RAG & Agentic AI* | [PF-AI008](../../plans/done/learning/PF-AI008-langgraph-financial-advisor.md) |
-| 9 | Ch8 | 🔄 | **Agent evaluation** — scenarios written, **never run** (deferred at PF-AI008 close) | Tool-call accuracy + trajectory — closes the "how do you eval an agent?" gap | RAGAS · HF Agents Course (eval units) | [PF-AI008](../../plans/done/learning/PF-AI008-langgraph-financial-advisor.md) · [PF-AI008b](../../plans/done/learning/PF-AI008b-categorization-eval-harness-todo.md) |
+| 9 | Ch8 | ✅ | **Agent evaluation** — five scenarios run live 2026-12-20: 4 passed, graded by hand | Tool-call accuracy + trajectory — closes the "how do you eval an agent?" gap | RAGAS · HF Agents Course (eval units) | [PF-AI008](../../plans/done/learning/PF-AI008-langgraph-financial-advisor.md) · [PF-AI008b](../../plans/done/learning/PF-AI008b-categorization-eval-harness-todo.md) |
 | 12 | Ch9 | ✅ | **AI security + guardrails**: prompt injection, PII masking, input/output guards, threat model (PF-AI009) | AI chat runs on real data with no guard; guardrails appear in AI Eng JDs. **Runs before Ch10** | OWASP Top 10 for LLM Applications · Langfuse docs | [PF-AI009](../../plans/done/learning/PF-AI009-ai-security-governance-todo.md) |
-| 10 | Ch10 | ✅ | **Model Context Protocol (MCP)** (PF-AI010) — server shipped; `get_pyramid_scores` route fix is a follow-up | Interop frontier signal; server + client | Anthropic Academy: *The MCP Series* | [PF-AI010](../../plans/done/learning/PF-AI010-mcp-personal-finance-server-todo.md) |
+| 10 | Ch10 | 🔄 | **Model Context Protocol (MCP)** (PF-AI010) — server shipped; never tested from a real client, and `get_pyramid_scores` needs a route fix first | Interop frontier signal; server + client | Anthropic Academy: *The MCP Series* | [PF-AI010](../../plans/done/learning/PF-AI010-mcp-personal-finance-server-todo.md) |
 | 11 | Ch10 | ⏳ | Multi-agent over MCP (stretch), run as a measured single-agent vs orchestrator-worker comparison | Orchestration over a standard protocol, and a "when not to use multi-agent" answer with numbers. Required only if you target Agentic titles | Anthropic *MCP Series* | [PF-AI010](../../plans/done/learning/PF-AI010-mcp-personal-finance-server-todo.md) (stretch) |
 | 15 | Ch10 | ⏳ | **Tool design**: descriptions, typed schemas, errors the model can recover from, how many tools to expose. Done as a tool-selection pass on the four MCP tools | The model only sees the tool description, and mocked tests can't tell you it picked the wrong tool | Anthropic: *Writing effective tools for AI agents* · Anthropic *MCP Series* | [PF-AI010](../../plans/done/learning/PF-AI010-mcp-personal-finance-server-todo.md) (section G2) |
 | 16 | Ch11 | ⏳ | **Human-in-the-loop**: a LangGraph `interrupt` that asks for approval before the categorizer agent writes, plus a read-only vs write split for MCP tools | An agent that writes to real data needs a point where you say yes or no | LangGraph docs (human-in-the-loop) | [PF-AI011](../../plans/backlog/learning/PF-AI011-human-in-the-loop-category-approval-todo.md) |
 | 18 | Ch11 | ⏳ | **Feedback loop**: record the category the AI suggested vs the one you kept, turn disagreements into eval rows, thumbs up or down on `/ask`, one synthetic eval set | Evals that grow from real use are what Applied AI roles ask for most. The approval step in topic 16 is the feedback event, so both ship together | Eugene Yan: *Patterns for Building LLM-based Systems* (data flywheel) · Langfuse docs (scores) | [PF-AI011b](../../plans/backlog/learning/PF-AI011b-feedback-loop-eval-set-todo.md) |
 | 13 | Ch12 | ⏳ | **Deployment + LLMOps**: public URL, auth, rate limits, budget alert, response cache, cost write-up (PF-AI012) | Turns "deployed" from a claim into a fact; cost control is a hiring signal | Azure Container Apps docs · GitHub Actions docs | [PF-AI012](../../plans/backlog/learning/PF-AI012-deployment-llmops-todo.md) |
-| 14 | Ch12 | ⏳ | **Evals in CI**: a small, cheap eval subset as a blocking CI gate | Eval engineering is the most-cited AI Eng skill; turns one-off evals into regression protection | Promptfoo CI docs · the Chapter 2 harness | [PF-AI012b](../../plans/backlog/learning/PF-AI012b-evals-ci-cost-latency-model-upgrade-todo.md) · [PF-142](../../plans/done/PF-142-ci-workflow-existing-gates-todo.md) |
-| 19 | Ch12 | ⏳ | **Cost and latency engineering**: time to first token, per-step latency, model routing, fallback on a quota error, cost per query, a "1M queries a day" estimate | Cost awareness is a hiring signal on its own, and the October quota block is the failure a fallback fixes | Langfuse cost dashboards · Chip Huyen: *Building a Generative AI Platform* | [PF-AI012b](../../plans/backlog/learning/PF-AI012b-evals-ci-cost-latency-model-upgrade-todo.md) |
-| 20 | Ch12 | ⏳ | **Model upgrade gated by evals**: run the extraction and categorization evals on a newer model and decide by accuracy, cost and latency | A new model is a regression risk until the eval set says otherwise | the Chapter 2 harness · topic 14 | [PF-AI012b](../../plans/backlog/learning/PF-AI012b-evals-ci-cost-latency-model-upgrade-todo.md) |
+| 14 | Ch12 | ⏳ | **Evals in CI**: a small, cheap eval subset as a blocking CI gate | Eval engineering is the most-cited AI Eng skill; turns one-off evals into regression protection | Promptfoo CI docs · the Chapter 2 harness | [PF-AI012b](../../plans/in-progress/learning/PF-AI012b-evals-ci-cost-latency-model-upgrade-todo.md) · [PF-142](../../plans/done/PF-142-ci-workflow-existing-gates-todo.md) |
+| 19 | Ch12 | ⏳ | **Cost and latency engineering**: time to first token, per-step latency, model routing, fallback on a quota error, cost per query, a "1M queries a day" estimate | Cost awareness is a hiring signal on its own, and the October quota block is the failure a fallback fixes | Langfuse cost dashboards · Chip Huyen: *Building a Generative AI Platform* | [PF-AI012b](../../plans/in-progress/learning/PF-AI012b-evals-ci-cost-latency-model-upgrade-todo.md) |
+| 20 | Ch12 | ⏳ | **Model upgrade gated by evals**: run the extraction and categorization evals on a newer model and decide by accuracy, cost and latency | A new model is a regression risk until the eval set says otherwise | the Chapter 2 harness · topic 14 | [PF-AI012b](../../plans/in-progress/learning/PF-AI012b-evals-ci-cost-latency-model-upgrade-todo.md) |
 | 17 | Ch13 | ⏳ | **Agent-design write-ups**: harness engineering, memory architecture, orchestration patterns, one page each | All three are already built or practiced here but never named. The named version is the interview answer | Anthropic: *Building effective agents* · *Effective context engineering for AI agents* | [PF-AI013](../../plans/backlog/learning/PF-AI013-agent-design-writeups-todo.md) (writing task) |
 | — | Ch13 | ⏳ | Public presence + certification, plus an "AI engineering in this repo" case-study page | Make the work findable in five minutes; add the credential if ROI is there | Databricks GenAI Eng Associate / Azure AI-102 | [PF-AI013b](../../plans/backlog/learning/PF-AI013b-public-presence-case-study-todo.md) |
 | — | Ch14 | ⏳ | Interview prep (STAR stories + deep-dives + AI-specific behavioral answers) | Translate the build into interview-ready narratives | self-authored — see task file | [PF-AI014](../../plans/backlog/learning/PF-AI014-interview-practice-todo.md) (Phase 3) |
@@ -93,7 +93,7 @@ API setup, system-prompt design, few-shot formatting, multimodal inputs (text, i
 
 ## The Application Layer (RAG, Evals & Observability) — Chapters 1–6
 
-**Status:** ✅ Chapters 1–6 shipped and measured (as of 2026-10-17). One open addendum: PF-AI005-PART2 (numeric answer accuracy). Its questions were rewritten for the 2026 data, and the eval is waiting on LLM quota.
+**Status:** ✅ Chapters 1–6 shipped and measured (as of 2026-10-17). The PF-AI005-PART2 addendum (numeric answer accuracy) closed on 2026-12-20: numeric 10/10 and faithfulness 0.943 on real data.
 
 You're going to give an LLM access to your own data (RAG) **and** instrument the whole loop so every claim is a measured number. The order is forced by one rule: **install the measuring tools before the thing you measure.** So observability and the eval harness come first (a few hours each), then RAG is built on top — which means every chapter of RAG work produces a quotable metric ("extraction costs $X/doc at Yms p95", "faithfulness scores 0.90 on cited answers", "hybrid search lifted P@5 from X to Y") instead of a vibe.
 
@@ -125,7 +125,7 @@ The end-to-end pipeline: chunking strategies, top-K retrieval, re-ranking the ca
 **5. Streaming responses (SSE)** — *Chapter 5.*
 Server-sent events / async generators so the answer renders token-by-token. A production-UX *pattern*, not a feature — and cheap to add once RAG works. Same chapter: swap polling status for event-driven updates (Supabase Realtime).
 → *Resource:* **FastAPI docs** — `StreamingResponse` / `sse-starlette`.
-→ *Plan:* [PF-AI005](../../plans/done/learning/PF-AI005-streaming-sse-todo.md) · [PART2](../../plans/in-progress/learning/PF-AI005-PART2-answer-accuracy-todo.md)
+→ *Plan:* [PF-AI005](../../plans/done/learning/PF-AI005-streaming-sse-todo.md) · [PART2](../../plans/done/learning/PF-AI005-PART2-answer-accuracy-todo.md)
 
 **6. Advanced RAG: hybrid search, sentence-window, auto-merging** — *Chapter 6.*
 Three accuracy techniques, each benchmarked with the harness from #2 — but **not on MRR@5.** The Chapter-3 baseline is already saturated at 1.000, so there is no MRR headroom to show. The real levers, straight from the Chapter 3–4 findings:
@@ -156,7 +156,7 @@ Hybrid search (pgvector + Postgres `tsvector`) directly targets the terse bank-c
 
 ## The Specialization Layer (Agents & Orchestration) — Chapters 7, 8, 10 and 11
 
-**Status:** 🎯 Critical path — Chapters 7, 8, 10 and 11. The Tier 3 → Tier 4 jump. As of 2026-10-17: Ch8 ✅. Ch7 🔄 (code shipped, smoke test 2 of 5). Agent evaluation (#9) is 🔄 and **has never run**. Ch10 MCP ⏳ runs after Ch9.
+**Status:** 🎯 Critical path — Chapters 7, 8, 10 and 11. The Tier 3 → Tier 4 jump. As of 2026-12-20: Ch7 ✅ (smoke test 5/5). Ch8 ✅, including agent evaluation (#9): 4 of 5 scenarios passed. Ch10 🔄 (MCP server shipped; the real-client test and your review checklist are open).
 
 Move from reactive apps (answer a question) to agentic apps (take an action). The order is smallest-surface-first: tool-calling loops in smolagents (grok the Thought→Action→Observation cycle in a day), then LangGraph as "industrial smolagents" (state, routing, memory), then how to *evaluate* an agent, then MCP to expose your tools over a standard protocol. Everything you build here is logged to the Langfuse you installed in Chapter 1 — the traces are your demo material.
 
@@ -166,7 +166,7 @@ Move from reactive apps (answer a question) to agentic apps (take an action). Th
 The Thought-Action-Observation loop on the smallest possible API surface. Build one agent with 2–3 tools and a visible reasoning trace before touching anything heavier.
 Also decide how the loop ends: a maximum number of steps, a stop condition, and what the agent does when a tool keeps failing. Add these to the smoke test so a stuck agent fails loudly instead of burning quota.
 → *Resource:* **Hugging Face** — *Agents Course* (smolagents units).
-→ *Plan:* [PF-AI007](../../plans/in-progress/learning/PF-AI007-tool-calling-agents-smolagents-todo.md)
+→ *Plan:* [PF-AI007](../../plans/done/learning/PF-AI007-tool-calling-agents-smolagents-todo.md)
 
 **8. Stateful orchestration (LangGraph)** — *Chapter 8.*
 State machines for multi-step workflows: a state object, conditional routing, checkpointer memory, and tool-failure fallback nodes. LangGraph is the dominant framework in current JDs — learn it as "smolagents with a real state graph."
@@ -175,7 +175,7 @@ State machines for multi-step workflows: a state object, conditional routing, ch
 
 **9. Agent evaluation** — *Chapter 8.*
 Beyond extraction accuracy: tool-call accuracy (right tool, right args?) and a trajectory check over fixture scenarios, logged to Langfuse. This is the answer to *"how do you eval an agent?"* — a question most candidates can't answer. Reuses the Chapter-2 harness.
-> **Open debt (2026-10-17):** PF-AI008 closed with the five scenarios in `evals/advisor_scenarios.json` written but never run, and the PF-AI007 smoke test sits at 2 of 5. Until both run, this topic is not claimable. Both need about one day of paid LLM quota (see Execution Rule 7). Add two realistic rows (e.g. `GOFOOD JKT`, `PLN PREPAID`) so the smoke test proves categorization, not string matching.
+> **Run 2026-12-20:** the five scenarios in `evals/advisor_scenarios.json` ran live, 4 passed and S2 failed, graded by hand ([evidence](resources/evidence/PF-AI008-advisor-live.json)). Claim it as a hand-graded scenario run, not an automated eval. The PF-AI007 smoke test passed 5/5 the same day. Still to add: two realistic rows (e.g. `GOFOOD JKT`, `PLN PREPAID`) so the smoke test proves categorization, not string matching.
 → *Resources:* the Chapter-2 eval harness + **RAGAS**; **HF Agents Course** evaluation units.
 → *Plan:* [PF-AI008](../../plans/done/learning/PF-AI008-langgraph-financial-advisor.md) · [PF-AI008b](../../plans/done/learning/PF-AI008b-categorization-eval-harness-todo.md)
 
@@ -229,7 +229,7 @@ Until now everything ran locally, and you were the only user. This layer covers 
 **12. AI security + guardrails** — *Chapter 9 (PF-AI009). Runs before Chapter 10.*
 Red-team your own `/ask` and categorizer agent first, then add defences. Direct and indirect prompt injection (a poisoned transfer memo retrieved by RAG), spotlighting retrieved data so the model treats it as data, input and output guards that also work on streamed answers, PII masking (NIK, phone, account, email) before text reaches the LLM, and a threat-model doc. The target is to block at least 80% of attacks, reported separately on held-out attacks, with zero false alarms on 20 normal Indonesian queries.
 Why it jumps ahead of MCP: AI chat went live on real transactions on 2026-10-16, and an MCP server would add another untrusted entry point. Secure the existing surface before opening a new one.
-→ *Resources:* **OWASP Top 10 for LLM Applications** · Langfuse docs (tagging flagged requests) · sequence diagrams in `docs/architecture/sequences/diagram-ai-security-governance-sequence.html`.
+→ *Resources:* **OWASP Top 10 for LLM Applications** · Langfuse docs (tagging flagged requests) · sequence diagrams in `services/ai-service/docs/diagram-ai-security-governance-sequence.html`.
 → *Plan:* [PF-AI009](../../plans/done/learning/PF-AI009-ai-security-governance-todo.md)
 
 **13. Deployment + LLMOps** — *Chapter 12 (PF-AI012).*
@@ -240,17 +240,17 @@ The AI service on a public URL (Azure Container Apps, ACR, GitHub Actions deploy
 **14. Evals in CI** — *Chapter 12, alongside the deploy pipeline.*
 A small, cheap eval subset (a few extraction fixtures, a few RAG questions, a few injection attacks) that runs as a blocking gate in the existing PF-142 CI workflow, with a strict call budget. One-off evals prove a number once. A CI eval stops a regression from merging.
 → *Resources:* **Promptfoo** CI integration docs · the Chapter 2 harness · `.github/workflows/ci.yml`.
-→ *Plan:* [PF-AI012b](../../plans/backlog/learning/PF-AI012b-evals-ci-cost-latency-model-upgrade-todo.md) · [PF-142](../../plans/done/PF-142-ci-workflow-existing-gates-todo.md)
+→ *Plan:* [PF-AI012b](../../plans/in-progress/learning/PF-AI012b-evals-ci-cost-latency-model-upgrade-todo.md) · [PF-142](../../plans/done/PF-142-ci-workflow-existing-gates-todo.md)
 
 **19. Cost and latency engineering** — *Chapter 12, added 2026-11-10. In PF-AI012b, about 1.5 days.*
 Topic 13 adds a cache and a cost page. This topic makes cost and speed something you measured and changed. Measure time to first token and per-step latency on `/ask/stream` and the advisor, so you know which step is slow before touching anything. Route categorization to the cheapest model that still passes its eval, and keep the stronger model for advice. Add a fallback to the second provider when the first returns a quota error: today the chat path stops on that error, and in October the same cap blocked three evals at once. Finish with a cost-per-query table and a back-of-envelope estimate for one million queries a day.
 → *Resources:* Langfuse cost dashboards · **Chip Huyen** — *Building a Generative AI Platform* (routing, caching, fallbacks) · the Chapter 5 streaming endpoint.
-→ *Plan:* [PF-AI012b](../../plans/backlog/learning/PF-AI012b-evals-ci-cost-latency-model-upgrade-todo.md)
+→ *Plan:* [PF-AI012b](../../plans/in-progress/learning/PF-AI012b-evals-ci-cost-latency-model-upgrade-todo.md)
 
 **20. Model upgrade gated by evals** — *Chapter 12, added 2026-11-10. With topic 14, about half a day plus quota.*
 A new model version is a regression risk until your own eval set says otherwise. Moving the advisor to a newer Gemini model is already an open PF-S15 follow-up, so use it: run the extraction and categorization evals on the old and new model, compare accuracy, cost and latency, and decide by the numbers. Write down the decision either way.
 → *Resources:* the Chapter 2 harness · the CI eval subset from topic 14.
-→ *Plan:* [PF-AI012b](../../plans/backlog/learning/PF-AI012b-evals-ci-cost-latency-model-upgrade-todo.md)
+→ *Plan:* [PF-AI012b](../../plans/in-progress/learning/PF-AI012b-evals-ci-cost-latency-model-upgrade-todo.md)
 
 ### Key skills
 Prompt-injection defence, PII handling for LLM inputs, threat modeling for AI systems, deploying and securing an AI service, cost and rate controls, eval-gated CI, latency measurement, model routing and provider fallback, eval-gated model upgrades.
@@ -313,13 +313,13 @@ The path was checked against a list of ten agentic AI concepts ("10 Essential Ag
 | Concept | Where it lives | State |
 |---|---|---|
 | Harness engineering | Topic 17 write-up, built in this repo | ⏳ write-up |
-| Loop engineering | Topic 7 (stop conditions added) | ⏳ add to smoke test |
+| Loop engineering | Topic 7 (stop conditions added) | ✅ step limit and failing-tool cases added 2026-12-20 |
 | Context engineering | Skim section, topic 2 | ✅ one-page write-up still open |
 | Tool design | Topic 15 | ⏳ |
 | Memory architecture | Topic 8 (checkpointer) + topic 17 write-up | 🟡 practiced, not written |
 | Orchestration patterns | Topics 8 and 11 + topic 17 write-up | 🟡 |
 | Guardrails & permissions | Topic 12 (Ch9). Permissions: RLS and the signed owner token (PF-S15) | ✅ |
-| Evals for agents | Topic 9 | 🔄 scenarios never run |
+| Evals for agents | Topic 9 | ✅ 4/5 scenarios, 2026-12-20 |
 | Human-in-the-loop | Topic 16 | ⏳ |
 | Observability & tracing | Topic 1 | ✅ |
 
@@ -339,7 +339,7 @@ The path was checked against the AI Engineering Field Guide (job postings, inter
 | Timed greenfield take-home | Topic 22 (Ch14) | ⏳ |
 | Python live coding without AI tools | Topic 23 (background, from now) | 🔄 |
 | LLM fundamentals and the fine-tuning answer | Topic 24 (skim) | ⏳ |
-| Agent evaluation | Topic 9, still the first thing to close | 🔄 scenarios never run |
+| Agent evaluation | Topic 9, still the first thing to close | ✅ 4/5 scenarios, 2026-12-20 |
 | Multi-agent, measured | Topic 11 (stretch, required for Agentic titles) | ⏳ |
 | Agent reliability (retries, idempotency) | Topics 7 and 16 | ⏳ |
 | Public proof | Ch13 case-study page and the first published post | ⏳ |
@@ -360,7 +360,7 @@ Still skipped on purpose: fine-tuning projects, PyTorch and training-side MLOps,
 6. **Use-case mapping lives in Personal Finance**, not in this doc. Each layer gets a "what we built and why" page in that repo, with links back to the commits and the curriculum item that motivated them.
 7. **Budget the LLM calls.** A curriculum built on measured numbers can't run on a free tier of 20 requests a day. In October 2026 that cap blocked three evals at once. Keep a small paid budget (Gemini billing or an Anthropic key) with a hard spend alert, and size every eval run in calls before starting it.
 8. **Re-audit a plan before executing it if the platform changed after it was written.** PF-AI009 was written before auth landed, and would have broken if run as written. Check the plan's date against the last platform change (auth, schema, provider) first.
-9. **A chapter isn't done until its live gate ran.** Mocked tests prove wiring. Only a live run proves the claim. Close a chapter with its live gate deferred only explicitly, and keep that gate visible in the Topic Index (as with agent evaluation, #9).
+9. **A chapter isn't done until its live gate ran.** Mocked tests prove wiring. Only a live run proves the claim. Close a chapter with its live gate deferred only explicitly, and keep that gate visible in the Topic Index (agent evaluation, #9, sat that way from September to December).
 
 ---
 
@@ -370,7 +370,7 @@ The original 90-day clock ran out at Day 90 (~2026-08-24). This replaces it. The
 
 | Order | Chapter | Work | Plan | Target finish |
 |---|---|---|---|---|
-| 1 | Ch7 + #9 | Close the smoke test (5 of 5) and run the five agent scenarios; finish the PF-AI005-PART2 numeric eval | PF-AI007, PF-AI008 follow-up, PF-AI005-PART2 | 2026-10-24 |
+| 1 | Ch7 + #9 | ✅ Done 2026-12-20: smoke test 5/5, agent scenarios 4 of 5 | PF-AI007, PF-AI008 follow-up | 2026-10-24 |
 | 2 | Ch9 | AI security + guardrails | PF-AI009 (Done 2026-10-21) | 2026-11-07 |
 | — | Ch13 (early) | Publish the eval-harness blog post, in parallel | `docs/ideas/blogs/` | 2026-11-07 |
 | 3 | Ch10–11 | MCP server + client, with the tool-design pass (#15), the human-in-the-loop approval step on the categorizer agent with a retry-safe write (#16), and the feedback loop (#18). Multi-agent stays a stretch | PF-AI010 (checklist section G2), PF-AI011 (#16), PF-AI011b (#18) | 2026-11-28 |
@@ -379,4 +379,6 @@ The original 90-day clock ran out at Day 90 (~2026-08-24). This replaces it. The
 | 6 | Ch15 | Active applications | PF-AI015 (work happens in career-ops) | from 2027-01 |
 | background | Ch14 | Python live coding without AI tools (#23), two 45-minute sessions a week | PF-AI014 Phase 1 | from 2026-11-10 |
 
-Dates for rows 3–6 moved on 2026-11-10 to absorb topics 18–24 (about four build days and roughly twenty hours of interview practice). Row 1 is past its target and is still the first thing to close.
+Dates for rows 3–6 moved on 2026-11-10 to absorb topics 18–24 (about four build days and roughly twenty hours of interview practice). Row 1 closed on 2026-12-20, eight weeks past its target.
+
+**As of 2026-12-20:** rows 1 and 2 are done, and the targets for rows 3 and 4 have passed. The dates above have not been re-planned; do that at the next weekly review.

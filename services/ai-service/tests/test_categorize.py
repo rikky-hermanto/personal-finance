@@ -137,3 +137,30 @@ async def test_categorize_legacy_out_of_vocabulary_result_abstains():
 
     assert result.category == "Uncategorized"
     assert result.rule_seed_allowed is False
+
+
+# ── PF-158 STEP 17: a malformed decision never becomes a category ───────────
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "decision",
+    [
+        {"category": 42, "confidence": 0.9},                  # category is not a string
+        {"category": "Food", "confidence": True},             # a bool is not a confidence
+        {"category": "Food", "confidence": float("nan")},     # not finite
+        {"category": "Food", "confidence": 1.5},              # above one
+        {"category": "Food", "confidence": -0.1},             # below zero
+        {"category": "Gambling", "confidence": 0.9},          # outside the offered vocabulary
+        {"confidence": 0.9},                                  # no category at all
+    ],
+)
+async def test_categorizer_rejects_a_malformed_decision_as_uncategorized_and_never_seeds_a_rule(decision):
+    provider = MagicMock()
+    provider.generate_json = AsyncMock(return_value=decision)
+
+    result = await Categorizer(provider=provider).categorize(CategorizeRequest(
+        description="Go Mie Go", flow="DB", amount_idr=37500, account_name="NeoBank",
+        available_categories=["Food", "Bill"],
+    ))
+
+    assert (result.category, result.confidence, result.rule_seed_allowed) == ("Uncategorized", 0.0, False)

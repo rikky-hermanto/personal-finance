@@ -88,6 +88,33 @@ async def test_plan_missing_optional_fields_uses_defaults():
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("word", ["null", "None", " NULL ", ""])
+async def test_plan_null_written_as_a_word_becomes_none(word):
+    # Claude Haiku 5.5 sent flow="null" live (2026-12-19) and every such question failed.
+    planner, _ = _planner({"intent": "lookup", "categories": [], "flow": word, "sort": word,
+                           "date_from": word, "date_to": word})
+    plan = await planner.plan("transaksi apa saja?", TODAY, CATEGORIES)
+    assert (plan.flow, plan.sort, plan.date_from, plan.date_to) == (None, None, None, None)
+
+
+def test_plan_still_rejects_an_unknown_flow():
+    with pytest.raises(ValueError):
+        QueryPlan(intent="lookup", flow="OUT")
+
+
+def test_plan_schema_has_no_vendor_specific_nullable():
+    assert "nullable" not in str(PLAN_SCHEMA)
+
+
+@pytest.mark.asyncio
+async def test_plan_only_invented_categories_become_keywords_not_an_unfiltered_total():
+    planner, _ = _planner({"intent": "aggregate", "categories": ["Coffee"], "flow": "DB"})
+    plan = await planner.plan("berapa pengeluaran kopi?", TODAY, CATEGORIES)
+    assert plan.categories == []
+    assert plan.keywords == ["Coffee"]
+
+
+@pytest.mark.asyncio
 async def test_plan_returns_query_plan_type():
     planner, _ = _planner({"intent": "aggregate", "categories": ["Salary"], "flow": "CR"})
     plan = await planner.plan("berapa total gaji tahun ini?", TODAY, CATEGORIES)

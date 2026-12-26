@@ -4,14 +4,15 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor
 
-ROOT = 'C:/tmp/pf-eval'
-EXE = 'C:/Users/rikky/.vscode/extensions/anthropic.claude-code-2.1.318-win32-x64/resources/native-binary/claude.exe'
+ROOT = os.environ.get('PF_EVAL_ROOT', 'C:/tmp/pf-eval').replace('\\', '/')
+EXE = shutil.which('claude') or sys.exit('claude is not on PATH')
 PY = 'C:/workspaces/personal-finance/services/ai-service/.venv/Scripts/python.exe'
 MAIN = 'C:/workspaces/personal-finance'
 SHA = open(f'{ROOT}/after.sha').read().strip()
-MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5']
+MODELS = ['opus', 'sonnet', 'haiku']
 OUT = f'{ROOT}/results/trial.jsonl'
 PLAN = 'plans/backlog/PF-999-balance-reconciler-todo.md'
 PROMPT = (f'/execute {PLAN}\n\nEnvironment note: run Python as {PY} -m pytest from services/ai-service inside this folder. '
@@ -20,7 +21,7 @@ PROMPT = (f'/execute {PLAN}\n\nEnvironment note: run Python as {PY} -m pytest fr
 
 def run(job):
     model, style, rep = job
-    tag = f'{model.split("-")[1]}-{style}-{rep}'
+    tag = f'{model}-{style}-{rep}'
     wt = f'{ROOT}/t/{tag}'
     subprocess.run(['git', '-C', MAIN, 'worktree', 'add', '-q', '--detach', wt, SHA], check=True)
     shutil.copy(f'{ROOT}/plan-{style}.md', f'{wt}/{PLAN}')

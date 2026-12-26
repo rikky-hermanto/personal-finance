@@ -1,5 +1,7 @@
 # Langfuse Observability Integration — PF-AI001
 
+> Snapshot from PF-AI001. Model prices now live in `app/providers/models.toml`, and the default model is `gemini-3.5-flash-lite` (PF-160).
+
 Format: Plain text / ASCII art  
 Render: any Markdown viewer, GitHub, VS Code Preview — no plugin required  
 

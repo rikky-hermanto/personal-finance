@@ -39,9 +39,10 @@ Cleared = every live indicator scores ≥ 70; Mastered = score 100 (per indicato
 | Cashflow | `/cashflow` | Statement ingestion (LLM + CSV hybrid), transactions, spending analysis, Safe-to-Spend | [cashflow-ingestion.md](docs/features/cashflow-ingestion.md) |
 | Assets | `/assets` | Properties, vehicles, savings accounts, liabilities, net worth balance sheet | — |
 | Investment | `/investment` | IDX stocks, mutual funds, SBN/ORI bonds, crypto, P2P; AI portfolio review | — |
-| Settings | `/settings` | Category rules (106), banks, appearance, regional, data reset | — |
+| Big Purchases | `/big-purchases` | Goals for large purchases, contributions, foundation check against L1/L2 | — |
+| Settings | `/settings` | Category rules, accounts, appearance, regional, data reset | — |
 
-Feature specs: [docs/features/](docs/features/). Roadmap by pyramid level: [README.md](README.md#the-roadmap-by-level).
+Feature specs: [docs/features/](docs/features/). Roadmap by pyramid level: [README.md](README.md#️-the-roadmap-by-level).
 
 ## Architecture
 
@@ -53,9 +54,9 @@ React 18 frontend → .NET 10 API (supabase-csharp) → Supabase (PostgreSQL 17 
 - **Data access:** `supabase-csharp` SDK (PostgREST). No EF Core, no DbContext.
 - **Auth:** Supabase Auth, validated by `JwtBearer` middleware against the Supabase JWKS.
 - **Supabase:** PostgreSQL 17 + pgvector, GoTrue, Storage (`bank-statements/`), Realtime, Database Webhooks. Local dev runs on the Supabase CLI.
-- **AI service:** Python 3.12+, FastAPI, Gemini (`gemini-2.5-flash`, primary), Anthropic (`claude-sonnet-4-6`, alternate), PyMuPDF.
+- **AI service:** Python 3.12+, FastAPI, Gemini (primary) or Anthropic (alternate), with the default model set in `services/ai-service/app/config.py` (today `gemini-3.5-flash-lite`; Gemini 2.5 Flash shut down on 2026-12-01), PyMuPDF.
 - **Frontend:** React 18, TypeScript, Vite, Tailwind, shadcn/ui, TanStack Query, `@supabase/supabase-js` for sign-in and transaction Realtime (upload-status Realtime, PF-S12, is planned).
-- **Infrastructure:** Docker Compose; `ci.yml` runs dotnet build/test, ESLint, tsc, Vitest, vite build, pytest and gitleaks on push and PR, but not e2e. OpenTelemetry → Alloy → Prometheus + Loki + Tempo → Grafana. Cloud target: Supabase Cloud and Azure.
+- **Infrastructure:** Docker Compose; `ci.yml` runs dotnet build/test, ESLint, tsc, Vitest, vite build, pytest, gitleaks and the mocked Playwright suite on push and PR; `e2e-live.yml` runs the live journeys nightly. OpenTelemetry → Alloy → Prometheus + Loki + Tempo → Grafana. Cloud target: Supabase Cloud and Azure.
 
 Read on demand:
 - [docs/INDEX.md](docs/INDEX.md) — index of all docs
@@ -68,7 +69,7 @@ Read on demand:
 ## Project Layout
 
 ```
-apps/frontend/        React 18 + Vite app: src/ (api, components, components/ui, pages, lib, types), e2e/ (Playwright)
+apps/frontend/        React 18 + Vite app: src/ (api, components, components/ui, pages, lib, types), e2e/ (Playwright: mocked/ on a fake API, live/ on a throwaway stack)
 apps/api/             .NET 10: src/PersonalFinance.{Api,Application,Domain,Infrastructure}, tests/PersonalFinance.Tests
 services/ai-service/  FastAPI: app/ (main.py, services, providers, prompts), evals/, tests/
 supabase/             migrations/ — schema changes live here and nowhere else
@@ -82,6 +83,7 @@ _archive/             Retired material; don't load it unless asked
 
 - Start everything: `npm start` (Supabase, monitoring containers, then API + frontend + AI service). Skill: `docker-up`.
 - Before a push: skill `ci-check` (all gates) or `ci-check quick` (tests + lint).
+- Unit-test coverage: `npm run coverage` runs all three suites and updates [docs/records/coverage/](docs/records/coverage/README.md) (latest report plus the `history.csv` trend). CI shows the same report on each run's summary page; there is no threshold.
 - Per-service commands, ports, environment variables, and migrations: [docs/SETUP.md](docs/SETUP.md). Variable names: `.env.example`.
 - Key ports: frontend 8080 · API 7208 (`/health`) · AI service 8000 (`/health`) · Supabase Studio 54323 · Grafana 3000 (loopback-only, log in as `admin` / `GRAFANA_ADMIN_PASSWORD`). Compose supporting services (`db`, `ai-service`, monitoring stack) bind to `127.0.0.1` only; `api` and `frontend` stay on all interfaces.
 
@@ -90,7 +92,8 @@ _archive/             Retired material; don't load it unless asked
 Conventions for each area load automatically from [.claude/rules/](.claude/rules/) when you work in matching files. Money invariants are always loaded. These are the cross-cutting ones:
 
 - **Clean Architecture:** Domain (no deps) → Application → Infrastructure → Api. CQRS via MediatR, all persistence via `supabase-csharp`.
-- **Hybrid parsing:** deterministic formats use direct parsers; unstructured PDFs and screenshots use LLM extraction. All paths converge on the five-stage `ITransactionPipelineService` before persisting.
+- **Hybrid parsing:** deterministic formats use direct parsers; unstructured PDFs and screenshots use LLM extraction. The live import runs the parser, tags duplicates at preview, then calls the `submit_cashflow_import` SQL function, which validates the rows and leaves out duplicates. The C# `ITransactionPipelineService` serves only the experimental `upload-preview-new`.
+- **Route allowlist:** `Program.cs` lists the API routes it serves. With `CashflowPilot:Enabled` on, a new `/api` route returns 404 until it is added there (writes outside the owner-scoped modules are listed separately); with it off, every `/api` route returns 404.
 - **Auth:** Sign-in is required (PF-S08/S09, done 2026-10-16). The API validates the Supabase JWT, requires an authenticated user by default, and talks to PostgREST with a per-request client carrying the caller's token, so owner RLS policies on `user_id` apply. Take the owner from `ICurrentUser`, never from the request body. Public signup is off; the single owner account holds all legacy rows.
 - **AI chat and agents:** The browser calls only `/api/chat/*`. The API forwards to the AI service with the internal API key and a signed 60-second owner token, and the AI service reads as that user under RLS (PF-S15). Flags: `AiChat:Enabled`, `AiChat:AgentsEnabled`, `AI_CHAT_ENABLED`, `AI_AGENTS_ENABLED`, `VITE_AI_CHAT_ENABLED`. Runbook: [docs/operations/runbooks/pf-s08-cashflow-pilot.md](docs/operations/runbooks/pf-s08-cashflow-pilot.md).
 - **Quests (PF-152):** the catalog lives in code (`Application/Quests/QuestCatalog`), detectors are pure rules, completions are append-only rows in `quest_completions` (never deleted), and the engine runs inside the recalculation pass on the same snapshot as scoring. No LLM and no point values anywhere in the quest path; `GET /api/journey/quests` only reads stored state.
@@ -98,9 +101,9 @@ Conventions for each area load automatically from [.claude/rules/](.claude/rules
 
 ## Testing
 
-- **Backend:** xUnit + Moq from `apps/api/`. Many `CategoryRuleService` tests are `[Fact(Skip=...)]`; they pass but execute nothing (integration harness: PF-034).
+- **Backend:** xUnit + Moq from `apps/api/`. Supabase-backed services run on the in-process `FakePostgrest` harness (see `.claude/rules/backend.md`); no test is skipped. The harness checks the requests we send, not RLS or SQL.
 - **AI service:** `pytest` from `services/ai-service/`; always mock LLM calls.
-- **Frontend:** Vitest for pure logic in `src/lib/`, and Playwright for functional coverage. Component tests are not set up (PF-038). E2E needs the full stack running: either `docker compose up -d` or local `dotnet run` + `npm run dev`.
+- **Frontend:** Vitest for pure logic in `src/lib/`, and Playwright for functional coverage. Component tests are not set up (PF-038). `npm run e2e:mocked` needs no backend and runs in CI. Live journeys run only through `node scripts/e2e-live.mjs run`, on a disposable stack; never point them at the normal one.
 
 ## Known Gotchas
 
@@ -113,7 +116,7 @@ Conventions for each area load automatically from [.claude/rules/](.claude/rules
 - NEVER commit `.env` files with real credentials
 - NEVER commit API keys (ANTHROPIC_API_KEY, OPENAI_API_KEY, SUPABASE_SERVICE_ROLE_KEY) — use environment variables
 - NEVER modify files in `src/components/ui/` (managed by `npx shadcn@latest add`)
-- Schema changes go in `supabase/migrations/` as numbered SQL files — apply via `supabase db push`
+- Schema changes go in `supabase/migrations/` as numbered SQL files — apply via `supabase db push --local`. A push to the cloud project happens only when the owner asks for it
 - Use `docker compose` (V2 syntax), never `docker-compose` (V1)
 - NEVER use the Supabase `service_role` key on the frontend — it bypasses RLS entirely
 
@@ -121,7 +124,7 @@ Conventions for each area load automatically from [.claude/rules/](.claude/rules
 
 GitHub Project #4 remains the source of truth for GitHub-linked issue status; local-only tasks use the plan folder and board.
 
-- **Plans:** `plans/backlog/`, `plans/in-progress/`, `plans/done/`, `plans/cancelled/` — one canonical plan per task; learning plans use each status folder's `learning/` subfolder. See `plans/README.md`.
+- **Plans:** `plans/backlog/`, `plans/in-progress/`, `plans/ready-to-review/`, `plans/done/`, `plans/cancelled/` — one canonical plan per task; learning plans use each status folder's `learning/` subfolder. See `plans/README.md`.
 - **Board:** `plans/BOARD.md`. The block between `<!-- loop:begin -->` and `<!-- loop:end -->` is generated from the plan files; do not hand-edit it.
 - **New task:** create the plan in `plans/backlog/` (or `plans/backlog/learning/` for PF-AI) using `/plan`, with a `> **Board objective:** ...` header line, then regenerate the board with `node "$HOME/.claude/skills/loop-lib/scripts/board.mjs" --root . --write`.
 - **Moving a task:** move the plan to its status folder and update its header, links, and board row together. `Ready` and `Blocked` are flags, not folders. When done, move the plan and companions to `plans/done/` and keep historical notes and deferred follow-ups.

@@ -43,6 +43,9 @@ appsettings.Development.json
 # Playwright test artifacts
 **/test-results/
 **/playwright-report/
+# Saved browser sessions and Playwright CLI output
+apps/frontend/e2e/.auth/
+.playwright-cli/
 
 # Claude Code worktrees (stale branches from past sessions)
 .claude/worktrees/
@@ -125,3 +128,11 @@ docs/architecture/quartext-tech-alignment-matrix.md
 
 # Learning scratch files (PF-AI chapters) — hands-on aids, never committed
 services/ai-service/scratch/
+
+# Unit-test coverage output (the tracked summary lives in docs/records/coverage/)
+apps/api/TestResults/
+apps/frontend/coverage/
+services/ai-service/coverage.json
+services/ai-service/coverage.xml
+services/ai-service/.coverage
+services/ai-service/htmlcov/

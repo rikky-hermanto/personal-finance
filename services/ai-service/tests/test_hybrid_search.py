@@ -157,3 +157,19 @@ async def test_search_default_mode_is_vector_unchanged(mock_provider_and_asyncpg
     sql = mock_conn.fetch.call_args.args[0]
     assert "transaction_embeddings" in sql
     assert "ts_rank" not in sql
+
+
+@pytest.mark.asyncio
+async def test_bm25_ids_with_a_query_of_only_punctuation_returns_nothing_without_querying():
+    from unittest.mock import AsyncMock
+    import uuid
+
+    conn = AsyncMock()
+    service = RetrievalService(provider=None, db_url="postgresql://test")
+
+    ids = await service._search_bm25_ids(
+        conn, "?!...", 5, None, None, None, None, owner_id=uuid.UUID(int=1),
+    )
+
+    assert ids == []
+    conn.fetch.assert_not_awaited()

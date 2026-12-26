@@ -22,13 +22,14 @@ interface TooltipEntry {
   dataKey: string;
 }
 
-interface CustomTooltipProps {
+interface CashflowTooltipProps {
   active?: boolean;
   payload?: TooltipEntry[];
   label?: string;
 }
 
-const CustomTooltip = ({ active, payload, label }: CustomTooltipProps) => {
+/** Exact values for one month, shared with the Net Cashflow card. */
+export const CashflowTooltip = ({ active, payload, label }: CashflowTooltipProps) => {
   if (!active || !payload?.length) return null;
   const net = payload.find((e) => e.dataKey === 'net');
   const income = payload.find((e) => e.dataKey === 'income');
@@ -126,7 +127,7 @@ const FinancialChart = ({ data, type = 'composed', height = 200, isLoading }: Fi
               tickFormatter={yTickFormatter}
               width={40}
             />
-            <Tooltip content={<CustomTooltip />} cursor={{ fill: 'hsl(var(--muted) / 0.3)', radius: 4 }} />
+            <Tooltip content={<CashflowTooltip />} cursor={{ fill: 'hsl(var(--muted) / 0.3)', radius: 4 }} />
             <ReferenceLine y={0} stroke="hsl(var(--border))" strokeWidth={1} />
             <Bar dataKey="income" name="Income" fill="hsl(var(--success))" fillOpacity={0.8} radius={[4, 4, 0, 0]} maxBarSize={48} />
             <Bar dataKey="expenses" name="Expenses" fill="hsl(var(--destructive))" fillOpacity={0.8} radius={[4, 4, 0, 0]} maxBarSize={48} />
@@ -158,7 +159,7 @@ const FinancialChart = ({ data, type = 'composed', height = 200, isLoading }: Fi
           </defs>
           <XAxis dataKey="month" axisLine={false} tickLine={false} tick={tickStyle} />
           <YAxis axisLine={false} tickLine={false} tick={tickStyle} tickFormatter={yTickFormatter} width={40} />
-          <Tooltip content={<CustomTooltip />} />
+          <Tooltip content={<CashflowTooltip />} />
           <Area
             type="monotone"
             dataKey="net"
@@ -180,7 +181,7 @@ const FinancialChart = ({ data, type = 'composed', height = 200, isLoading }: Fi
       <LineChart data={chartData} margin={{ top: 4, right: 4, left: 0, bottom: 4 }}>
         <XAxis dataKey="month" axisLine={false} tickLine={false} tick={tickStyle} />
         <YAxis axisLine={false} tickLine={false} tick={tickStyle} tickFormatter={yTickFormatter} width={40} />
-        <Tooltip content={<CustomTooltip />} />
+        <Tooltip content={<CashflowTooltip />} />
         <Line
           type="monotone"
           dataKey="income"

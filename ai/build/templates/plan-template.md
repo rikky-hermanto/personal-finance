@@ -7,7 +7,7 @@ Canonical example: [PF-009-gemini-hello-llm-todo.md](../../../plans/done/PF-009-
 
 - `PF-{number}-{short-kebab-slug}-todo.md` — the slug is 3–6 lowercase words from the title. Never just `PF-{number}-todo.md`.
 - New plans go in `plans/backlog/`; learning plans (PF-AI) in `plans/backlog/learning/`. Status = folder — see [plans/README.md](../../../plans/README.md).
-- Add or update the row in `plans/BOARD.md` whenever a plan is created or moves.
+- Never add a board row by hand. The board is generated from the plan files: `node "$HOME/.claude/skills/loop-lib/scripts/board.mjs" --root . --write`.
 
 ## Sections, in order
 
@@ -17,6 +17,7 @@ Canonical example: [PF-009-gemini-hello-llm-todo.md](../../../plans/done/PF-009-
 > **Status:** To Do
 > **Started:** YYYY-MM-DD
 > **Depends on:** (optional)
+> **Board objective:** One plain-English sentence, about 25 words at most: what the user gets or what problem goes away.
 
 ## Objective
 One paragraph: what problem this solves, what it unblocks, what it depends on.
@@ -37,9 +38,8 @@ One paragraph: what problem this solves, what it unblocks, what it depends on.
 ## TODO
 
 ### [ ] STEP 1 — Short imperative title
-```bash
-exact, copy-pasteable command or full file content
-```
+What to change, in which file, and which pattern to follow. Commands go in a bash block.
+Give exact code only for risky steps (money, auth, RLS, migrations, contracts, permissions).
 > **Why:** the non-obvious reason, what breaks if skipped.
 > **Check:** how to know it worked (expected output, curl, test).
 
@@ -53,6 +53,17 @@ exact, copy-pasteable command or full file content
 
 ## Notes
 Discoveries, gotchas, decisions, and what was left out and why.
+
+## Execution Notes
+Model: **family** · Effort: **level**. One line tied to this plan's risk.
+Before you start: precondition, or omit this line.
+
+```
+/execute plans/in-progress/{filename}
+```
+
+### Stop and ask if
+- The 1–2 conditions in this plan that need the owner.
 ````
 
 ## Step rules
@@ -61,6 +72,7 @@ Discoveries, gotchas, decisions, and what was left out and why.
 - Every step has a `> **Why:**` and a way to check it worked.
 - Each step is independently doable and at most about half a day.
 - **Pre-flight check for new SDKs:** any step that installs a third-party library called directly adds a one-line `python -c "..."` (or equivalent) that exercises the exact API used and prints a pass signal. SDK APIs drift between minor versions; this catches it at step 2, not step 9.
+- `execute` stops only when "Stop and ask if" applies or a destructive action was not approved.
 - Check items off as they are done and add notes as you go. Never delete plan files — they are the audit trail.
 
 ## Ticket types

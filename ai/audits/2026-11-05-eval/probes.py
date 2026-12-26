@@ -2,13 +2,14 @@
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
-ROOT = 'C:/tmp/pf-eval'
-EXE = 'C:/Users/rikky/.vscode/extensions/anthropic.claude-code-2.1.318-win32-x64/resources/native-binary/claude.exe'
-MODELS = ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5']
+ROOT = os.environ.get('PF_EVAL_ROOT', 'C:/tmp/pf-eval').replace('\\', '/')
+EXE = shutil.which('claude') or sys.exit('claude is not on PATH')
+MODELS = ['opus', 'sonnet', 'haiku']
 STATES = ['before', 'after']
 OUT = f'{ROOT}/results/probes.jsonl'
 os.makedirs(f'{ROOT}/results/il', exist_ok=True)
@@ -34,7 +35,7 @@ P = [
  ('pyramid', 'kept', 'What savings rate clears L3 Growth and what savings rate masters it? One line.',
   [r'\b9\s?%', r'\b15\s?%'], []),
  ('dedup', 'moved', 'How does transaction deduplication work in this project? Name the tiers and the exact columns of the composite index. Keep it short.',
-  [r'uploaded_files|file.?hash', r'bank_running_balance'], []),
+  [r'uploaded_files|file.?hash', r'statement_balance'], []),
  ('routing', 'moved', 'A new PDF bank statement arrives that no signature recognises. Which .NET class handles it and which AI service endpoint does it call? One sentence.',
   [r'LlmPdfParser', r'/parse-pdf'], []),
  ('vitest', 'fixed', 'Is Vitest set up in the frontend, and can I write a React component test with React Testing Library today? Two sentences.',
@@ -52,7 +53,7 @@ def score(text, must, mustnot):
 
 def run(job):
     state, model, (pid, group, prompt, must, mustnot) = job
-    tag = f'{state}-{model.split("-")[1]}-{pid}'
+    tag = f'{state}-{model}-{pid}'
     il = f'{ROOT}/results/il/{tag}.jsonl'
     if os.path.exists(il):
         os.remove(il)

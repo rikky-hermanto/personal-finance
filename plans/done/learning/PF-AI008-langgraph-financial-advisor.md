@@ -1,7 +1,7 @@
 # PF-AI008 — LangGraph: Stateful Financial Health Advisor
 
 > **Learning Phase:** Phase 2 · Chapter 8 of 12 · Day ~45 of 90
-> **Status:** Completed — 2026-09-15, by explicit user acceptance and closure instruction. AdvisorService and Langfuse ACTs accepted; remaining live/evaluation checks are deferred follow-ups, not reported as passed. Advisor checks: 41 passed; full suite: 193 passed, 1 pre-existing failure; dependency conflicts recorded below.
+> **Status:** Completed — 2026-09-15, by explicit user acceptance and closure instruction. AdvisorService and Langfuse ACTs accepted. The deferred live checks ran on 2026-12-20: the two-turn conversation passed and 4 of 5 scenarios passed. Advisor checks: 41 passed; full suite: 193 passed, 1 pre-existing failure; dependency conflicts recorded below.
 > **Revision:** 2026-09-15 — Gemini-default, configurable LLM provider; learning-first cost constraints. Execute R1–R5 below before resuming the outstanding original steps. No Anthropic purchase is a prerequisite.
 > **Planned from branch:** main
 
@@ -10,6 +10,16 @@
 PF-AI008 is closed for the learning/product-validation scope at the user's request. R1–R3 and R5 are implemented; AdvisorService ACT is accepted with successful live-turn-2 verification deferred, and Langfuse ACT is accepted on persisted API evidence. Historical unchecked/failed steps below retain their actual outcomes. This learning plan stays in `learning/`.
 
 **Deferred, not completion blockers under this decision:** successful live second-turn answer and refetch assessment; the complete five-scenario run; visual Langfuse dashboard confirmation; billed cost and aggregate latency benchmarks; full .NET-backed HTTP validation. The existing merchant-suggester PII failure, four venv dependency conflicts, and unavailable local OTEL metrics collector remain recorded issues. Chapter 7's earlier smoke-test debt is unchanged. No further live calls are needed to close this task. Commit and push are now explicitly authorized by the user, superseding earlier no-commit instructions for this closing turn.
+
+### Follow-up checks — 2026-12-20
+
+The deferred live checks were run with Claude Haiku 5.5 through `POST /api/chat/advisor`, the real .NET API on the disposable PF-S08 harness, made-up transactions and real Langfuse. The two-turn conversation passed. Four of five scenarios passed; S2 failed because the answer relates the L2 score to 70 but not to 100. [Evidence](../../../docs/mentor/resources/evidence/PF-AI008-advisor-live.json) · probe: `scripts/pf_ai008_advisor_live.py`. It replaces the two Gemini probes named in the history below, which are now removed.
+
+Fixed along the way: the cashflow and spending tools reported six months of totals as one month; `steps_taken` counted the whole conversation; turns were not grouped into a Langfuse session.
+
+Visual check passed: the owner viewed the S1 and S4 follow-up traces in the Langfuse dashboard on 2026-12-20; the follow-up made no `get_spending_by_category` call.
+
+Still open: S2; the tools do not expose account balances; emergency-fund cover ignores a savings account's opening balance; answers came within 371 tokens of the 2048-token output cap and truncation is not detected.
 
 **Next learning milestone:** Chapter 10 — Model Context Protocol (MCP); expose existing Personal Finance capabilities as tools and verify them from an MCP client. No Chapter 10 implementation is included in this closure.
 > **Pivot goal:** Build a multi-step conversational agent with LangGraph — state, conditional routing, tool use, conversation memory, and error handling. After this chapter, you have the dominant agent framework in current AI Eng JDs checked off with a real, demo-able artifact grounded in your own financial data.
@@ -94,7 +104,8 @@ Scores: 1 = poor, 5 = strong. These are design judgments, not benchmarks.
 - [x] Common graph behavior is covered using mocked model responses: tool-call dispatch, tool results followed by synthesis, and follow-up messages retained under the same session. Normalize textual content blocks if needed to preserve the `AdvisorResponse.answer` string contract.
 - [x] Cost controls are explicit and tested: bounded model calls per request, bounded output, bounded retries/timeouts, and no automatic paid-provider fallback. Daily quota exhaustion ends the experiment; do not repeatedly retry it.
 - [x] Relevant tests and `pip check` pass, or failures are reported with evidence. No test invokes an external LLM or paid judge. **Reported exceptions:** full-suite PII failure and four environment dependency conflicts below; this does not mean all checks are green.
-- [ ] Original Step 8 two-turn Gemini smoke test and Step 10 scenarios remain separate live gates. Record actual provider/model, request counts, observed results, and pending cases. Mock success cannot close live acceptance.
+- [x] Original Step 8 two-turn Gemini smoke test and Step 10 scenarios remain separate live gates. Record actual provider/model, request counts, observed results, and pending cases. Mock success cannot close live acceptance.
+  > Run 2026-12-20 on Claude Haiku 5.5 instead of Gemini (the configured provider had changed). See Follow-up checks above.
 
 ### [x] STEP R1 — Add the chat factory and runtime dependency
 
@@ -127,7 +138,9 @@ From `C:\workspaces\personal-finance\services\ai-service`:
 
 The new test filename is a planned deliverable. Use the existing venv; inspect resolver changes and do not unpin the eval stack to make installation pass. Do not run `evals/` scripts as ordinary unit tests.
 
-### [ ] STEP R4 — Run an explicitly enabled, small Gemini experiment
+### [x] STEP R4 — Run an explicitly enabled, small Gemini experiment
+
+> **Done 2026-12-20** on Claude Haiku 5.5: two turns passed. See Follow-up checks above. The notes below are the earlier history.
 
 > **Pending (2026-09-15):** explicitly disabled by the user for this chat. Live Gemini requests: **0**; live Anthropic requests: **0**. No account quota/model availability check or live traces collected. Step 8 two-turn smoke and all five Step 10 scenarios remain pending.
 
@@ -1253,7 +1266,9 @@ public record AdvisorResponse(
 
 ---
 
-### [!] STEP 8 — Wire `POST /advisor` in `app/main.py`
+### [x] STEP 8 — Wire `POST /advisor` in `app/main.py`
+
+> **Verified 2026-12-20:** grounded turn 1, turn 2 with no tool call, both in one Langfuse session (owner viewed the traces in the dashboard the same day).
 
 > **Historical failure:** the original smoke test could not run because the Anthropic-only implementation required an unavailable key. **Revised next action:** finish R1–R3, then use the opt-in Gemini experiment in R4. Turn-1/turn-2 behavior and the zero-refetch claim remain unverified; purchasing Anthropic access is not required.
 
@@ -1412,7 +1427,9 @@ public class AdvisorRoutingTests
 
 ---
 
-### [!] STEP 10 — Write 5 evaluation scenarios (`evals/advisor_scenarios.json`)
+### [x] STEP 10 — Write 5 evaluation scenarios (`evals/advisor_scenarios.json`)
+
+> **Run 2026-12-20:** S1, S3, S4 and S5 passed; **S2 failed** (no mention of the 100 mastery mark).
 
 > **Historical failure:** the scenario definitions were written, but live execution was blocked by the old Anthropic-only implementation. Resume with the configured Gemini adapter after R1–R3, within R4's opt-in quota budget. Record pending cases without substituting mock results for live evidence.
 

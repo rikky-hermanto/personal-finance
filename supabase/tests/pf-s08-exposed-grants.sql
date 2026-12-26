@@ -12,13 +12,17 @@ DECLARE
     'user_journey_state', 'journey_indicator_snapshots', 'journey_achievements',
     'macro_scenarios', 'desk_broker_accounts', 'desk_positions',
     'desk_mandate_versions', 'desk_recon_issues', 'desk_journal_entries',
-    'desk_open_trades'];
+    'desk_open_trades',
+    'goals', 'goal_contributions', 'goal_cost_items',
+    'quest_completions', 'harvest_months'];
+  -- Rows here are a permanent record: the owner may add to them, never remove them.
+  permanent text[] := ARRAY['quest_completions', 'harvest_months'];
   readable text[] := ARRAY[
     'accounts', 'bucket_category_overrides', 'bucket_settings',
     'cashflow_import_receipts', 'category_presets', 'category_rules',
     'institutions', 'transactions', 'uploaded_files',
     'v_transactions_with_balance', 'wallet_account_aliases',
-    'fx_rates', 'price_quotes'];
+    'fx_rates', 'price_quotes', 'transaction_embeddings'];
 BEGIN
   SELECT string_agg(n.nspname || '.' || c.relname, ', ' ORDER BY n.nspname, c.relname)
   INTO unexpected
@@ -52,6 +56,13 @@ BEGIN
     RAISE EXCEPTION 'Module tables without owner-only RLS: %', unexpected;
   END IF;
 
+  SELECT string_agg(t, ', ' ORDER BY t) INTO unexpected
+  FROM unnest(permanent) t
+  WHERE has_table_privilege('authenticated', format('public.%I', t), 'DELETE, TRUNCATE');
+  IF unexpected IS NOT NULL THEN
+    RAISE EXCEPTION 'Permanent records an owner could delete: %', unexpected;
+  END IF;
+
   SELECT string_agg(n.nspname || '.' || p.proname, ', ' ORDER BY n.nspname, p.proname)
   INTO unexpected
   FROM pg_proc p
@@ -77,7 +88,12 @@ BEGIN
                'update_cashflow_rule'])
              AND p.prosecdef
              AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
-             AND has_function_privilege('authenticated', p.oid, 'EXECUTE'));
+             AND has_function_privilege('authenticated', p.oid, 'EXECUTE'))
+    -- These two run as the caller (SECURITY INVOKER), so RLS still applies inside them.
+    AND NOT (n.nspname = 'public'
+             AND p.proname = ANY (ARRAY['upsert_harvest_months', 'mark_harvest_seen'])
+             AND NOT p.prosecdef
+             AND NOT has_function_privilege('anon', p.oid, 'EXECUTE'));
   IF unexpected IS NOT NULL THEN
     RAISE EXCEPTION 'Unexpected exposed application functions: %', unexpected;
   END IF;

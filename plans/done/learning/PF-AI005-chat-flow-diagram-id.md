@@ -3,7 +3,7 @@
 > Dokumen belajar (versi-id) — bukan plan. Ini menjelaskan **apa yang benar-benar terjadi** di pipeline
 > saat kamu mengetik satu pertanyaan di halaman Chat, langkah demi langkah, dengan file dan baris kode
 > aslinya. Dua bagian: **alur yang jalan hari ini** (PF-AI005 PART 1 — yang kemarin ketahuan ngawur),
-> lalu **alur target setelah PART 2** ([PF-AI005-PART2-answer-accuracy-todo.md](../../in-progress/learning/PF-AI005-PART2-answer-accuracy-todo.md)).
+> lalu **alur target setelah PART 2** ([PF-AI005-PART2-answer-accuracy-todo.md](PF-AI005-PART2-answer-accuracy-todo.md)).
 > Semua angka di sini nyata — dari live run yang tercatat, bukan karangan.
 
 ## Peta besar — satu kalimat dulu
@@ -190,4 +190,4 @@ Prinsip yang dibawa pulang: **uang mengalir di sekitar LLM, bukan melewatinya.**
 | Generate jawaban | Gemini 2.5 Flash stream | [main.py:329-338](../../../services/ai-service/app/main.py#L329-L338) | ~2,7 dtk, tercatat di Langfuse | narasi saja; angka dari SQL |
 | Guard | *(tidak ada di stream)* | — | — | **validasi marker post-stream → `verified`** |
 
-**Bacaan lanjut:** ladder lengkap tiga konsepnya (kenapa top-K tidak bisa menghitung, query understanding, streaming yang tidak bisa bohong) ada di [PF-AI005-PART2-answer-accuracy-todo.md](../../in-progress/learning/PF-AI005-PART2-answer-accuracy-todo.md) bagian 📖 Introduction; istilah-istilah RAG di [glossary-rag-id.md](../../../docs/mentor/resources/glossary-rag-id.md).
+**Bacaan lanjut:** ladder lengkap tiga konsepnya (kenapa top-K tidak bisa menghitung, query understanding, streaming yang tidak bisa bohong) ada di [PF-AI005-PART2-answer-accuracy-todo.md](PF-AI005-PART2-answer-accuracy-todo.md) bagian 📖 Introduction; istilah-istilah RAG di [glossary-rag-id.md](../../../docs/mentor/resources/glossary-rag-id.md).

@@ -4,6 +4,18 @@ updates:
     directory: /apps/api
     schedule:
       interval: weekly
+    ignore:
+      # 13.0 and later are dual-licensed (RPL-1.5 or commercial). 12.x is the last Apache-2.0 line.
+      - dependency-name: MediatR
+        update-types: [version-update:semver-major]
+      # 34 removes the CsvHelper.Configuration namespace the statement parsers use.
+      - dependency-name: CsvHelper
+        update-types: [version-update:semver-major]
+      # These follow the target framework (net10.0).
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: [version-update:semver-major]
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: [version-update:semver-major]
     open-pull-requests-limit: 5
     groups:
       nuget-minor-patch:
@@ -13,8 +25,34 @@ updates:
     directory: /apps/frontend
     schedule:
       interval: weekly
+    ignore:
+      # 2.110 and later require Node 22; CI and the image build are on Node 20.
+      - dependency-name: "@supabase/supabase-js"
+        update-types: [version-update:semver-major, version-update:semver-minor]
+      # React 19 needs its peers (react-day-picker and others) moved with it.
+      - dependency-name: react
+        update-types: [version-update:semver-major]
+      - dependency-name: react-dom
+        update-types: [version-update:semver-major]
+      - dependency-name: "@types/react"
+        update-types: [version-update:semver-major]
+      - dependency-name: "@types/react-dom"
+        update-types: [version-update:semver-major]
+      # 3.x supports Tailwind 4 only; this app is on Tailwind 3.
+      - dependency-name: tailwind-merge
+        update-types: [version-update:semver-major]
+      # typescript-eslint supports TypeScript below 6.1.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
     open-pull-requests-limit: 5
     groups:
+      # vitest and @vitest/* pin each other to the exact version, so they must move together, in
+      # version updates and in security updates.
+      vitest:
+        patterns: [vitest, "@vitest/*", vite]
+      vitest-security:
+        applies-to: security-updates
+        patterns: [vitest, "@vitest/*", vite]
       npm-minor-patch:
         update-types: [minor, patch]
 
@@ -22,12 +60,29 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # 10 requires Node 22.
+      - dependency-name: concurrently
+        update-types: [version-update:semver-major]
+      # 3 changes default targets and asks before hosted changes; move with deploy.yml and the scripts.
+      - dependency-name: supabase
+        update-types: [version-update:semver-major]
     open-pull-requests-limit: 3
 
   - package-ecosystem: pip
     directory: /services/ai-service
     schedule:
       interval: weekly
+    ignore:
+      # Capped together in pyproject.toml until the agent migration to 1.x (PF-147). Lock-only bumps
+      # of one of them cannot be resolved, and they break the grouped update as well.
+      - dependency-name: "langgraph*"
+        update-types: [version-update:semver-major, version-update:semver-minor]
+      - dependency-name: "langchain*"
+        update-types: [version-update:semver-major, version-update:semver-minor]
+      # Capped below 4.0 in pyproject.toml.
+      - dependency-name: langfuse
+        update-types: [version-update:semver-major]
     open-pull-requests-limit: 5
     groups:
       pip-minor-patch:
@@ -42,8 +97,16 @@ updates:
     directory: /apps/frontend
     schedule:
       interval: weekly
+    ignore:
+      # Keep the image on the same Node major as CI and local development.
+      - dependency-name: node
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: docker
     directory: /services/ai-service
     schedule:
       interval: weekly
+    ignore:
+      # Keep the image on the Python version CI tests and requirements.txt is compiled for.
+      - dependency-name: python
+        update-types: [version-update:semver-major, version-update:semver-minor]

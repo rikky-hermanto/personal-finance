@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 MAX_QUESTIONS = 3
 MAX_CHARS = 80
-# gemini-2.5-flash spends output tokens on its own thinking pass before the
+# gemini-2.5-flash (retired 2026-12-01) spent output tokens on its own thinking pass before the
 # visible JSON — a live smoke test showed a 200-token cap starves that pass and
 # response.text comes back empty. journey_advisor.py hit the same ceiling and
 # settled on 2048; matching it here since a smaller live-tuned number isn't

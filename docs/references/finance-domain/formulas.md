@@ -63,8 +63,8 @@ These are the breakpoints actually in the code as of 2026-10-25:
 
 `manageable_dti` is *not evaluated* without debt data (rubric v2). The row label was `emergency_ready` (an achievement code) in v1; the indicator is `liquid_savings_ratio`.
 
-Other declared indicators: `pay_bills_on_time`, `liquid_savings_ratio`, `consistent_investor`,
-`appropriate_insurance`, `prime_credit`, `passive_income`, `debt_free`.
+Declared but not scored (no data source): `pay_bills_on_time`, `appropriate_insurance`,
+`prime_credit`, `passive_income`.
 
 **Provenance of the specific numbers** — worth knowing before anyone "tunes" them:
 

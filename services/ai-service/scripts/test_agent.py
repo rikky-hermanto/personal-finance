@@ -1,57 +1,51 @@
 """Smoke test: run the categorizer agent on 5 hand-picked transactions.
 
 Usage:
-    cd services/ai-service && PYTHONPATH=. python scripts/test_agent.py
+    cd services/ai-service && PYTHONPATH=. python scripts/test_agent.py [--pace SECONDS]
+
+Use --pace 65 on a Gemini free-tier key (5 requests/minute; one agent run burns 3-4).
 
 Requires the AI service running on port 8000 with AI_AGENTS_ENABLED=true.
 Since PF-S15 the endpoint is owner-scoped: the script signs a 60-second owner
 token with OWNER_SIGNING_SECRET and sends INTERNAL_API_KEY (both read from .env).
 The owner is PF_OWNER_ID if set, else the single user_id found in `transactions`.
 Prints: description | category | confidence | reasoning (truncated) | tool count
+
+A row passes when the category matches, the agent called at least one tool, and it
+finished by itself. A run cut off at the step limit stops the script, so a looping
+agent does not keep spending quota. Exit code is 0 only when every row passes.
+The repeated-tool-failure case needs a fake model: tests/test_categorizer_agent.py.
 """
+import argparse
 import asyncio
 import hashlib
 import hmac
-import os
+import sys
 import time
 
-import asyncpg
 import httpx
 
 from app.config import settings
+from evals.owner import resolve_owner_id
 
 # Each fixture carries the category you expect. "Non-null category" is not a
 # quality bar — five "Other"s would pass it. `expected` values below were
 # checked against `SELECT DISTINCT category FROM transactions` on the local
-# dev DB (only 5 categories exist there: Bill, Emergency Fund, Food & Drinks,
-# Loan, Salary) — not the larger vocabulary the plan's fallback list assumes.
+# dev DB (47 categories on 2026-12-19).
 TEST_TRANSACTIONS = [
     {"description": "Monthly salary payment", "wallet": "BCA",
      "amount_idr": 8000000, "expected": "Salary"},
     {"description": "Electricity bill payment", "wallet": "BCA",
-     "amount_idr": 300000, "expected": "Bill"},
+     "amount_idr": 300000, "expected": "Electricity"},
     {"description": "Food and drinks purchase", "wallet": "BCA",
-     "amount_idr": 500000, "expected": "Food & Drinks"},
+     "amount_idr": 500000, "expected": "Food"},
     {"description": "KTA installment payment", "wallet": "BCA",
-     "amount_idr": 1150000, "expected": "Loan"},
+     "amount_idr": 1150000, "expected": "Loan Repayment"},
     {"description": "Emergency fund transfer", "wallet": "BCA",
      "amount_idr": 700000, "expected": "Emergency Fund"},
 ]
 
 URL = "http://localhost:8000/categorize-agent"
-
-
-async def resolve_owner_id() -> str:
-    if os.environ.get("PF_OWNER_ID"):
-        return os.environ["PF_OWNER_ID"]
-    conn = await asyncpg.connect(settings.database_url)
-    try:
-        rows = await conn.fetch("SELECT DISTINCT user_id FROM transactions")
-    finally:
-        await conn.close()
-    if len(rows) != 1:
-        raise SystemExit(f"Found {len(rows)} owners in transactions; set PF_OWNER_ID.")
-    return str(rows[0]["user_id"])
 
 
 def auth_headers(owner_id: str) -> dict[str, str]:
@@ -63,13 +57,6 @@ def auth_headers(owner_id: str) -> dict[str, str]:
     return {"X-Internal-Api-Key": settings.internal_api_key,
             "X-Pf-Owner-Token": f"{owner_id}.{ts}.{sig}"}
 
-# gemini-2.5-flash free tier = 5 requests/minute. Each agent run burns ~3-4
-# completions (one per ReAct step + final answer) in a matter of seconds, so
-# back-to-back transactions trip the RPM cap even though each run alone is
-# under it. Space transactions out so each run's own burst has the rolling
-# window mostly to itself. Not a production concern — /categorize-agent
-# serves one request at a time by design (debug/demo path, not the fast path).
-INTER_TRANSACTION_DELAY_S = 65.0
 
 # Deliberately SHORT relative to how long a rate-limited request can actually
 # take: smolagents retries a rate-limited call internally (3 attempts,
@@ -83,14 +70,14 @@ INTER_TRANSACTION_DELAY_S = 65.0
 REQUEST_TIMEOUT_S = 30.0
 
 
-async def main() -> None:
+async def main(pace: float) -> int:
     passed = 0
-    owner_id = await resolve_owner_id()
+    owner_id = str(await resolve_owner_id(settings.database_url))
     async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT_S) as client:
         for i, tx in enumerate(TEST_TRANSACTIONS):
-            if i > 0:
-                print(f"\n(waiting {INTER_TRANSACTION_DELAY_S:.0f}s to stay under the Gemini free-tier RPM cap...)")
-                await asyncio.sleep(INTER_TRANSACTION_DELAY_S)
+            if i > 0 and pace:
+                print(f"\n(waiting {pace:.0f}s to stay under the provider's rate limit...)")
+                await asyncio.sleep(pace)
             payload = {k: v for k, v in tx.items() if k != "expected"}
             t0 = time.perf_counter()
 
@@ -125,18 +112,26 @@ async def main() -> None:
             elapsed = time.perf_counter() - t0
             r = resp.json()
 
-            ok = r["category"] == tx["expected"]
+            ok = (r["category"] == tx["expected"] and r["tool_calls_count"] >= 1
+                  and not r["hit_step_limit"])
             passed += ok
             print(f"\n{'-' * 70}")
             print(f"  Description : {tx['description']}")
             print(f"  Expected    : {tx['expected']}")
-            print(f"  Got         : {r['category']}  {'OK' if ok else 'MISMATCH'}"
+            print(f"  Got         : {r['category']}  {'OK' if ok else 'FAIL'}"
                   f"  (confidence={r['confidence']:.2f})")
             print(f"  Reasoning   : {r['reasoning'][:120]}...")
             print(f"  Tool calls  : {r['tool_calls_count']}    Latency: {elapsed:.2f}s")
+            if r["hit_step_limit"]:
+                print("  STUCK: the agent hit its step limit and the answer was forced.")
+                print("\nStopping - fix the loop before spending more quota.")
+                break
 
-    print(f"\n{'=' * 70}\n  {passed}/{len(TEST_TRANSACTIONS)} correct")
+    print(f"\n{'=' * 70}\n  {passed}/{len(TEST_TRANSACTIONS)} passed")
+    return 0 if passed == len(TEST_TRANSACTIONS) else 1
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    parser = argparse.ArgumentParser(description="Categorizer agent smoke test")
+    parser.add_argument("--pace", type=float, default=0.0, help="Seconds to wait between transactions")
+    sys.exit(asyncio.run(main(parser.parse_args().pace)))

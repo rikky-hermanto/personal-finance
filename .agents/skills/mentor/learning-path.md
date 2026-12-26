@@ -252,7 +252,7 @@ The sequencing is deliberate, and was finalized 2026-05-28 against the compiled 
 
 **Resources:**
 - OWASP Top 10 for LLM Applications: https://genai.owasp.org/llm-top-10/
-- Sequence diagrams: [diagram-ai-security-governance-sequence.html](../../../docs/architecture/sequences/diagram-ai-security-governance-sequence.html)
+- Sequence diagrams: [diagram-ai-security-governance-sequence.html](../../../services/ai-service/docs/diagram-ai-security-governance-sequence.html)
 
 ---
 
@@ -306,7 +306,7 @@ The sequencing is deliberate, and was finalized 2026-05-28 against the compiled 
 
 **Why it matters:** Nothing is deployed yet, so "deployed an AI service" can't be claimed. Cost control and continuous evaluation are the skills recruiters say separate strong AI Engineering candidates from the rest.
 
-**Plan:** [PF-AI012](../../../plans/backlog/learning/PF-AI012-deployment-llmops-todo.md) (depends on PF-AI009) · [PF-AI012b](../../../plans/backlog/learning/PF-AI012b-evals-ci-cost-latency-model-upgrade-todo.md) (evals in CI, cost and latency engineering, eval-gated model upgrade)
+**Plan:** [PF-AI012](../../../plans/backlog/learning/PF-AI012-deployment-llmops-todo.md) (depends on PF-AI009) · [PF-AI012b](../../../plans/in-progress/learning/PF-AI012b-evals-ci-cost-latency-model-upgrade-todo.md) (evals in CI, cost and latency engineering, eval-gated model upgrade)
 
 **Tasks:**
 - AI service on a public URL: Azure Container Apps + ACR, deployed by GitHub Actions, Supabase Cloud with anonymized data

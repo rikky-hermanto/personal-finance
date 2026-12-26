@@ -1,7 +1,7 @@
 # PF-AI008 — Chapter 8
 ## LangGraph: Membangun Financial Health Advisor yang Stateful
 
-> **Status:** To Do  
+> **Status:** Selesai — ditutup 2026-09-15; cek live dijalankan 2026-12-20 (4 dari 5 skenario lolos). Status resmi ada di plan asli.  
 > **Scope:** AI Service (`services/ai-service/`)  
 > **Core stack:** LangGraph · LangChain Anthropic · .NET API · Langfuse  
 > **Primary goal:** mengubah advisor dari single-shot endpoint menjadi agent yang dapat mengambil data, menalar dalam beberapa langkah, menangani kegagalan, dan mengingat percakapan.

@@ -40,7 +40,7 @@ So each week is fast (fill a template, don't invent structure):
 
 | Archetype | Shape | Length | Source |
 |-----------|-------|--------|--------|
-| **Build Log / Deep-Dive** | Milestone shipped → the wall I hit → the fix → the metric | 1200–1800w | a [progress.md](docs/mentor/progress.md) session + its PF-AI plan |
+| **Build Log / Deep-Dive** | Milestone shipped → the wall I hit → the fix → the metric | 1200–1800w | a [progress.md](../../mentor/progress.md) session + its PF-AI plan |
 | **Concept Ladder** | Teach one concept "earn the jargon" style (naive → wall → fix), with the C# parallel | 1000–1500w | a ladder from a `plans/<status>/learning/` plan |
 | **Short Take** | One sharp, quotable insight | 500–800w | a retro / "interview-ready answer" block |
 
@@ -55,13 +55,13 @@ Posts 0–6 are mined from **already-shipped** work (real runway, low risk); 7+ 
 | # | Working title | Archetype | Source | Why it lands |
 |---|---------------|-----------|--------|--------------|
 | **0 — Flagship** | *The bug my unit tests couldn't catch — so I built an LLM eval harness* | Build Log | [PF-AI002](../../../plans/done/learning/PF-AI002-llm-evaluation-framework.md) | Strongest concrete hook (almost shipped corrupted financial data; a real eval caught the `FlowType.DB` serialization bug mocks missed). Demonstrates senior rigor. Fully done = low risk. Intro frames the series; outro converts readers to it. |
-| 1 | *I'm a C# engineer becoming an AI engineer in 90 days. Here's the method.* | Short Take→Deep | [ai-engineer-learning-tips.md](docs/mentor/ai-engineer-learning-tips.md) | The origin/manifesto. Establishes the brand, the ladder method, the C# lens. The post every future post links back to. |
+| 1 | *I'm a C# engineer becoming an AI engineer in 90 days. Here's the method.* | Short Take→Deep | [ai-engineer-learning-tips.md](../../mentor/ai-engineer-learning-tips.md) | The origin/manifesto. Establishes the brand, the ladder method, the C# lens. The post every future post links back to. |
 | 2 | *What "monitor your LLM in production" actually means* | Build Log | [PF-AI001](../../../plans/done/learning/PF-AI001-ai-observability.md) | Langfuse, OTel-vs-Langfuse boundary, real cost/latency numbers. The first question every AI eng interview asks. |
 | 3 | *My RAG eval read 0.00 and I almost blamed the wrong thing* | Build Log | [PF-AI003](../../../plans/done/learning/PF-AI003-rag-embeddings-retrieval.md) | The best narrative in the whole log — an eval is only as good as its ground truth; the set-based-relevance redesign; honest MRR@5=0.476 baseline. |
 | 4 | *Embeddings for people who own the database* | Concept Ladder | [PF-AI003](../../../plans/done/learning/PF-AI003-rag-embeddings-retrieval.md) | The embeddings ladder (terse bank codes carry no signal → enrich text → pgvector brute-force → ivfflat), C# parallels throughout. |
 | 5 | *Re-ranking: when your retriever is confidently wrong* | Concept Ladder | [PF-AI004](../../../plans/done/learning/PF-AI004-rag-reranking-generation.md) | Bi-encoder vs cross-encoder; FlashRank; the real finding that English-bias ranked "cattle feed" above "food delivery" on a Bahasa query. |
 | 6 | *Citation guards: stopping the LLM from citing rows it never saw* | Build Log | [PF-AI004](../../../plans/done/learning/PF-AI004-rag-reranking-generation.md) | Grounded generation + the hallucination guard that drops cited IDs not in context. Practical, defensible. |
-| **7 — Flagship #2** | *The gate, not the loop, is the design* | Short Take→Deep | [closed-loop-ai-engineering.md](docs/architecture/closed-loop-ai-engineering.md) | Your most ownable thought-leadership idea — eval-gated self-correcting loops, the extraction⇄balance-reconciliation example. Signals systems-level seniority. |
+| **7 — Flagship #2** | *The gate, not the loop, is the design* | Short Take→Deep | [closed-loop-ai-engineering.md](../closed-loop-ai-engineering.md) | Your most ownable thought-leadership idea — eval-gated self-correcting loops, the extraction⇄balance-reconciliation example. Signals systems-level seniority. |
 | 8+ | Live journey | any | PF-AI005 streaming, PF-AI007/008 agents, PF-AI010 MCP | Document as you ship — keeps the series current through Phases 2–3. |
 
 **Order rationale:** Lead with depth, not a manifesto — cold dev.to/Hashnode readers arrive via tags (`#ai`, `#rag`, `#python`), so post #0 must teach something before it earns the click; its outro then converts them to the series and the origin post (#1).
@@ -70,20 +70,20 @@ Posts 0–6 are mined from **already-shipped** work (real runway, low risk); 7+ 
 
 ## The weekly workflow (the system that makes it sustainable)
 
-1. **Source** — pick the week's [progress.md](docs/mentor/progress.md) entry / PF-AI plan.
+1. **Source** — pick the week's [progress.md](../../mentor/progress.md) entry / PF-AI plan.
 2. **Draft** — fill the matching archetype in `docs/ideas/blogs/_template.md`. Keep every Python snippet's C# parallel — that's the signature.
 3. **🔒 Scrub gate (required — see below).**
 4. **Polish** — one self-edit pass (invoke the `tech-write` skill for structure/voice).
 5. **Publish** — Hashnode (canonical) → dev.to (`canonical_url`) → one LinkedIn/X distribution snippet.
-6. **Close the loop** — paste the published URL back into [progress.md](docs/mentor/progress.md) and the calendar; tick Chapter 13 when the flagship is live.
+6. **Close the loop** — paste the published URL back into [progress.md](../../mentor/progress.md) and the calendar; tick Chapter 13 when the flagship is live.
 
 ---
 
 ## 🔒 Privacy / scrub checklist (do not skip)
 
 The source docs contain private material — every draft must pass this before publishing:
-- **No target-company names or role IDs** — [progress.md](docs/mentor/progress.md) names specific companies from your live pipeline. Strip them; speak in archetypes ("async-first observability companies").
-- **No real personal financial data** — use the anonymized fixtures in [services/ai-service/evals/fixtures/](services/ai-service/evals/fixtures/), never real transactions.
+- **No target-company names or role IDs** — [progress.md](../../mentor/progress.md) names specific companies from your live pipeline. Strip them; speak in archetypes ("async-first observability companies").
+- **No real personal financial data** — use the anonymized fixtures in [services/ai-service/evals/fixtures/](../../../services/ai-service/evals/fixtures), never real transactions.
 - **No secrets/keys** — run the `commit` skill's secret scan instinct over any code snippet you paste.
 - **Repo-safe** — assume the post is public forever; don't quote private plan details verbatim.
 
@@ -116,5 +116,5 @@ The `docs/ideas/blogs/` folder is already scaffolded but empty — that's the ho
 - `docs/ideas/blogs/_template.md` exists with the 3 archetypes.
 - Flagship draft (`docs/ideas/blogs/<date>-eval-harness.md`) is complete, **passes the scrub checklist**, and includes real metrics + C# parallels.
 - A setup checklist lets you publish to Hashnode + dev.to with a working `canonical_url` and an "AI Engineering Pivot" series.
-- Once live: the flagship URL is logged back in [progress.md](docs/mentor/progress.md) and Chapter 13 is ticked.
+- Once live: the flagship URL is logged back in [progress.md](../../mentor/progress.md) and Chapter 13 is ticked.
 - Hiring-goal check: every post ends with a "what this proves I can do" line + the GitHub repo link; the bio links the series.

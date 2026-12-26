@@ -5,11 +5,15 @@ import { DashboardCurrentMonth, DashboardCashFlow } from '@/types/Dashboard';
 import { formatCurrency, formatMonth } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import MiniSparkline from '@/components/dashboard/MiniSparkline';
-import FinancialChart from '@/components/FinancialChart';
+import { NetCashflowChart } from '@/components/cashflow/overview/NetCashflowChart';
 
 interface NetCashflowCardProps {
   data: DashboardCurrentMonth | null;
   isLoading?: boolean;
+  /** Names the selected period. Without it the card shows the API's own label. */
+  periodLabel?: string;
+  /** False when the period before this one is not fully recorded, so there is nothing fair to compare with. */
+  showChange?: boolean;
   sparklineData?: number[];
   chartData?: DashboardCashFlow[] | null;
   chartExpanded?: boolean;
@@ -42,7 +46,7 @@ const incColor = (v: number, min: number, max: number) =>
 const expColor = (v: number, min: number, max: number) =>
   `hsla(354,91%,65%,${max > min ? 0.2 + 0.8 * (v - min) / (max - min) : 0.7})`;
 
-const NetCashflowCard = ({ data, isLoading, sparklineData, chartData, chartExpanded, onToggleChart }: NetCashflowCardProps) => {
+const NetCashflowCard = ({ data, isLoading, periodLabel, showChange = true, sparklineData, chartData, chartExpanded, onToggleChart }: NetCashflowCardProps) => {
   const [avgView, setAvgView] = useState<'income' | 'expense' | null>(null);
 
   const handleToggleChart = () => {
@@ -101,6 +105,7 @@ const NetCashflowCard = ({ data, isLoading, sparklineData, chartData, chartExpan
 
   const { income, expenses, net, month, incomeChangePercent, expenseChangePercent, netChangePercent } = data;
   const isPositive = net >= 0;
+  const label = periodLabel || (month ? formatMonth(month) : '');
   const Icon = isPositive ? TrendingUp : TrendingDown;
   const savingsRate = income > 0 ? (net / income) * 100 : null;
 
@@ -113,21 +118,24 @@ const NetCashflowCard = ({ data, isLoading, sparklineData, chartData, chartExpan
     : null;
 
   return (
-    <div className="pf-card p-5">
+    <div className="pf-card p-5 [container-type:inline-size]">
       <div className="flex items-center justify-between mb-5">
         <h3 className="text-sm font-medium text-foreground">Net Cashflow</h3>
         <button
+          type="button"
           onClick={handleToggleChart}
+          aria-expanded={onToggleChart ? !!chartExpanded : undefined}
+          aria-label={onToggleChart ? `${label}, ${chartExpanded ? 'hide' : 'show'} chart` : undefined}
           disabled={!onToggleChart}
           className={cn(
-            'flex items-center gap-2',
+            'flex items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             onToggleChart ? 'cursor-pointer hover:opacity-70 transition-opacity' : 'cursor-default'
           )}
         >
-          {sparklineData && sparklineData.length > 2 && (
+          {sparklineData && sparklineData.length > 1 && (
             <MiniSparkline data={sparklineData} positive={isPositive} />
           )}
-          {month && <p className="text-[11px] text-muted-foreground">{formatMonth(month)}</p>}
+          {label && <p className="text-[11px] text-muted-foreground">{label}</p>}
           {onToggleChart && (
             chartExpanded
               ? <ChevronUp className="h-3.5 w-3.5 text-muted-foreground/50" />
@@ -136,28 +144,29 @@ const NetCashflowCard = ({ data, isLoading, sparklineData, chartData, chartExpan
         </button>
       </div>
 
-      <div className="grid grid-cols-3">
-        <div className="pr-6">
+      {/* On a narrow card three full amounts do not fit side by side, so Net takes its own row. */}
+      <div className="grid grid-cols-2 gap-y-4 [@container_(min-width:640px)]:grid-cols-3">
+        <div className="col-span-2 pr-6 [@container_(min-width:640px)]:col-span-1">
           <p className="text-[11px] text-muted-foreground mb-1.5 flex items-center">
             <Icon className={cn('w-3 h-3 mr-1', isPositive ? 'text-success' : 'text-destructive')} />
             Net
-            <Delta pct={netChangePercent} />
+            {showChange && <Delta pct={netChangePercent} />}
           </p>
           <p className={cn('font-mono text-xl font-semibold tabular-nums', isPositive ? 'text-success' : 'text-destructive')}>
             {isPositive ? '+' : ''}{formatCurrency(net)}
           </p>
         </div>
-        <div className="px-6">
+        <div className="pr-6 [@container_(min-width:640px)]:pl-6">
           <p className="text-[11px] text-muted-foreground mb-1.5 flex items-center">
             Income
-            <Delta pct={incomeChangePercent} />
+            {showChange && <Delta pct={incomeChangePercent} />}
           </p>
           <p className="font-mono text-sm tabular-nums text-success">+{formatCurrency(income)}</p>
         </div>
-        <div className="pl-6">
+        <div className="[@container_(min-width:640px)]:pl-6">
           <p className="text-[11px] text-muted-foreground mb-1.5 flex items-center">
             Expenses
-            <Delta pct={expenseChangePercent} inverse />
+            {showChange && <Delta pct={expenseChangePercent} inverse />}
           </p>
           <p className="font-mono text-sm tabular-nums text-destructive">-{formatCurrency(expenses)}</p>
         </div>
@@ -167,13 +176,13 @@ const NetCashflowCard = ({ data, isLoading, sparklineData, chartData, chartExpan
         <>
           <div className="mt-4 border-t border-dashed border-border/50" />
           <div className="pt-4">
-            <FinancialChart data={chartData ?? null} type="composed" height={160} isLoading={isLoading} />
+            <NetCashflowChart data={chartData ?? []} />
           </div>
         </>
       )}
 
       {savingsRate !== null && (
-        <div className="mt-4 pt-3.5 border-t border-border flex items-center justify-between">
+        <div className="mt-4 pt-3.5 border-t border-border flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
           {/* Col 1: Savings rate (static) */}
           <div className="flex items-center gap-2">
             <span className="text-[11px] text-muted-foreground">Savings rate</span>
@@ -187,7 +196,7 @@ const NetCashflowCard = ({ data, isLoading, sparklineData, chartData, chartExpan
           {/* Col 2: Avg income (clickable) */}
           {avgMonthlyIncome !== null && (
             <>
-              <button onClick={handleToggleIncome} className="flex items-center gap-2 cursor-pointer">
+              <button type="button" onClick={handleToggleIncome} aria-expanded={avgView === 'income'} className="flex items-center gap-2 cursor-pointer rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <span className="text-[11px] text-muted-foreground flex items-center gap-1">
                 Avg income
                 {avgView === 'income' ? <ChevronUp className="h-3 w-3 text-muted-foreground/50" /> : <ChevronDown className="h-3 w-3 text-muted-foreground/50" />}
@@ -199,7 +208,7 @@ const NetCashflowCard = ({ data, isLoading, sparklineData, chartData, chartExpan
           {/* Col 3: Avg spend (clickable) */}
           {avgMonthlyExpense !== null && (
             <>
-              <button onClick={handleToggleExpense} className="flex items-center gap-2 cursor-pointer">
+              <button type="button" onClick={handleToggleExpense} aria-expanded={avgView === 'expense'} className="flex items-center gap-2 cursor-pointer rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <span className="text-[11px] text-muted-foreground flex items-center gap-1">
                 Avg spend
                 {avgView === 'expense' ? <ChevronUp className="h-3 w-3 text-muted-foreground/50" /> : <ChevronDown className="h-3 w-3 text-muted-foreground/50" />}
@@ -211,13 +220,14 @@ const NetCashflowCard = ({ data, isLoading, sparklineData, chartData, chartExpan
         </div>
       )}
 
-      {avgView && avgBarData && colorScales && (
+      {/* One month has no average, so a chart left open must not leave an empty section behind. */}
+      {avgView && avgBarData && colorScales && avgMonthlyIncome !== null && (
         <div className="mt-3 border-t border-dashed border-border/50 pt-3">
           {avgView === 'income' && avgMonthlyIncome !== null && (
             <ResponsiveContainer width="100%" height={140}>
               <BarChart data={avgBarData} barCategoryGap="20%">
-                <XAxis dataKey="month" tickFormatter={fmtShortMonth} tick={{ fontSize: 9, fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} />
-                <Tooltip formatter={(v: number) => [formatCurrency(v), 'Income']} labelFormatter={fmtShortMonth} contentStyle={{ fontSize: 11 }} />
+                <XAxis dataKey="month" tickFormatter={fmtShortMonth} tick={{ fontSize: 9, fill: 'hsl(var(--muted-foreground))' }} axisLine={false} tickLine={false} />
+                <Tooltip formatter={(v: number) => [formatCurrency(v), 'Income']} labelFormatter={fmtShortMonth} contentStyle={{ fontSize: 11, background: 'hsl(var(--card))', borderColor: 'hsl(var(--border))' }} />
                 <ReferenceLine y={avgMonthlyIncome} stroke="hsla(170,90%,32%,0.5)" strokeDasharray="3 3" strokeWidth={1} />
                 <Bar dataKey="income" radius={[2, 2, 0, 0]}>
                   {avgBarData.map(e => <Cell key={e.month} fill={incColor(e.income, colorScales.incMin, colorScales.incMax)} />)}
@@ -228,8 +238,8 @@ const NetCashflowCard = ({ data, isLoading, sparklineData, chartData, chartExpan
           {avgView === 'expense' && avgMonthlyExpense !== null && (
             <ResponsiveContainer width="100%" height={140}>
               <BarChart data={avgBarData} barCategoryGap="20%">
-                <XAxis dataKey="month" tickFormatter={fmtShortMonth} tick={{ fontSize: 9, fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} />
-                <Tooltip formatter={(v: number) => [formatCurrency(v), 'Expenses']} labelFormatter={fmtShortMonth} contentStyle={{ fontSize: 11 }} />
+                <XAxis dataKey="month" tickFormatter={fmtShortMonth} tick={{ fontSize: 9, fill: 'hsl(var(--muted-foreground))' }} axisLine={false} tickLine={false} />
+                <Tooltip formatter={(v: number) => [formatCurrency(v), 'Expenses']} labelFormatter={fmtShortMonth} contentStyle={{ fontSize: 11, background: 'hsl(var(--card))', borderColor: 'hsl(var(--border))' }} />
                 <ReferenceLine y={avgMonthlyExpense} stroke="hsla(354,91%,65%,0.5)" strokeDasharray="3 3" strokeWidth={1} />
                 <Bar dataKey="expenses" radius={[2, 2, 0, 0]}>
                   {avgBarData.map(e => <Cell key={e.month} fill={expColor(e.expenses, colorScales.expMin, colorScales.expMax)} />)}

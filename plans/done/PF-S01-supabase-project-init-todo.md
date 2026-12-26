@@ -1,7 +1,7 @@
 # PF-S01 — Supabase project init + CLI setup
 
 > **GitHub Issue:** #64  
-> **Status:** Not Started / Ready  
+> **Status:** Done  
 > **Started:** TBD  
 
 ## Objective

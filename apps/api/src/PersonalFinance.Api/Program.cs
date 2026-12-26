@@ -182,7 +182,6 @@ namespace PersonalFinance.Api
                 var internalAiKey = builder.Configuration["AiService:InternalApiKey"];
                 if (!string.IsNullOrWhiteSpace(internalAiKey)) client.DefaultRequestHeaders.Add("X-Internal-Api-Key", internalAiKey);
             });
-            builder.Services.AddScoped<CsvTransactionParser>();
             builder.Services.AddScoped<BcaCsvParser>();
             builder.Services.AddScoped<NeoBankPdfParser>();
             builder.Services.AddScoped<DefaultCsvParser>();
@@ -260,15 +259,16 @@ namespace PersonalFinance.Api
                 var internalAiKey = builder.Configuration["AiService:InternalApiKey"];
                 if (!string.IsNullOrWhiteSpace(internalAiKey)) client.DefaultRequestHeaders.Add("X-Internal-Api-Key", internalAiKey);
             });
+            builder.Services.AddAiRateLimiting(builder.Configuration);
             builder.Services.AddMediatR(cfg =>
             {
                 cfg.RegisterServicesFromAssemblyContaining<Program>();
-                cfg.RegisterServicesFromAssemblyContaining<CreateTransactionCommandHandler>();
+                cfg.RegisterServicesFromAssemblyContaining<RecalculateJourneyCommandHandler>();
                 cfg.AddOpenBehavior(typeof(PublishAssetUpdatedBehavior<,>));
             });
 
             // Register FluentValidation
-            builder.Services.AddValidatorsFromAssemblyContaining<CreateTransactionCommandValidator>();
+            builder.Services.AddValidatorsFromAssemblyContaining<CreateAccountCommandValidator>();
             builder.Services.AddValidatorsFromAssemblyContaining<CreateCategoryRuleCommandValidator>();
             builder.Services.AddValidatorsFromAssembly(typeof(Program).Assembly);
             builder.Services.AddFluentValidationAutoValidation();
@@ -309,6 +309,7 @@ namespace PersonalFinance.Api
             app.UseApiExceptionHandler();  
 
             app.UseAuthentication();
+            app.UseRateLimiter();  // PF-157: after authentication so the limiter sees the verified user
             app.Use(async (context, next) =>
             {
                 // Fail closed: only owner-scoped modules are served.

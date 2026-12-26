@@ -81,8 +81,7 @@ export default function LoginPage() {
 
         <section className="flex items-center justify-center p-4 sm:p-10">
           <div className="w-full max-w-sm p-2 sm:p-4">
-            <BrandMark />
-            <h1 className="mt-8 font-title text-3xl text-foreground">Sign in</h1>
+            <h1 className="font-title text-3xl text-foreground">Sign in</h1>
             <p className="mt-2 text-sm text-muted-foreground">Welcome back. Access your private Cashflow workspace.</p>
             <form onSubmit={submit} className="mt-8 space-y-5">
               <div className="space-y-2">

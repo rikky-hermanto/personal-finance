@@ -2,6 +2,7 @@
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from starlette.responses import JSONResponse
 
 from app.config import settings
 from app.main import app
@@ -74,3 +75,20 @@ async def test_mcp_enabled_without_configured_key_stays_closed(monkeypatch):
     monkeypatch.setattr(settings, "internal_api_key", "")
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         assert (await client.get("/mcp/", headers={"X-Internal-Api-Key": ""})).status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_mcp_enabled_with_internal_key_reaches_the_sub_app(monkeypatch):
+    """The gate must open for the right key; without this, a gate that refuses everyone would pass."""
+    async def reached(scope, receive, send):
+        await JSONResponse({"reached": scope["path"]})(scope, receive, send)
+
+    mount = next(route for route in app.router.routes if getattr(route, "path", None) == "/mcp")
+    # The real sub-app answers with an endless SSE stream, so a stand-in shows that the request got through.
+    monkeypatch.setattr(mount, "app", reached)
+    monkeypatch.setattr(settings, "mcp_enabled", True)
+    monkeypatch.setattr(settings, "internal_api_key", "test-internal-key")
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        for path in ("/mcp/", "/mcp/messages/"):
+            response = await client.get(path, headers={"X-Internal-Api-Key": "test-internal-key"})
+            assert (response.status_code, response.json()) == (200, {"reached": path})

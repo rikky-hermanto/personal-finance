@@ -4,7 +4,8 @@
 > **Status:** To Do
 > **Started:** —
 > **Planned from branch:** main
-> **Depends on:** PF-AI009 merged (never expose an unguarded `/ask` publicly with a paid LLM key)
+> **Depends on:** PF-AI009, merged 2026-10-21 (never expose an unguarded `/ask` publicly with a paid LLM key)
+> **Overlap to settle:** [PF-156](../../in-progress/PF-156-deploy-bundle-a-auto-deploy-todo.md) deploys the same service to Cloud Run, and PF-157 already added per-user rate limits. Re-scope this plan before starting it.
 > **Pivot goal:** "Actually ship" is the final hiring criterion — a model on localhost is a notebook with extra steps. This chapter puts the AI service on a public URL behind real cost controls, adds the CD half that CI has always been missing, and ships a response cache that attacks the exact quota wall (Gemini 20 req/day) that has blocked three chapters' evals. The deliverable: a live URL, a deploy pipeline, and a one-page cost story.
 
 # 📑 Table of Contents

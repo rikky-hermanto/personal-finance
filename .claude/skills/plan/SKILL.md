@@ -1,6 +1,6 @@
 ---
 name: plan
-description: Full end-to-end planning skill — takes a raw use case (problem, bug, feature, refactor), reads codebase context, generates competing solution approaches, scores them, picks a winner, and produces a comprehensive implementation plan ready for execution
+description: Full end-to-end planning skill — takes a raw use case (problem, bug, feature, refactor), reads codebase context, compares approaches when there is a real choice, and produces a comprehensive implementation plan ready for execution
 ---
 
 # Plan — Use Case to Implementation Plan
@@ -32,7 +32,7 @@ If no argument given, ask what to plan.
 
 Always read these before anything else (parallel reads):
 - `CLAUDE.md` — current phase, what's working, what's not built yet, known tech debt
-- `.claude/memory/MEMORY.md` — active tasks, project state, known gotchas
+- `plans/BOARD.md` — active tasks and related tickets
 - `.claude/rules/governance.md` — the 33 rules that constrain implementation choices
 
 Then, based on the domain the use case touches, also read:
@@ -68,9 +68,11 @@ Priority signal: Must-fix | High | Normal | Low | Nice-to-have
 
 ---
 
-### Step 3 — Generate 2–3 solution approaches
+### Step 3 — Compare approaches when there is a real choice
 
-For each approach, write:
+If one approach is clearly right (most bug fixes, config changes and work that follows an existing pattern), say so in one or two sentences, name the reason, and go to Step 6. Don't invent alternatives to fill a table.
+
+When there is a real choice, describe 2–3 approaches. For each approach, write:
 - **Name** (2–4 words, e.g. "Cached query layer", "Frontend-only filter", "Dedicated aggregate command")
 - **Core idea** (1–2 sentences: the fundamental mechanism)
 - **What changes** (bullet list: files/layers/services affected)
@@ -86,7 +88,7 @@ Reject candidate approaches that differ only in parameter values or naming — t
 
 ---
 
-### Step 4 — Score all approaches
+### Step 4 — Score all approaches (only if Step 3 compared any)
 
 Choose the scoring grid based on use case type:
 
@@ -133,7 +135,7 @@ Output format — repeat for each approach:
 
 ---
 
-### Step 5 — Verdict
+### Step 5 — Verdict (only if Step 3 compared any)
 
 ```
 ## Verdict: [Feature / Bug / Refactor Name]
@@ -156,7 +158,7 @@ Write the plan following [ai/build/templates/plan-template.md](../../../ai/build
 **Step-writing rules (apply to every TODO step — read before writing the TODO section):**
 - Every step must be independently committable (a junior dev can do step 3 without having read step 4)
 - No step should represent more than half a day's work — split if necessary
-- Steps that are "run this command" get a bash block; steps that are "create this file" get the full file content in a code block
+- Commands get a bash block. Give exact code only for risky steps, where a wrong guess is silent or hard to undo (money, auth, RLS, migrations, cross-service contracts, permission rules). For other steps describe the change, the file and the pattern to follow, and let the executor write it
 - `> **Why:**` is mandatory on every step — this is the learning scaffold, not just a checklist
 - Steps start unchecked `[ ]`; only mark `[x]` for steps already done before plan was written
 
@@ -203,11 +205,7 @@ Write the plan following [ai/build/templates/plan-template.md](../../../ai/build
 ---
 
 ### [ ] STEP 2 — [Step name]
-[Brief instruction describing what to create or change]
-
-```[lang]
-[exact code or config to write]
-```
+[What to create or change, in which file, and which existing pattern to follow. Add exact code only if the step is risky.]
 
 > **Why:** [Rationale — hidden constraint, pattern to follow, or non-obvious ordering reason.]
 
@@ -239,18 +237,18 @@ Before you start: [precondition, or omit this line].
 
 **Execution Notes rules (mandatory — every plan ends with this section):**
 - **Prompt:** always its own fenced code block containing only the command, so it can be copied with one click. Never put commentary, bullets or the model line inside the block. Phased plans get one subsection per phase (`### Phase 1 — {name}`, with its own model line, precondition and code block, ending `... phase 1`). Never paste the plan into the prompt.
-- **Model / effort:** pick the cheapest pair that is safe for the plan's riskiest step, using this guide:
+- **Model / effort:** name the model family without a version, so plans don't go stale. Pick the cheapest pair that is safe for the plan's riskiest step, using this guide:
 
 | Plan profile | Model | Effort |
 |--------------|-------|--------|
-| Docs, renames, config, mechanical edits, single-file fixes | Haiku 5.5 | low |
-| Standard feature or bug fix with exact code in the steps, single layer, tests included | Sonnet 5.5 | medium |
-| Multi-layer feature (.NET + React or Python), refactor across files, new endpoint with tests | Sonnet 5.5 | high |
-| Marked `Sensitive` (schema, RLS/auth, money, security, cross-service contract), or any step where a wrong guess is silent | Opus 5.5 | high |
-| Open-ended investigation or a plan whose steps say "decide" rather than "do" | Opus 5.5 | xhigh |
+| Docs, renames, config, mechanical edits, single-file fixes | Haiku | low |
+| Standard feature or bug fix, single layer, tests included | Sonnet | medium |
+| Multi-layer feature (.NET + React or Python), refactor across files, new endpoint with tests | Sonnet | high |
+| Marked `Sensitive` (schema, RLS/auth, money, security, cross-service contract), or any step where a wrong guess is silent | Opus | high |
+| Open-ended investigation or a plan whose steps say "decide" rather than "do" | Opus | xhigh |
 
 - A phased plan may use different pairs per phase. State each.
-- If the plan's header says `Sensitive:`, never recommend below Opus 5.5 / high for the sensitive steps.
+- If the plan's header says `Sensitive:`, never recommend below Opus / high for the sensitive steps.
 - Do not recommend `max` unless the user asked for maximum rigor.
 
 ---

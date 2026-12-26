@@ -341,19 +341,19 @@ const CategoryManager = () => {
                     <td className="px-5 py-3 whitespace-nowrap">
                       {isEditing ? (
                         <div className="flex items-center gap-2">
-                          <button onClick={() => handleSaveRule(editingRule)} className="text-success hover:text-foreground transition-colors">
+                          <button aria-label="Save rule" onClick={() => handleSaveRule(editingRule)} className="text-success hover:text-foreground transition-colors">
                             <Save className="w-3.5 h-3.5" strokeWidth={1.5} />
                           </button>
-                          <button onClick={() => setEditingRule(null)} className="text-muted-foreground hover:text-foreground transition-colors">
+                          <button aria-label="Cancel editing" onClick={() => setEditingRule(null)} className="text-muted-foreground hover:text-foreground transition-colors">
                             <X className="w-3.5 h-3.5" strokeWidth={1.5} />
                           </button>
                         </div>
                       ) : (
                         <div className="flex items-center gap-2">
-                          <button onClick={() => setEditingRule(rule)} className="text-muted-foreground hover:text-foreground transition-colors">
+                          <button aria-label={`Edit rule ${rule.keyword}`} onClick={() => setEditingRule(rule)} className="text-muted-foreground hover:text-foreground transition-colors">
                             <Edit2 className="w-3.5 h-3.5" strokeWidth={1.5} />
                           </button>
-                          <button onClick={() => handleDeleteRule(rule.id)} className="text-muted-foreground hover:text-destructive transition-colors">
+                          <button aria-label={`Delete rule ${rule.keyword}`} onClick={() => handleDeleteRule(rule.id)} className="text-muted-foreground hover:text-destructive transition-colors">
                             <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
                           </button>
                         </div>
@@ -398,10 +398,10 @@ const CategoryManager = () => {
                   </td>
                   <td className="px-5 py-3">
                     <div className="flex items-center gap-2">
-                      <button onClick={() => handleAddRule()} className="text-success hover:text-foreground transition-colors">
+                      <button aria-label="Save new rule" onClick={() => handleAddRule()} className="text-success hover:text-foreground transition-colors">
                         <Save className="w-3.5 h-3.5" strokeWidth={1.5} />
                       </button>
-                      <button onClick={() => { setIsAddingNew(false); setNewRule({ keyword: '', category: '', type: 'expense' }); }} className="text-muted-foreground hover:text-foreground transition-colors">
+                      <button aria-label="Cancel new rule" onClick={() => { setIsAddingNew(false); setNewRule({ keyword: '', category: '', type: 'expense' }); }} className="text-muted-foreground hover:text-foreground transition-colors">
                         <X className="w-3.5 h-3.5" strokeWidth={1.5} />
                       </button>
                     </div>

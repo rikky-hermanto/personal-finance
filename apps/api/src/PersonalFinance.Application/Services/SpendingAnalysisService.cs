@@ -1,5 +1,6 @@
 using PersonalFinance.Application.Constants;
 using PersonalFinance.Application.Dtos;
+using PersonalFinance.Application.Services;
 using PersonalFinance.Domain.Entities;
 using Microsoft.Extensions.Logging;
 using System.Text.RegularExpressions;
@@ -41,17 +42,24 @@ public class SpendingAnalysisService : ISpendingAnalysisService
             .DefaultIfEmpty(0m)
             .Average();
 
-        // Already spent: all expenses in current month
+        // Already spent: this month's spending. Money moved to saving or investing is not spending
+        // (scoring-rubric.md "Spending vs saving"); it is accounted for once, in the savings goal.
         var alreadySpent = currentMonthTxs
-            .Where(t => t.Type.Equals("Expense", StringComparison.OrdinalIgnoreCase))
+            .Where(IsSpending)
             .Sum(t => t.AmountIdr);
 
-        // Committed bills: recurring expenses not yet charged this month
+        // Committed bills: recurring spending not yet charged this month. A recurring investment
+        // debit is a savings goal, not a bill.
         var committedBills = DetectCommittedBills(trailingTxs, currentMonthTxs, trailingMonths);
 
-        // Median (not mean) monthly outflow to Investing-section categories — what the user actually
-        // sets aside for the future. Replaces the old hardcoded 0, which assumed nobody saves.
-        var savingsGoal = DetectSavingsGoal(trailingTxs, trailingMonths);
+        // Median (not mean) monthly outflow to Investing-section categories — what the user usually
+        // sets aside. If this month's investing already exceeds that, set aside the larger actual
+        // amount instead. Either way it is subtracted once: it never also counts as spent.
+        var usualSavings = DetectSavingsGoal(trailingTxs, trailingMonths);
+        var investedThisMonth = currentMonthTxs
+            .Where(t => t.Type.Equals("Expense", StringComparison.OrdinalIgnoreCase) && IsInvesting(t))
+            .Sum(t => t.AmountIdr);
+        var savingsGoal = Math.Max(usualSavings, investedThisMonth);
 
         var daysRemaining = DateTime.DaysInMonth(today.Year, today.Month) - today.Day + 1;
         var numerator = incomeBaseline - committedBills - savingsGoal - alreadySpent;
@@ -82,62 +90,22 @@ public class SpendingAnalysisService : ISpendingAnalysisService
 
         var transactions = await FetchTransactionsAsync(fetchStart, today, accountId);
 
-        var expenses = transactions
-            .Where(t => t.Type.Equals("Expense", StringComparison.OrdinalIgnoreCase))
-            .ToList();
-
-        var currentMonthExpenses = expenses.Where(t => t.Date >= currentMonthStart).ToList();
-        var trailingExpenses = expenses.Where(t => t.Date < currentMonthStart).ToList();
-
-        var trailingMonths = Enumerable.Range(1, 3).Select(i => currentMonthStart.AddMonths(-i)).ToList();
-        var trailingByMonth = trailingMonths
-            .Select(m => trailingExpenses
-                .Where(t => t.Date.Year == m.Year && t.Date.Month == m.Month)
-                .ToList())
-            .ToList();
-
-        var currentMonthTotal = currentMonthExpenses.Sum(t => t.AmountIdr);
-        var trailingAvgTotal = trailingByMonth.Select(g => g.Sum(t => t.AmountIdr)).DefaultIfEmpty(0m).Average();
-
-        var allCategories = expenses.Select(t => t.Category).Distinct();
-
-        var drivers = allCategories
-            .Select(cat =>
-            {
-                var currentSpend = currentMonthExpenses.Where(t => t.Category == cat).Sum(t => t.AmountIdr);
-                var monthlySpends = trailingByMonth
-                    .Select(g => g.Where(t => t.Category == cat).Sum(t => t.AmountIdr))
-                    .ToList();
-                var trailingAvg = monthlySpends.DefaultIfEmpty(0m).Average();
-                var delta = currentSpend - trailingAvg;
-                var monthsWithSpend = monthlySpends.Count(s => s > 0);
-                return new VarianceDriverDto(
-                    cat,
-                    Math.Round(currentSpend, 0),
-                    Math.Round(trailingAvg, 0),
-                    Math.Round(delta, 0),
-                    monthsWithSpend <= 1);
-            })
-            .Where(d => Math.Abs(d.Delta) > 0)
-            .OrderByDescending(d => Math.Abs(d.Delta))
-            .ToList();
-
-        var delta = currentMonthTotal - trailingAvgTotal;
-        var deltaPct = trailingAvgTotal != 0 ? delta / trailingAvgTotal * 100m : 0m;
+        // Investment purchases are not spending, so they are never variance drivers.
+        var result = VarianceCalculator.Compute(transactions.Where(IsSpending).ToList(), today);
 
         _logger.LogInformation(
-            "Variance: current={Current} trailingAvg={TrailingAvg} delta={Delta} ({DeltaPct}%)",
-            currentMonthTotal, trailingAvgTotal, delta, deltaPct);
+            "Variance: current={Current} usualToDate={UsualToDate} delta={Delta} ({DeltaPct}%) through day {Day}",
+            result.CurrentMonthTotal, result.UsualToDateTotal, result.Delta, result.DeltaPct, result.ComparedThroughDay);
 
-        return new VarianceExplainerDto(
-            Math.Round(currentMonthTotal, 0),
-            Math.Round(trailingAvgTotal, 0),
-            Math.Round(delta, 0),
-            Math.Round(deltaPct, 1),
-            drivers);
+        return result;
     }
 
-    private async Task<List<Transaction>> FetchTransactionsAsync(DateTime start, DateTime end, Guid? accountId)
+    /// <summary>
+    /// Every row from the first day through the whole last day. Stored dates are the statement's own
+    /// clock time marked UTC (see StatementDate), so both bounds are UTC midnights and the upper one is
+    /// the day after. A local midnight would drop today's rows on a host ahead of UTC.
+    /// </summary>
+    private async Task<List<Transaction>> FetchTransactionsAsync(DateTime firstDay, DateTime lastDay, Guid? accountId)
     {
         var all = new List<Transaction>();
         int pageSize = 1000;
@@ -148,8 +116,8 @@ public class SpendingAnalysisService : ISpendingAnalysisService
         {
             var query = _supabase.From<Transaction>()
                 .Filter("user_id", Operator.Equals, _caller.UserId.ToString())
-                .Filter("date", Operator.GreaterThanOrEqual, start)
-                .Filter("date", Operator.LessThanOrEqual, end)
+                .Filter("date", Operator.GreaterThanOrEqual, DateTime.SpecifyKind(firstDay, DateTimeKind.Utc))
+                .Filter("date", Operator.LessThan, DateTime.SpecifyKind(lastDay.AddDays(1), DateTimeKind.Utc))
                 .Order("date", Ordering.Descending)
                 .Range(offset, offset + pageSize - 1);
 
@@ -157,6 +125,7 @@ public class SpendingAnalysisService : ISpendingAnalysisService
                 query = query.Filter("account_id", Operator.Equals, accountId.Value.ToString());
 
             var result = await query.Get();
+            foreach (var t in result.Models) t.Date = StatementDate.FromSdk(t.Date);
             all.AddRange(result.Models);
 
             if (result.Models.Count < pageSize) hasMore = false;
@@ -172,11 +141,11 @@ public class SpendingAnalysisService : ISpendingAnalysisService
         List<DateTime> trailingMonths)
     {
         var trailingExpenses = trailingTxs
-            .Where(t => t.Type.Equals("Expense", StringComparison.OrdinalIgnoreCase))
+            .Where(IsSpending)
             .ToList();
 
         var currentNormalizedKeys = currentMonthTxs
-            .Where(t => t.Type.Equals("Expense", StringComparison.OrdinalIgnoreCase))
+            .Where(IsSpending)
             .Select(t => NormalizeDescription(t.Description))
             .ToHashSet();
 
@@ -196,18 +165,24 @@ public class SpendingAnalysisService : ISpendingAnalysisService
         return Regex.Replace(noSpecial, @"\s+", " ").Trim();
     }
 
+    private static readonly HashSet<string> InvestingCategories = CashflowSectionMapping.CategoryToSection
+        .Where(kv => kv.Value == CashflowSection.Investing)
+        .Select(kv => kv.Key)
+        .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    private static bool IsInvesting(Transaction t) => InvestingCategories.Contains(t.Category ?? string.Empty);
+
+    /// <summary>Expense rows outside the Investing section (scoring-rubric.md "Spending vs saving").</summary>
+    private static bool IsSpending(Transaction t) =>
+        t.Type.Equals("Expense", StringComparison.OrdinalIgnoreCase) && !IsInvesting(t);
+
     private static decimal DetectSavingsGoal(List<Transaction> trailingTxs, List<DateTime> trailingMonths)
     {
-        var investingCategories = CashflowSectionMapping.CategoryToSection
-            .Where(kv => kv.Value == CashflowSection.Investing)
-            .Select(kv => kv.Key)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
         var monthlyTotals = trailingMonths
             .Select(m => trailingTxs
                 .Where(t => t.Date.Year == m.Year && t.Date.Month == m.Month)
                 .Where(t => t.Type.Equals("Expense", StringComparison.OrdinalIgnoreCase))
-                .Where(t => investingCategories.Contains(t.Category))
+                .Where(IsInvesting)
                 .Sum(t => t.AmountIdr))
             .ToList();
 

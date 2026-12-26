@@ -1,7 +1,7 @@
 # PF-AI006-PART2 — Sentence-Window Retrieval + Auto-Merging (Deferred)
 
 > **Learning Phase:** Phase 2 · lanjutan Chapter 6 (deferred)
-> **Status:** Deferred — dieksekusi setelah PF-AI006 (Hybrid Search) selesai DAN ada keputusan sadar bahwa statement-level Q&A memang mau dibangun
+> **Status:** Cancelled (2026-10-24): only transactions are needed, not narrative text from statement PDFs
 > **Split dari:** [PF-AI006-advanced-rag-patterns-todo.md](../../done/learning/PF-AI006-advanced-rag-patterns-todo.md) (2026-07-23)
 > **Kenapa di-split:** Hybrid search punya ROI produksi yang jelas dan langsung (query kata-kunci eksak seperti "PLN" nyata-nyata lemah di vector search). Sentence-window + auto-merging butuh data source baru (teks naratif statement PDF), tabel baru `statement_chunks`, dan backfill dari Storage — kerja paling besar untuk usecase yang saat ini belum jadi kebutuhan produk (chat UI sekarang eksplisit dibatasi "Beta · Transaksi"). Dua teknik ini tetap bernilai sebagai learning exercise (sering ditanya di interview RAG), tapi tidak boleh menunda hybrid search.
 

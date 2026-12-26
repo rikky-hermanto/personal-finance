@@ -1,6 +1,7 @@
 """Disposable local PF-S08 Auth/PostgREST A/B smoke test. No paid services."""
 
 import json
+import shutil
 import subprocess
 import sys
 import uuid
@@ -78,6 +79,12 @@ def require(condition, message):
         raise AssertionError(message)
 
 
+def require_disposable(config):
+    # The hand-made PF-S08 harness, or the stack `node scripts/e2e-live.mjs up` keeps running.
+    projects = ("personal-finance-pf-s08-harness", "personal-finance-e2e-live")
+    require(any(f'project_id = "{name}"' in config for name in projects), "Not a disposable harness")
+
+
 def token_claim_summary(token, expected_issuer):
     header, payload, _ = token.split(".")
     def decode(part):
@@ -89,10 +96,10 @@ def token_claim_summary(token, expected_issuer):
 
 def main(harness):
     config = (harness / "supabase" / "config.toml").read_text(encoding="utf-8")
-    require('project_id = "personal-finance-pf-s08-harness"' in config, "Not the disposable harness")
+    require_disposable(config)
     require("port = 55421" in config, "Unexpected API port")
     result = subprocess.run(
-        ["rtk", "proxy", "npx", "supabase", "status", "--workdir", str(harness), "-o", "env"],
+        [shutil.which("npx"), "supabase", "status", "--workdir", str(harness), "-o", "env"],
         cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True, check=True,
     )
     values = {}
@@ -103,8 +110,7 @@ def main(harness):
     base = values["API_URL"].rstrip("/")
     require(base.endswith(":55421"), "Status points outside the disposable harness")
     anon, admin = values["ANON_KEY"], values["SERVICE_ROLE_KEY"]
-    users, accounts, browser_credentials = [], [], []
-    empty_user_id = None
+    users, accounts = [], []
     storage_object = None
     api_process = None
     startup_log = tempfile.TemporaryFile(mode="w+t", encoding="utf-8")
@@ -128,7 +134,6 @@ def main(harness):
         for _ in range(2):
             email = f"pf-s08-{uuid.uuid4().hex}@example.invalid"
             password = uuid.uuid4().hex + "Aa1!"
-            browser_credentials.append((email, password))
             status, created = request(base, "/auth/v1/admin/users", admin, admin, "POST",
                                       {"email": email, "password": password, "email_confirm": True})
             require(status in (200, 201) and created and created.get("id"), "Admin provisioning failed")
@@ -531,50 +536,27 @@ def main(harness):
         with urlopen(preflight, timeout=15) as cors_response:
             require(cors_response.headers.get("Access-Control-Allow-Origin") ==
                     "http://127.0.0.1:8088", "Browser origin was not allowed by API CORS")
-        empty_email = f"pf-s08-empty-{uuid.uuid4().hex}@example.invalid"
-        empty_password = uuid.uuid4().hex + "Aa1!"
-        status, empty_created = request(base, "/auth/v1/admin/users", admin, admin,
-                                        "POST", {"email": empty_email,
-                                                 "password": empty_password,
-                                                 "email_confirm": True})
-        require(status in (200, 201) and empty_created and empty_created.get("id"),
-                "Empty pilot user provisioning failed")
-        empty_user_id = empty_created["id"]
+        # The browser spec creates its own two users through the admin API; they stay in this
+        # disposable stack. Its account set-up part lives in e2e/live/accounts-net-worth.spec.ts.
         browser_env = os.environ.copy()
         browser_env.update({
             "VITE_SUPABASE_URL": base,
             "VITE_SUPABASE_ANON_KEY": anon,
             "VITE_API_URL": api_base,
-            "PF_S08_TEST_EMAIL_A": browser_credentials[0][0],
-            "PF_S08_TEST_PASSWORD_A": browser_credentials[0][1],
-            "PF_S08_TEST_EMAIL_B": browser_credentials[1][0],
-            "PF_S08_TEST_PASSWORD_B": browser_credentials[1][1],
-            "PF_S08_TEST_TOKEN_A": users[0][1],
-            "PF_S08_API_URL": api_base,
-            "PF_S08_TEST_EMAIL_EMPTY": empty_email,
-            "PF_S08_TEST_PASSWORD_EMPTY": empty_password,
+            "SUPABASE_SERVICE_ROLE_KEY": admin,
         })
         frontend = Path(__file__).resolve().parents[1] / "apps/frontend"
         browser_run = subprocess.run(
-            ["rtk", "proxy", "npx", "playwright", "test", "-c",
-             "playwright.pf-s08.config.ts", "e2e/auth-cashflow.spec.ts"],
-            cwd=frontend, env=browser_env, capture_output=True, text=True, timeout=300)
+            [shutil.which("npx"), "playwright", "test", "-c", "playwright.live.config.ts",
+             "--project=journeys", "--no-deps", "e2e/live/sign-in-isolation.spec.ts"],
+            cwd=frontend, env=browser_env, capture_output=True, text=True, encoding="utf-8",
+            errors="replace", timeout=300)
         if browser_run.returncode:
             output = browser_run.stdout + browser_run.stderr
-            for secret in (anon, admin, values["JWT_SECRET"],
-                           *(credential for pair in browser_credentials for credential in pair),
-                           empty_email, empty_password,
-                           *(user[1] for user in users)):
+            for secret in (anon, admin, values["JWT_SECRET"], *(user[1] for user in users)):
                 output = output.replace(secret, "[redacted]")
             raise AssertionError("Browser session smoke failed:\n" +
                                  "\n".join(output.splitlines()[-45:]))
-        status, _ = request(base,
-            f"/rest/v1/transactions?user_id=eq.{users[0][0]}&description=like.PF-S08%20Realtime*",
-            admin, admin, "DELETE")
-        require(status in (200, 204), "Browser Realtime fixture cleanup failed")
-        status, rows = request(base, "/rest/v1/transactions?select=id", anon, users[0][1])
-        require(status == 200 and len(rows) == 1,
-                "Browser Realtime fixture cleanup did not restore owner A baseline")
         shared_hash = hashlib.sha256(b"pf-s08-disposable-shared-file").hexdigest()
         for index, (user_id, token) in enumerate(users):
             row = {
@@ -729,7 +711,7 @@ def main(harness):
             export_lines = export_response.read().decode("utf-8-sig").splitlines()
             require(export_response.status == 200 and len(export_lines) == 1002,
                     f"1001-row CSV export was truncated ({len(export_lines) - 1} rows)")
-        print("PASS: A/B Auth-token API, PostgREST, GraphQL and browser/Realtime isolation; Storage denial; third-user setup; concurrent reads, CSV preview/submit parity, checked writes, rules, Buckets, import replay/reset, and 1001-row page/export")
+        print("PASS: A/B Auth-token API, PostgREST, GraphQL and browser/Realtime isolation; Storage denial; concurrent reads, CSV preview/submit parity, checked writes, rules, Buckets, import replay/reset, and 1001-row page/export")
     finally:
         if api_process is not None:
             api_process.terminate()
@@ -754,11 +736,6 @@ def main(harness):
         for user in users:
             user_id = user[0] if isinstance(user, tuple) else user
             request(base, f"/auth/v1/admin/users/{user_id}", admin, admin, "DELETE")
-        if empty_user_id is not None:
-            for table in OWNED_TABLES:
-                request(base, f"/rest/v1/{table}?user_id=eq.{empty_user_id}",
-                        admin, admin, "DELETE")
-            request(base, f"/auth/v1/admin/users/{empty_user_id}", admin, admin, "DELETE")
 
 
 if __name__ == "__main__":

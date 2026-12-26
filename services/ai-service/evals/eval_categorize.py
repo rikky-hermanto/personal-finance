@@ -19,6 +19,7 @@ import argparse
 import asyncio
 import hashlib
 import json
+import secrets
 import sys
 import time
 from datetime import datetime, timezone
@@ -33,8 +34,8 @@ from typesafe_sdk import AsyncTypeSafeClient, RetryPolicy
 from app.config import settings
 from app.models import CategorizeRequest
 from app.observability import estimate_cost_usd
-from app.providers.anthropic import AnthropicProvider
-from app.providers.gemini import GeminiProvider
+from app.providers.factory import ProviderFactory
+from app.providers.registry import vendor_names
 from app.services.categorizer import PROMPT_VERSION, Categorizer, _SYSTEM_PROMPT
 from app.services.jev_categorizer import (
     JEV_INSTRUCTIONS,
@@ -126,14 +127,7 @@ def list_cases(split: str = "all", case_filter: str | None = None) -> None:
 
 
 def _make_legacy_provider(name: str, model: str | None):
-    if name == "gemini":
-        return GeminiProvider(api_key=settings.gemini_api_key, model=model or "gemini-2.5-flash")
-    if name == "anthropic":
-        return AnthropicProvider(
-            api_key=settings.anthropic_api_key,
-            model=model or "claude-sonnet-4-6",
-        )
-    raise ValueError(name)
+    return ProviderFactory.build(settings, name, model)
 
 
 def _prompt_fingerprint(provider: str) -> tuple[str, str]:
@@ -168,7 +162,7 @@ def _legacy_cost(model: str, usage: dict[str, int] | None) -> Decimal | None:
     if not isinstance(input_tokens, int) or not isinstance(output_tokens, int):
         return None
     estimated = estimate_cost_usd(model, input_tokens, output_tokens)
-    if estimated == 0.0 and input_tokens + output_tokens > 0:
+    if estimated is None:
         return None
     return Decimal(str(estimated))
 
@@ -350,7 +344,10 @@ def _summary_dict(score: CategorizeScore) -> dict[str, Any]:
 
 def _new_run_id(provider: str, dataset_hash: str) -> str:
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-    return f"{timestamp}-{provider}-{dataset_hash[:8]}"
+    # The random suffix keeps two artifacts unique even when the clock has not ticked: the
+    # Windows clock advances every 15.6 ms, so back-to-back saves can share a timestamp and the
+    # second would overwrite the first (PF-158 STEP 18).
+    return f"{timestamp}-{provider}-{dataset_hash[:8]}-{secrets.token_hex(3)}"
 
 
 def _render_markdown(artifact: dict[str, Any]) -> str:
@@ -466,11 +463,11 @@ def _load_resume(
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser()
     parser.add_argument("--list", action="store_true", help="print cases and exit without API calls")
-    parser.add_argument("--provider", choices=["gemini", "anthropic", "jev"])
+    parser.add_argument("--provider", choices=[*vendor_names(), "jev"])
     parser.add_argument("--model", default=None)
     parser.add_argument("--compare", action="store_true", help="historical Gemini/Anthropic comparison")
     parser.add_argument("--compare-jev", action="store_true", help="configured baseline versus Jev")
-    parser.add_argument("--baseline-provider", choices=["gemini", "anthropic"], default=None)
+    parser.add_argument("--baseline-provider", choices=vendor_names(), default=None)
     parser.add_argument("--jev-threshold", type=float, default=None)
     parser.add_argument("--split", choices=["tuning", "holdout", "all"], default="holdout")
     parser.add_argument("--filter", default=None, help="run only case ids containing this substring")
@@ -508,7 +505,7 @@ async def main() -> None:
 
     if args.compare:
         requested_runs = [
-            ("gemini", "gemini-2.5-flash"),
+            ("gemini", "gemini-3.5-flash-lite"),
             ("anthropic", "claude-sonnet-4-6"),
         ]
     elif args.compare_jev:

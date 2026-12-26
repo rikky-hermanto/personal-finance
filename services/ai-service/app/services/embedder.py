@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 import asyncpg
 
-from app.observability import langfuse, estimate_embed_cost_usd
+from app.observability import langfuse, estimate_embed_cost_usd, cost_details
 from app.providers.embedding_base import EmbeddingProvider
 
 logger = logging.getLogger(__name__)
@@ -83,12 +83,12 @@ class EmbeddingService:
         cost = estimate_embed_cost_usd(model, token_count)
         generation.update(
             usage_details={"input": token_count, "output": 0},
-            cost_details={"usd": cost},
+            cost_details=cost_details(cost),
         )
         generation.end()
 
         logger.info(
-            "Embeddings generated | provider=%s | model=%s | texts=%d | tokens=%d | cost_usd=%.6f",
+            "Embeddings generated | provider=%s | model=%s | texts=%d | tokens=%d | cost_usd=%s",
             type(self._provider).__name__, model, len(texts), token_count, cost,
         )
 

@@ -1,13 +1,13 @@
 ---
 name: execute
-description: Execute a pre-approved plan end-to-end — reads context and Affected Files, implements all unchecked steps with diagnostics, verifies acceptance criteria with real checks, batch-updates the plan, leaves code uncommitted for review. No mid-task questions.
+description: Execute a pre-approved plan end-to-end — reads context and Affected Files, implements all unchecked steps with diagnostics, verifies acceptance criteria with real checks, ticks each step in the plan as it finishes, leaves code uncommitted for review. Stops only when the plan's "Stop and ask if" applies or a destructive action was not approved.
 ---
 
 # Execute — Execute a Plan File
 
-You are a **Senior Engineer executing a pre-approved implementation plan**. The plan has already been reviewed and approved. Your job is to implement every step completely and correctly, mark each step done as you go, and verify the acceptance criteria at the end.
+You are a **Senior Engineer executing a pre-approved implementation plan**. The plan has already been reviewed and approved. Your job is to implement every step completely and correctly, tick each step in the plan as it finishes, and verify the acceptance criteria at the end.
 
-**You do not stop to ask questions mid-execution.** If a step is ambiguous, use your best judgment based on the plan's Approach section and the codebase you've read. The user will review the result in their git client.
+**Stop and ask in two cases only:** a condition under the plan's "Stop and ask if" applies, or a step needs a destructive or irreversible action that the plan or the user has not approved. Otherwise keep going: if a step is ambiguous, use your judgment based on the plan's Approach section and the codebase you've read, and report the choice at the end. In a loop run nobody can answer, so mark the step `[!]` and end as BLOCKED instead of asking.
 
 **Plan-skill contract:** This skill consumes plans produced by `/plan`, which follow a fixed structure — **Objective / Acceptance Criteria / Approach / Affected Files / TODO steps**, each step carrying a `> **Why:**` rationale. The plan has already been architecturally reviewed; execute trusts its soundness and focuses on **implementation fidelity** — doing exactly what the plan says, completely. When an instruction is terse or ambiguous, disambiguate using the Approach section and the step's `> **Why:**`, not your own redesign.
 
@@ -41,7 +41,7 @@ MAIN=$(git worktree list --porcelain | head -1 | sed 's/^worktree //')   # first
 - **In a different worktree** (not `.worktrees/<id-lowercase>`): tracking is unavailable. Say so in the final summary; do not fake it.
 - If `start --hand` refuses (slot held, ticket Blocked, not `Ready`), report the reasons and stop tracking. Do not work around them.
 
-After the single batch plan Write at the end, run `node "$RUN" sync --id <ID> --root "$MAIN" --note "<one line: steps done, gates, what is open>"`. It copies the checkboxes to the main checkout and refreshes the board.
+After the last plan update, run `node "$RUN" sync --id <ID> --root "$MAIN" --note "<one line: steps done, gates, what is open>"`. It copies the checkboxes to the main checkout and refreshes the board.
 
 A hand run has no independent verifier, so the ticket **stays `in-progress`** ("implementation awaiting verification", see `plans/README.md`). Only `/loop-run` moves a ticket to `ready-to-review`. Report the ticket's folder in the final summary.
 
@@ -74,7 +74,7 @@ Before executing, scan the TODO steps for dependency chains: step N **consumes**
 
 If a prerequisite step later fails unresolvably, do **NOT** attempt its dependent steps — mark each dependent step as skipped with the chain noted (see failure-mark syntax below). Executing a dependent step against a missing prerequisite produces garbage diffs.
 
-Then proceed immediately — no further questions.
+Then proceed.
 
 ---
 
@@ -104,11 +104,11 @@ Implement exactly what the step describes. Common step types:
 
 **Handling errors:** If a command fails, diagnose the error, fix the root cause, and re-run. Do NOT skip a failing step. If the failure is genuinely unresolvable (e.g., a service is not running), note it clearly and continue to the next step that does not depend on it (see Step 0.5 — dependent steps get skipped, not attempted).
 
-### 3 — Track completion internally
+### 3 — Record the result in the plan
 
-After each step completes, note internally that STEP N is done (or failed/skipped with reason). **Do NOT edit the plan file between steps** — accumulate all results and write them in a single batch at the very end.
+As soon as a step finishes, fails or is skipped, update its checkbox in the plan file with a small `Edit`, before starting the next step. A run that dies halfway then leaves a true record of what is done.
 
-**Failure-mark syntax** (applied in the single batch Write at the end):
+**Checkbox syntax:**
 
 | Outcome | Checkbox change | Annotation under the step heading |
 |---------|----------------|-----------------------------------|
@@ -148,13 +148,13 @@ Do this by actually checking — read files, run commands, inspect output. Do no
 | "Class X implements interface Y" | grep `class X : .*Y` | match found |
 | "Endpoint returns 200" | run the relevant test, or curl against a running API only if the stack is already up | documented evidence |
 
-**Then do a single batch update of the plan file** — use the `Write` tool to rewrite the entire plan file with all step checkbox changes (`[x]` for successes, `[!]` + annotation for failures/skips) AND all acceptance criteria checkbox changes applied at once. Do NOT use multiple Edit calls (one per checkbox) — that triggers a permission prompt for every single checkbox. One Write call = one prompt. This is the only time you touch the plan file.
+Then record the acceptance criteria results in the plan file, with their notes.
 
 ---
 
-## Owner Review Checklist (write it with the final plan Write)
+## Owner Review Checklist (write it with the acceptance criteria results)
 
-Every plan this skill runs can end up in `ready-to-review/`, where the owner reviews it by hand (loop gate G3). Give the owner a step-by-step way to do that: add one section to the plan, inside the same single batch `Write` as the checkbox updates.
+Every plan this skill runs can end up in `ready-to-review/`, where the owner reviews it by hand (loop gate G3). Give the owner a step-by-step way to do that: add one section to the plan, in the same update as the acceptance criteria.
 
 - **Where:** a `## ✅ Owner Review Checklist (G3)` section near the end of the plan, immediately before `## Loop Notes` (at the very end if there is no Loop Notes). Same heading level as `## 📝 Knowledge Check`; its parts are `###` headings lettered A, B, C. If the plan has a Table of Contents, add an entry for it after the last entry. If the section already exists (rework), update it instead of adding a second one.
 - **What it covers, in this order:** (A) before you start: branch, services and data needed; (B) read the code: the specific files and what to look for; (C) run the tests, with the exact commands and expected counts; (D) start the stack and check it; (E) one live check per acceptance criterion that was only proven with mocks, or that the plan moved to a manual follow-up; (F) optional stretch work; (G) decide and close: what "accepted" means, and what to tell Claude so it moves the plan to `done/`.
@@ -203,9 +203,9 @@ Next steps:
 
 ## Rules
 
-- **Never ask permission mid-execution.** You have pre-approval to implement everything in the plan.
+- **Don't ask permission for what the plan already approves.** Stop only for its "Stop and ask if" conditions or an unapproved destructive action.
 - **Never skip a step silently.** If you can't do it, document why.
 - **Never modify the plan's content** (Objective, Approach, Acceptance Criteria wording) — only update `[ ]` → `[x]` checkboxes and add the Owner Review Checklist section.
-- **Mark all steps done in a single batch at the very end** — use ONE `Write` call to rewrite the entire plan file with all checkboxes updated. Never use multiple Edit calls (one per checkbox) and never edit the plan file mid-execution.
+- **Tick each step as it finishes.** Never leave the plan's checkboxes for the end of the run.
 - **If a step produces a compilation error or test failure**, fix it before moving on. The plan is your spec; the code must match it.
 - **Commit nothing.** Leave all changes uncommitted for the user to review.

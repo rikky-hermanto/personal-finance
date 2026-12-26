@@ -1,134 +1,156 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { getVarianceExplainer, VarianceDriver } from '@/api/spendingAnalysisApi';
+import { ChevronDown, ChevronUp } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { getAccountBalances } from '@/api/accountsApi';
+import { getBuckets } from '@/api/bucketsApi';
+import { getVarianceExplainer, type VarianceDriver, type VarianceExplainer } from '@/api/spendingAnalysisApi';
+import { CategoryTile } from '@/components/cashflow/CategoryTile';
+import { Skeleton } from '@/components/ui/skeleton';
+import { todayIso } from '@/lib/accounts';
+import { formatDayShort } from '@/lib/cashflow/dates';
+import { formatRp, formatSignedRp } from '@/lib/cashflow/money';
+import { compareWithUsual, latestTransactionDay, TRAILING_MONTHS } from '@/lib/cashflow/spendPulse';
 import { cn } from '@/lib/utils';
 
-const fmt = (n: number) =>
-  new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Math.abs(n));
-
-const fmtDelta = (n: number) => `${n >= 0 ? '+' : '−'}${fmt(n)}`;
-
-interface VarianceExplainerCardProps {
-  wallet?: string;
-}
-
 const VISIBLE_DRIVERS = 6;
+const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+const TEXT = 'mt-2 max-w-prose text-sm leading-relaxed text-muted-foreground';
 
-const VarianceExplainerCard = ({ wallet }: VarianceExplainerCardProps) => {
-  const [showAll, setShowAll] = useState(false);
+const monthName = (offset: number): string => {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth() + offset, 1).toLocaleDateString('en-US', { month: 'short' });
+};
 
-  const { data, isLoading, isError } = useQuery({
-    queryKey: ['variance-explainer', wallet],
-    queryFn: () => getVarianceExplainer(wallet),
+const VarianceExplainerCard = () => {
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ['variance-explainer'],
+    queryFn: () => getVarianceExplainer(),
     staleTime: 60_000,
   });
-
-  if (isLoading) {
-    return (
-      <div className="border border-border rounded-lg p-6 bg-card animate-pulse">
-        <div className="h-3 w-28 bg-muted rounded mb-4" />
-        <div className="h-5 w-64 bg-muted rounded mb-6" />
-        {[...Array(4)].map((_, i) => (
-          <div key={i} className="h-3 w-full bg-muted rounded mb-3" />
-        ))}
-      </div>
-    );
-  }
-
-  if (isError || !data) {
-    return (
-      <div className="border border-border rounded-lg p-6 bg-card">
-        <p className="text-xs text-muted-foreground uppercase tracking-widest font-semibold mb-1">Variance Explainer</p>
-        <p className="text-sm text-muted-foreground">Could not load data.</p>
-      </div>
-    );
-  }
-
-  const overall = data.delta >= 0;
-  const overallColor = overall ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400';
-  const drivers = showAll ? data.drivers : data.drivers.slice(0, VISIBLE_DRIVERS);
-  const hiddenCount = data.drivers.length - VISIBLE_DRIVERS;
+  // The same request as the card beside this one: only it says how many earlier months have transactions.
+  const buckets = useQuery({ queryKey: ['buckets'], queryFn: getBuckets, staleTime: 60_000 });
+  const balances = useQuery({ queryKey: ['account-balances'], queryFn: getAccountBalances, staleTime: 60_000 });
 
   return (
-    <div className="border border-border rounded-lg bg-card">
-      {/* Header */}
-      <div className="px-6 pt-5 pb-4 border-b border-border">
-        <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-3">
-          Variance vs 3-Month Average
-        </p>
-        <p className="text-sm text-foreground leading-snug">
-          You spent{' '}
-          <span className={cn('font-mono font-semibold', overallColor)}>
-            {fmtDelta(data.delta)}
-          </span>{' '}
-          vs your trailing average
-          {data.deltaPct !== 0 && (
-            <span className={cn('font-mono text-xs ml-1', overallColor)}>
-              ({data.deltaPct > 0 ? '+' : ''}{data.deltaPct.toFixed(1)}%)
-            </span>
-          )}
-          .
-        </p>
-        <div className="flex gap-4 mt-3">
-          <Stat label="This month" value={data.currentMonthTotal} />
-          <Stat label="3-mo avg" value={data.trailingAvgTotal} muted />
+    <section className="pf-card p-6" aria-label="Compared with usual">
+      <h3 className="text-sm font-normal text-muted-foreground">Compared with usual</h3>
+      {isLoading || buckets.isLoading ? (
+        <div role="status" aria-label="Loading the comparison" className="mt-3 space-y-4">
+          <Skeleton className="bg-foreground/10 h-8 w-56" />
+          <Skeleton className="bg-foreground/10 h-4 w-full max-w-md" />
+          {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="bg-foreground/10 h-10 w-full" />)}
         </div>
-      </div>
-
-      {/* Driver rows */}
-      {data.drivers.length === 0 ? (
-        <p className="px-6 py-4 text-xs text-muted-foreground">No spending variance data yet.</p>
+      ) : !data ? (
+        <div role="alert">
+          <p className={TEXT}>Could not load this comparison.</p>
+          <button type="button" onClick={() => refetch()} className={cn('mt-2 rounded-md text-sm font-medium text-foreground hover:opacity-70', FOCUS)}>Try again</button>
+        </div>
       ) : (
-        <div className="divide-y divide-border">
-          {drivers.map(d => <DriverRow key={d.category} driver={d} />)}
-        </div>
+        <>
+          <Result data={data} monthsAvailable={buckets.data?.monthsAvailable} latestDay={latestTransactionDay(balances.data ?? [])} />
+          {buckets.isError && !buckets.data && (
+            <p className="mt-4 text-xs text-muted-foreground">
+              Could not check that all three earlier months have transactions. If one is missing, your usual reads too low.
+            </p>
+          )}
+          {isError && <p role="alert" className="mt-4 text-xs text-muted-foreground">Could not refresh. These are the last figures loaded.</p>}
+        </>
       )}
+    </section>
+  );
+};
 
-      {hiddenCount > 0 && (
+interface ResultProps {
+  data: VarianceExplainer;
+  monthsAvailable?: number;
+  latestDay: string | null;
+}
+
+const Result = ({ data, monthsAvailable, latestDay }: ResultProps) => {
+  const [showAll, setShowAll] = useState(false);
+  const comparison = compareWithUsual(data, monthsAvailable);
+  if (comparison === 'no-history') return <p className={TEXT}>This needs three earlier months of transactions.</p>;
+
+  const today = `${todayIso().slice(0, 8)}${String(data.comparedThroughDay).padStart(2, '0')}`;
+  const earlierMonths = `${monthName(-TRAILING_MONTHS)}–${monthName(-1)}`;
+  // On the last day of a month the API compares with whole months.
+  const monthIsOver = data.comparedThroughDay === new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0).getDate();
+  const usual = (
+    <>{monthIsOver ? 'The whole months of ' : 'By the same day in '}<span className="whitespace-nowrap">{earlierMonths}</span> {monthIsOver ? 'were' : 'it was'} {formatRp(data.usualToDateTotal)} on average.</>
+  );
+  if (comparison === 'no-spending') {
+    return (
+      <>
+        <p className="mt-2 text-2xl font-semibold leading-tight tracking-tight text-foreground">No spending yet this month</p>
+        <p className={TEXT}>There is nothing to compare until this month has transactions. {usual}</p>
+      </>
+    );
+  }
+
+  // The API also returns categories with no difference, for their monthly average.
+  const changed = data.drivers.filter((driver) => driver.delta !== 0);
+  const drivers = showAll ? changed : changed.slice(0, VISIBLE_DRIVERS);
+
+  return (
+    <>
+      {comparison === 'same' ? (
+        <p className="mt-2 text-2xl font-semibold leading-tight tracking-tight text-foreground">Same as usual</p>
+      ) : (
+        <p className={cn('mt-2 text-2xl font-semibold leading-tight tracking-tight', comparison === 'more' ? 'text-expense' : 'text-income')}>
+          <span className="font-data">{formatRp(Math.abs(data.delta))}</span> {comparison}
+        </p>
+      )}
+      <p className={TEXT}>
+        {formatRp(data.currentMonthTotal)} spent by {formatDayShort(today)}. {usual} Loan and card payments count as spending here.
+      </p>
+      {comparison === 'less' && latestDay && latestDay < today && (
+        <p className={TEXT}>Your latest transaction is from {formatDayShort(latestDay)}, so spending after that is not counted yet.</p>
+      )}
+      {changed.length === 0 ? (
+        <p className="mt-6 text-sm text-muted-foreground">Every category is the same as usual.</p>
+      ) : (
+        <ul className="-mx-2 mt-6 flex flex-col gap-1">
+          {drivers.map((driver) => <DriverRow key={driver.category} driver={driver} />)}
+        </ul>
+      )}
+      {changed.length > VISIBLE_DRIVERS && (
         <button
-          onClick={() => setShowAll(v => !v)}
-          className="w-full px-6 py-3 text-xs text-muted-foreground hover:text-foreground hover:bg-accent/40 transition-colors border-t border-border"
+          type="button"
+          onClick={() => setShowAll((value) => !value)}
+          aria-expanded={showAll}
+          className={cn('mt-4 inline-flex items-center gap-1 rounded-md text-sm font-medium text-foreground hover:opacity-70', FOCUS)}
         >
-          {showAll ? 'Show less' : `Show ${hiddenCount} more`}
+          {showAll ? 'Show fewer' : `Show all ${changed.length}`}
+          {showAll ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
         </button>
       )}
-    </div>
+    </>
   );
 };
 
-const Stat = ({ label, value, muted }: { label: string; value: number; muted?: boolean }) => (
-  <div>
-    <p className="text-[10px] text-muted-foreground uppercase tracking-wide">{label}</p>
-    <p className={cn('font-mono text-sm font-medium tabular-nums', muted ? 'text-muted-foreground' : 'text-foreground')}>
-      {fmt(value)}
-    </p>
-  </div>
-);
-
-const DriverRow = ({ driver }: { driver: VarianceDriver }) => {
-  const isOver = driver.delta > 0;
-  const deltaColor = isOver ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400';
-
-  return (
-    <div className="flex items-center gap-3 px-6 py-3">
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-foreground font-medium truncate">{driver.category}</span>
-          {driver.isOneOff && (
-            <span className="shrink-0 inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-semibold uppercase tracking-wide bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
-              one-off
-            </span>
-          )}
-        </div>
-        <p className="text-[10px] text-muted-foreground font-mono mt-0.5">
-          {fmt(driver.currentMonthSpend)} vs {fmt(driver.trailingAvg)} avg
-        </p>
-      </div>
-      <span className={cn('font-mono text-xs font-semibold tabular-nums shrink-0', deltaColor)}>
-        {fmtDelta(driver.delta)}
+const DriverRow = ({ driver }: { driver: VarianceDriver }) => (
+  <li>
+    <Link
+      to={`/cashflow/transactions?category=${encodeURIComponent(driver.category)}`}
+      aria-label={`${driver.category}, ${formatSignedRp(driver.delta)} against usual. Open transactions`}
+      className={cn('flex w-full items-center gap-3 rounded-lg p-2 hover:bg-foreground/5', FOCUS)}
+    >
+      <CategoryTile category={driver.category} />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm text-foreground">{driver.category}</span>
+        <span className="mt-1 block text-xs text-muted-foreground">
+          {formatRp(driver.currentMonthSpend)}, usually {formatRp(driver.usualToDate)}
+        </span>
+        {driver.isOneOff && driver.currentMonthSpend > 0 && (
+          <span className="mt-1 block text-xs text-muted-foreground">Looks like a one-off</span>
+        )}
       </span>
-    </div>
-  );
-};
+      <span className={cn('whitespace-nowrap font-data text-sm font-medium', driver.delta > 0 ? 'text-expense' : 'text-income')}>
+        {formatSignedRp(driver.delta)}
+      </span>
+    </Link>
+  </li>
+);
 
 export default VarianceExplainerCard;

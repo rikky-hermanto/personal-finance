@@ -23,13 +23,19 @@ jobs:
       run:
         working-directory: apps/api
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
       - run: dotnet restore PersonalFinance.slnx
       - run: dotnet build PersonalFinance.slnx --no-restore
-      - run: dotnet test PersonalFinance.slnx --no-build --verbosity normal
+      - run: dotnet test PersonalFinance.slnx --no-build --verbosity normal --collect:"XPlat Code Coverage" --results-directory TestResults/coverage
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-dotnet
+          path: apps/api/TestResults/coverage
+          if-no-files-found: ignore
 
   frontend:
     name: frontend (lint + tsc + vitest + build)
@@ -39,8 +45,8 @@ jobs:
       run:
         working-directory: apps/frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
           cache: npm
@@ -49,13 +55,56 @@ jobs:
       - run: npm run lint
       - run: npx --no-install tsc --noEmit -p tsconfig.app.json
       - run: npx --no-install tsc --noEmit -p tsconfig.node.json
-      - run: npm run test:desk
-      - run: npm run test:macro
-      - run: npm run test:journey
-      - run: npm run test:accounts
-      - run: npm run test:networth
-      - run: npm run test:goals
+      # Runs every src/lib suite once (the per-area test:* scripts remain for local use) with coverage.
+      - run: npm run test:coverage
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-frontend
+          path: apps/frontend/coverage/coverage-final.json
+          if-no-files-found: ignore
       - run: npm run build
+
+  # The real UI in Chromium against a fake API (e2e/mocked). Needs no backend, database or secrets.
+  # Full-stack specs run separately in e2e-live.yml.
+  e2e-mocked:
+    name: e2e (mocked, Chromium)
+    # Playwright supports Ubuntu 26.04 (ubuntu-latest) since 1.61. Still pinned: not tried here yet.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: apps/frontend/package-lock.json
+      - run: npm ci
+      - run: npx --no-install tsc --noEmit -p tsconfig.e2e.json
+      - id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: browser-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - if: steps.browser-cache.outputs.cache-hit != 'true'
+        run: npx --no-install playwright install --only-shell chromium
+      # System libraries are not in the cache, so they are installed on every run.
+      - run: npx --no-install playwright install-deps chromium
+      - run: npm run e2e:mocked
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-mocked-report
+          path: |
+            apps/frontend/playwright-report
+            apps/frontend/test-results
+          retention-days: 7
+          if-no-files-found: ignore
 
   ai-service:
     name: ai-service (pytest)
@@ -65,23 +114,60 @@ jobs:
       run:
         working-directory: services/ai-service
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: services/ai-service/pyproject.toml
-      - run: pip install -e ".[dev]"
-      - run: python -m pytest -q
+          cache-dependency-path: services/ai-service/requirements.txt
+      # PF-157: test against the versions that ship. The lock first, then the dev extras on top.
+      # --no-deps and uv keep orjson out; plain pip would bring it back (see pyproject.toml).
+      - run: pip install --no-deps --require-hashes -r requirements.txt
+      - run: pip install uv && uv pip install --system -e ".[dev]"
+      - run: python -m pytest -q --cov --cov-report=term --cov-report=json:coverage.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-python
+          path: services/ai-service/coverage.json
+          if-no-files-found: ignore
+
+  # Combines the three coverage files into the same report `npm run coverage` writes locally and
+  # shows it on the run's summary page. Informational only: there is no coverage threshold.
+  coverage:
+    name: coverage report
+    needs: [api, frontend, ai-service]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+      - uses: actions/download-artifact@v4
+        with:
+          name: coverage-dotnet
+          path: apps/api/TestResults/coverage
+      - uses: actions/download-artifact@v4
+        with:
+          name: coverage-frontend
+          path: apps/frontend/coverage
+      - uses: actions/download-artifact@v4
+        with:
+          name: coverage-python
+          path: services/ai-service
+      - run: node scripts/coverage-report.mjs --no-run
+      - run: cat docs/records/coverage/README.md >> "$GITHUB_STEP_SUMMARY"
 
   secrets:
     name: secrets (gitleaks)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v2
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -24,22 +24,50 @@
       "Bash(git reset --hard *)",
       "Bash(git clean -f*)",
       "Bash(docker system prune*)",
-      "Bash(docker volume rm *)",
-      "Bash(dotnet ef database drop*)"
+      "Bash(docker volume rm *)"
+    ],
+    "ask": [
+      "Bash(supabase db push *)",
+      "Bash(npx supabase db push *)",
+      "Bash(supabase db reset *)",
+      "Bash(npx supabase db reset *)",
+      "Bash(docker compose down *-v*)",
+      "Bash(git push *--force*)",
+      "Bash(git push * -f*)",
+      "PowerShell(supabase db push *)",
+      "PowerShell(npx supabase db push *)",
+      "PowerShell(supabase db reset *)",
+      "PowerShell(npx supabase db reset *)",
+      "PowerShell(docker compose down *-v*)",
+      "PowerShell(git push *--force*)",
+      "PowerShell(git push * -f*)",
+      "PowerShell(Remove-Item *-Recurse*)",
+      "Bash(npx * supabase db push*)",
+      "Bash(npx * supabase db reset*)",
+      "Bash(docker compose * down *-v*)",
+      "Bash(docker volume prune*)",
+      "PowerShell(npx * supabase db push*)",
+      "PowerShell(npx * supabase db reset*)",
+      "PowerShell(docker compose * down *-v*)",
+      "PowerShell(docker volume prune*)",
+      "PowerShell(docker volume rm *)"
     ],
     "additionalDirectories": [
       "c:\\workspaces\\personal-finance\\plans",
       "c:\\workspaces\\personal-finance\\.claude\\skills"
     ]
   },
-  "model": "opusplan",
+  "model": "opus",
+  "effortLevel": "medium",
   "includeCoAuthoredBy": false,
   "enabledPlugins": {
-    "superpowers@claude-plugins-official": false
+    "superpowers@claude-plugins-official": false,
+    "code-review@claude-plugins-official": false
   },
   "hooks": {
     "PostToolUse": [
       {
+        "matcher": "Edit|Write",
         "hooks": [
           {
             "type": "command",

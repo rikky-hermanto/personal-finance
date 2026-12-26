@@ -1,17 +1,17 @@
 # Backend Architecture
 
-> **Code reviewed:** 2026-10-08. Reference for the current .NET implementation.
+> **Code reviewed:** 2026-12-24. Reference for the current .NET implementation.
 
 ## Composition and layers
 
 `apps/api/PersonalFinance.slnx` contains Api, Application, Domain and Infrastructure plus xUnit/Moq tests. Projects target net10.0. Persistence/DbContext/EF migrations have been removed.
 
 - **Api:** controller routes, dependency injection, CORS, exception middleware, OpenAPI and health endpoints.
-- **Application:** MediatR commands/handlers, validators, DTOs, service interfaces and Supabase-backed orchestration. Financial Buckets and Desk engines are pure calculation modules.
+- **Application:** feature slices (`Features/`, today only Liabilities), older MediatR commands/handlers, validators, DTOs, service interfaces and Supabase-backed orchestration. Financial Buckets and Desk engines are pure calculation modules.
 - **Domain:** PostgREST-mapped entities and events. This layer carries SDK mapping annotations; do not describe it as wholly independent of persistence packages.
 - **Infrastructure:** bank signatures/parsers, typed FastAPI HTTP clients, Supabase Storage, FX/valuation/net-worth services.
 
-`Program.cs` registers parsers/signatures, services, typed HTTP clients, MediatR and FluentValidation. Most mutations use handlers; reads and some mutations use services. TransactionsController still contains submission/account-resolution logic and direct Supabase queries. This is the actual topology, not a claim that every controller is thin or every data access goes through a repository abstraction.
+`Program.cs` registers parsers/signatures, services, typed HTTP clients, MediatR and FluentValidation. Most mutations use handlers; reads and some mutations use services. Four controllers (Accounts, Assets, Investments, Transactions) still inject `Supabase.Client`; `ControllerDependencyTests` stops a fifth. TransactionsController still contains account-resolution logic. This is the actual topology, not a claim that every controller is thin or every data access goes through a repository abstraction.
 
 ## Feature owners
 
@@ -20,7 +20,9 @@
 | Transactions | TransactionsController, StatementImportService, TransactionService, DashboardService |
 | Categorization | CategoryRuleService, CategoryPresetService, TransactionPipelineService, CategorizePreviewCommand |
 | Spending/Buckets | SpendingAnalysisService, BucketsService, BucketCalculator |
-| Assets | Account/Asset/Holding/Valuation/Liability commands; NetWorthService, ValuationService, JisdorFxRateService |
+| Assets | Account/Asset/Holding/Valuation commands; the Liabilities slice; NetWorthService, ValuationService, JisdorFxRateService |
+| Goals (Big Purchases) | GoalsController, GoalService, GoalMath, FoundationCheckService |
+| AI chat | ChatController, AiChatClient (forwards to the AI service with the internal key and a signed 60-second owner token) |
 | Investment | Investment setup/holdings/review commands, PortfolioReviewClient, stored snapshots |
 | Journey/Insights | JourneyScoringService, QuestEngine, QuestBoardService, InsightService |
 | Trading Desk | DeskService, DeskMandateService, DeskCalculator, mandate/recon/sleeve operations |
@@ -30,7 +32,7 @@
 
 Registered signatures cover BCA CSV, standard CSV, NeoBank PDF and Superbank PDF. Parser keys dispatch BCA, NeoBank, Superbank→LlmPdfParser, standard CSV and generic LLM PDF. Images bypass bank signatures and call the extraction client. There is no dedicated Wise+FX parser or YAML profile registry.
 
-The standard upload endpoint calls the selected parser, account resolution and duplicate tagging. BCA/standard/LLM PDF parsers invoke CategoryRuleService. Full normalization/batch suggestion/residual categorization is a separate service currently used only by experimental upload-preview-new's CSV branch. The PDF/image branch returns a storage processing_id without a completing worker. Superbank's Python-specific prompt is not selected by the normal .NET path because LlmPdfParser passes bankHint:null.
+The standard upload endpoint calls the selected parser, account resolution and duplicate tagging. BCA/standard/LLM PDF parsers invoke CategoryRuleService. Full normalization/batch suggestion/residual categorization is a separate service currently used only by experimental upload-preview-new's CSV branch, which the route allowlist answers with 404. Its PDF/image branch returns a storage processing_id without a completing worker. Superbank's Python-specific prompt is not selected by the normal .NET path because LlmPdfParser passes bankHint:null.
 
 CategoryRuleService preserves an already-set category, then consults exact normalized description/remarks history, user rules and presets. Pipeline residual categorization first tries merchant suggestions then /categorize. The .NET client bounds category/confidence output; automatic residual rule creation also requires rule_seed_allowed. Jev never sets that permission. Preview Suggest uses a different command/client and is unaffected by the Jev toggle.
 
@@ -40,26 +42,28 @@ Data access uses Supabase/PostgREST. SQL schema lives in repository-root supabas
 
 TransactionDto has integer Id, DateTime Date, transient AccountName, nullable Guid AccountId, decimal AmountIdr/Balance and nullable decimal ExchangeRate/StatementBalance. DB/CR semantics remain explicit. Python extraction uses account_name; some retrieval models retain wallet as a display label. Existing Python/TS/HTTP numeric contracts still contain float/number conversions; C# decimal does not establish end-to-end decimal serialization.
 
-Successful submission inserts confirmed nonduplicates and starts background embedding with Task.Run. This enrichment is not a durable job queue. Realtime notifications are generated by transaction INSERT publication.
+Submission calls the `submit_cashflow_import` SQL function through `SupabaseCashflowMutationService`: it validates the rows, inserts nonduplicates, and stores aliases and chosen category rules in one transaction. With `AiChat:Enabled` on, the controller then starts background embedding with Task.Run. This enrichment is not a durable job queue. Realtime notifications are generated by transaction INSERT publication.
 
 ## Security and diagnostics
 
-No JWT authentication registration or user login integration exists. UseAuthorization alone does not establish authenticated tenant isolation. Journey/Desk/Buckets use placeholder identities and many app-table RLS policies allow all access.
+JwtBearer validates the Supabase access token against the project's JWKS (a legacy shared-secret mode exists), and a fallback policy requires a signed-in user on every route except `/health` and `/health/live`. Each request gets its own Supabase client with the anon key and the caller's token, so owner RLS policies on `user_id` apply. Services take the owner from `ICurrentUser`.
 
-CORS permits localhost frontend origins 8080/8081/8082. OpenAPI is development-only. Health probes check a separately configured Npgsql database connection, AI /health and Grafana; the Npgsql probe can point to Compose's standalone database rather than the actual Supabase persistence store.
+A route allowlist in `Program.cs` returns 404 for unlisted routes, and for every `/api` route while `CashflowPilot:Enabled` is off. `/api/chat/*` and portfolio reviews are rate-limited per user ([limits](API-endpoints.md#rate-limits-pf-157)).
 
-ILogger is present in DashboardService and SpendingAnalysisService, contrary to older status notes. OTel exports traces/metrics/logs to Alloy. Exception middleware returns generic 500 with DEBUG detail; upload-specific catches can still expose exception messages. Do not claim complete error redaction.
+CORS origins come from `Cors:AllowedOrigins` (default: localhost 8080/8081/8082). OpenAPI is development-only. Health probes check a separately configured Npgsql database connection, AI /health and, in Development or when `Monitoring:GrafanaHealthUrl` is set, Grafana; `/health/live` runs none of them. The Npgsql probe can point to Compose's standalone database rather than the actual Supabase persistence store.
+
+OTel exports traces/metrics/logs to Alloy. Exception middleware returns a generic 500 and adds the exception message in DEBUG builds only. Upload errors return fixed messages with a correlation ID.
 
 ## Development and checks
 
 From repository root:
 
 ```powershell
-rtk dotnet run --project apps/api/src/PersonalFinance.Api
-rtk dotnet build apps/api/PersonalFinance.slnx
-rtk dotnet test apps/api/PersonalFinance.slnx
+dotnet run --project apps/api/src/PersonalFinance.Api
+dotnet build apps/api/PersonalFinance.slnx
+dotnet test apps/api/PersonalFinance.slnx
 ```
 
-xUnit suites cover parsers, clients, commands, categorization, balances, BucketCalculator, Desk calculations/presets/parity fixtures and macro-scenario commands. Several legacy integration tests are skipped for missing Supabase harnesses. No build/test run was performed during this documentation-only audit.
+xUnit suites cover parsers, clients, commands, controllers, scoring, quests, goals, Buckets and Desk calculations. Supabase-backed classes run on the in-process `FakePostgrest` server, which checks the requests sent, not RLS or SQL; the SQL access tests in `supabase/tests` run in the nightly live job. No test is skipped.
 
 See [endpoints](API-endpoints.md), [setup](../SETUP.md), [status](../STATUS.md) and [migration scope](supabase-migration.md).

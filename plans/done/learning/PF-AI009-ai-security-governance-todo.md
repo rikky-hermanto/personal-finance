@@ -33,7 +33,7 @@ run:
 # PF-AI009 — AI Security & Governance (Prompt Injection, PII, Secrets, Guardrails)
 
 > **Learning Phase:** Phase 3 · Chapter 9 (before Ch10 MCP and Ch13 Positioning) · Day ~76+ of 90
-> **Status:** In Progress · hand run in `.worktrees/pf-ai009`, implementation done, awaiting verification
+> **Status:** ✅ Done · merged 2026-10-21 (`4c760832`), separate verifier passed 12/12 criteria
 > **Started:** 2026-10-19
 > **Planned from branch:** main
 > **Revised:** 2026-10-17 — readiness audit against the post-PF-S08/S15 code. Chat now reaches the AI service only through the .NET proxy, so the plan gains .NET and frontend changes for the new error codes. The baseline no longer writes poisoned rows into real data. Spotlighting moves into the shared `_format_context` and also covers follow-ups. The Langfuse call uses the v3 API, and the phone regex is fixed. A hold-out attack set and a streaming output guard are added. STEP 7 is now a check, because `appsettings.Development.json` is already gitignored. Full list in the Notes section, under "Audit 2026-10-17".

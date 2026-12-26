@@ -39,7 +39,8 @@ public class DeskMandateService(Supabase.Client supabase, ICurrentUser caller, I
             Status = "draft",
             Preset = preset,
             Params = JsonSerializer.Serialize(parameters),
-            EffectiveDate = effectiveDate?.ToDateTime(TimeOnly.MinValue),
+            // Utc, so the date column gets the day the user picked on any host time zone (backend.md, Supabase Data Conventions).
+            EffectiveDate = effectiveDate?.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
             ChangeReason = changeReason,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,

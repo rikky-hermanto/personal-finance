@@ -1,6 +1,6 @@
 """Transaction Categorizer Agent — smolagents ToolCallingAgent.
 
-3 tools, ReAct loop (max_steps=3), LiteLLM provider (Gemini primary / Anthropic fallback).
+3 tools, ReAct loop (MAX_STEPS), LiteLLM model of the configured vendor (no fallback).
 Every tool call is captured as a Langfuse "tool" span nested under a parent "agent" span
 (app.observability.langfuse) — smolagents 1.26 has no built-in instrument_smolagents()
 OTel hook (confirmed absent in STEP 1b), so tracing is wired manually here and inside
@@ -12,16 +12,22 @@ import logging
 import re
 from dataclasses import dataclass
 
-from smolagents import LiteLLMModel, ToolCallingAgent
+from smolagents import AgentMaxStepsError, LiteLLMModel, ToolCallingAgent
 
 from app.agents.tools.categories import get_categories, list_all_categories
 from app.agents.tools.category_rules import search_category_rules
 from app.agents.tools.similarity import find_similar_transactions
 from app.config import settings
 from app.observability import langfuse
+from app.providers.registry import get_vendor
+from app.services.answerer import SPOTLIGHT_CLAUSE, _spotlight
 from app.services.pii_masker import mask_pii
 
 logger = logging.getLogger(__name__)
+
+# The stop condition. smolagents counts the final answer as a step of its own (the
+# `final_answer` tool), so this is three tool calls (rules, history, vocabulary) plus one.
+MAX_STEPS = 4
 
 
 class AgentRateLimitedError(RuntimeError):
@@ -43,7 +49,7 @@ def _is_rate_limit_error(exc: BaseException) -> bool:
     text = str(exc).lower()
     return any(
         s in text
-        for s in ("429", "rate limit", "too many requests", "rate_limit", "resource_exhausted", "quota")
+        for s in ("429", "rate limit", "too many requests", "rate_limit", "ratelimit", "resource_exhausted", "quota")
     )
 
 
@@ -62,6 +68,7 @@ Strategy — follow this order:
 
 CRITICAL: CATEGORY must exactly match one name from list_all_categories().
 Never invent a category name. If truly uncertain, use 'Other'."""
+_SYSTEM_PROMPT += "\n\n" + SPOTLIGHT_CLAUSE
 
 
 @dataclass
@@ -70,6 +77,8 @@ class CategorizationResult:
     confidence: float
     reasoning: str
     tool_calls_count: int
+    # True when the agent never finished by itself and smolagents forced an answer.
+    hit_step_limit: bool = False
 
 
 def _safe_float(value: str, default: float = 0.5) -> float:
@@ -121,40 +130,75 @@ def _scan_prose_for_category(raw: str) -> str | None:
     return None
 
 
+def _canonical_category(category: str) -> str | None:
+    """The owner's spelling of `category`, or None when it is not in their vocabulary.
+
+    With no vocabulary bound there is nothing to check against, so the value passes through
+    unchanged (the endpoint always binds one; this only matters for scripts).
+    """
+    valid = get_categories()
+    if not valid:
+        return category
+    return {c.lower(): c for c in valid}.get(category.strip().lower())
+
+
 def _parse_result(raw: str, tool_calls_count: int = 0) -> CategorizationResult:
     """Parse the agent's final text into a structured result.
 
     Line-exact `KEY: value` matching alone silently defaulted every prose-only
     answer to "Other" with no way to tell a genuine "uncertain" from a format
-    miss. Strip a leading run of `*` from parsed keys (models bold the label,
-    e.g. `**CATEGORY:** Bill`) and fall back to a vocabulary-checked prose scan
-    before giving up.
+    miss. Strip markdown from both sides of keys and values (models bold the label,
+    `**CATEGORY:** Bill`, or the whole line, `**Category: Food**`) and fall back to
+    a vocabulary-checked prose scan before giving up.
     """
     lines = {}
     for line in raw.strip().splitlines():
         if ":" in line:
             key, _, value = line.partition(":")
-            lines[key.strip("* ").upper()] = value.strip()
+            lines[key.strip("*` ").upper()] = value.strip("*` ")
     category = lines.get("CATEGORY") or _scan_prose_for_category(raw) or "Other"
+    confidence = _safe_float(lines.get("CONFIDENCE", ""))
+    canonical = _canonical_category(category)
+    if canonical is None:
+        logger.warning("agent returned a category outside the owner's vocabulary: replaced with Other")
+        return CategorizationResult(
+            category="Other", confidence=min(confidence, 0.3),
+            reasoning="The suggested category is not in your category list.",
+            tool_calls_count=tool_calls_count,
+        )
     return CategorizationResult(
-        category=category,
-        confidence=_safe_float(lines.get("CONFIDENCE", "")),
-        reasoning=lines.get("REASONING", raw[:200]),
+        category=canonical,
+        confidence=confidence,
+        reasoning=lines.get("REASONING", raw[:200])[:300],
         tool_calls_count=tool_calls_count,
     )
 
 
+def _run_stats(steps: list) -> tuple[int, bool]:
+    """Read the agent's step log: tool calls made, and whether MAX_STEPS cut the run off.
+
+    The final_answer call is not counted, so a run that gathered no evidence reads as 0.
+    """
+    tool_calls = sum(
+        1
+        for step in steps
+        for call in (getattr(step, "tool_calls", None) or [])
+        if call.name != "final_answer"
+    )
+    hit_limit = bool(steps) and isinstance(getattr(steps[-1], "error", None), AgentMaxStepsError)
+    return tool_calls, hit_limit
+
+
 class CategorizerAgent:
     def __init__(self) -> None:
-        if settings.ai_provider == "gemini":
-            model_id = f"gemini/{settings.ai_model}"
-            api_key = settings.gemini_api_key
-        else:
-            model_id = f"anthropic/{settings.ai_model}"
-            api_key = settings.anthropic_api_key
+        vendor = get_vendor(settings.ai_provider)
         # timeout bounds wall-clock per LLM call — max_steps bounds iteration count,
         # not time; a hung provider call would otherwise hold a to_thread worker forever.
-        self._model = LiteLLMModel(model_id=model_id, api_key=api_key, timeout=30)
+        options = {"model_id": vendor.litellm_model(settings.ai_model),
+                   "api_key": vendor.api_key(settings), "timeout": 30}
+        if base_url := vendor.base_url(settings):
+            options["api_base"] = base_url
+        self._model = LiteLLMModel(**options)
 
     def _new_agent(self) -> ToolCallingAgent:
         """A fresh agent per run (PF-S15). Its memory holds every tool output, so a
@@ -166,7 +210,7 @@ class CategorizerAgent:
             # (`instructions=` on MultiStepAgent, installed smolagents==1.26.0).
             # NOT additional_args: that carries task *variables*, not instructions.
             instructions=_SYSTEM_PROMPT,
-            max_steps=3,         # cap: rules → history → vocabulary → done
+            max_steps=MAX_STEPS,
             verbosity_level=1,   # log intermediate steps to stdout in dev
         )
 
@@ -181,7 +225,7 @@ class CategorizerAgent:
         masked = mask_pii(description)
         task = (
             f"Categorize this bank transaction:\n"
-            f"  Description: {masked}\n"
+            f"  Description: {_spotlight(masked)}\n"
             f"  Bank: {wallet}\n"
             f"  Amount (IDR): {amount_idr:,.0f}"
         )
@@ -190,13 +234,13 @@ class CategorizerAgent:
         ) as span:
             try:
                 raw = agent.run(task)
-                # Real step count from the agent's own memory — confirmed in STEP 1b
-                # (ToolCallingAgent instances expose .memory.steps). Never hardcode
-                # this: a field that is always 0 is worse than no field, because it
-                # looks like a measurement.
-                steps = getattr(agent, "memory", None)
-                tool_calls = len(steps.steps) if steps is not None else 0
+                tool_calls, hit_limit = _run_stats(agent.memory.steps)
                 result = _parse_result(str(raw), tool_calls_count=tool_calls)
+                result.hit_step_limit = hit_limit
+                if hit_limit:
+                    logger.warning(
+                        "agent hit max_steps=%d, answer was forced description=%r", MAX_STEPS, masked,
+                    )
                 logger.info(
                     "agent_categorized description=%r category=%r confidence=%s tool_calls=%d",
                     masked, result.category, result.confidence, result.tool_calls_count,
@@ -207,6 +251,7 @@ class CategorizerAgent:
                         "category": result.category,
                         "confidence": result.confidence,
                         "tool_calls_count": result.tool_calls_count,
+                        "hit_step_limit": result.hit_step_limit,
                     },
                 )
                 return result

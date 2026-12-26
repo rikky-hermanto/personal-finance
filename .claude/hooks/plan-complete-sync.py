@@ -51,12 +51,10 @@ def append_to_done(board_path: Path, ticket_id: str, title: str) -> None:
 
     # Insert after the last row in the Done table
     new_row = f'| {ticket_id} | _(no issue)_ | {title} |\n'
-    updated = re.sub(
-        r'(## Done.*?\n(?:\|.*\|\n)+)',
-        lambda m: m.group(1) + new_row,
-        content,
-        flags=re.DOTALL
-    )
+    section = re.search(r'## Done.*?(?=\n## |\Z)', content, re.DOTALL)
+    rows = list(re.finditer(r'^\|.*\|[ \t]*$', section.group(0), re.MULTILINE))
+    at = section.start() + rows[-1].end()
+    updated = content[:at] + '\n' + new_row.rstrip('\n') + content[at:]
 
     # Bump Last synced date
     today = date.today().strftime('%Y-%m-%d')

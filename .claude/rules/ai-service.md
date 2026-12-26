@@ -29,7 +29,7 @@ without a corresponding change in `apps/api/src/PersonalFinance.Application/Dtos
 
 - **Trigger:** the .NET API calls the service directly through typed HttpClients. The webhook-triggered pipeline is planned in PF-S11 and not built.
 - **Endpoints (all in `app/main.py`):** `GET /health`; extraction `POST /parse`, `/parse-pdf` (multipart, optional password), `/parse-image` (multipart, 10 MB cap); categorization `POST /categorize`, `/categorize-agent`, `/suggest-categories`; advice `POST /advisor`, `/portfolio-review`; retrieval and chat `POST /embed-transactions`, `/search`, `/ask`, `/ask/followups`, `/ask/stream`.
-- **Providers:** `ProviderFactory.create(settings)` returns `GeminiProvider` (default) or `AnthropicProvider`. Extraction results go back to the .NET API as JSON.
+- **Providers:** `ProviderFactory.create(settings)` looks `AI_PROVIDER` up in `app/providers/registry.py`. A new vendor is one `register()` call in `app/providers/vendors/`; a new model is one block in `app/providers/models.toml` (price, source, verified date, accepted parameters). Never branch on a vendor name (`tests/test_plug_and_play.py`).
 - **Observability:** OpenTelemetry tracing and metrics over OTLP, with `FastAPIInstrumentor` wrapping all routes. Langfuse records cost, latency and token counts per LLM call (PF-AI001).
 - **Async:** all FastAPI endpoints and LLM calls are async.
 
@@ -45,6 +45,8 @@ Never regex-parse free text. For Anthropic, `tool_use` is required because:
 - Tool schemas are validated server-side before the response is returned
 - Field types are enforced (number vs string) at the API level
 - `stop_reason == "tool_use"` is unambiguous — no free-text parsing required
+
+The sample below fits `claude-sonnet-4-6`. The 5.6 models reject both `temperature` and a forced `tool_choice` (`any` or `tool`) with a 400; there, use structured outputs (`output_config.format`) or `tool_choice: auto` with `strict: true`.
 
 ```python
 tools = [{
@@ -91,8 +93,7 @@ A truncated extraction is worse than a failure — partial data creates phantom 
 if response.stop_reason == "max_tokens":
     raise LlmParseError(
         "Response truncated — statement too long for single extraction. "
-        "Split into pages before re-extracting.",
-        retriable=False
+        "Split into pages before re-extracting."
     )
 ```
 
@@ -108,8 +109,6 @@ def extract_pdf_text(pdf_bytes: bytes) -> str:
     return "\n".join(page.get_text() for page in doc)
 ```
 
-**Exception:** Bank Jago screenshots MUST use Claude vision directly — there is no text layer to extract.
-
 ## Error Handling Contract
 
 The .NET API maps these HTTP status codes to user-visible errors:
@@ -117,7 +116,7 @@ The .NET API maps these HTTP status codes to user-visible errors:
 | Scenario                        | Status | Response body key         |
 |---------------------------------|--------|---------------------------|
 | Invalid request (missing fields) | 422   | Pydantic validation detail |
-| Chat question flagged by the injection scanner (`/ask`, `/ask/stream`) | 400 | `"input_flagged"` — the .NET proxy maps it to 400 `{"code": "input_flagged"}`, never 502 |
+| Chat question flagged by the injection scanner (`/ask`, `/ask/stream`, `/advisor`) | 400 | `"input_flagged"` — the .NET proxy maps it to 400 `{"code": "input_flagged"}`, never 502 |
 | LLM returned malformed output   | 502    | `"llm_parse_error"`       |
 | Anthropic API unreachable       | 502    | `"provider_unavailable"`  |
 | max_tokens truncation           | 502    | `"response_truncated"`    |
@@ -174,13 +173,13 @@ A bank that needs its own prompt gets a template in `app/prompts/{bank_id}_v1.py
 ## Cost Discipline
 
 - Log `response.usage.input_tokens` and `response.usage.output_tokens` for every LLM call
-- Use `claude-haiku-4-5` for simple classification tasks (single decision, < 200 output tokens)
-- Use `claude-sonnet-4-6` for full statement extraction (default for all parsers)
+- With `AI_PROVIDER=anthropic`, use `claude-haiku-5-5` for full statement extraction. On 2026-12-19 it matched the Gemini 2.5 Flash bar (row F1 1.000, critical-field accuracy 1.000) on all 20 fixtures at $0.00063 per document, 28 times cheaper than `claude-sonnet-4-6` with the same scores ([results](../../services/ai-service/evals/results/20261219-eval-results.md)). Long multi-page statements are untested. It rejects `temperature`, which `models.toml` handles, so the temperature rule above does not apply to it
+- Use `claude-haiku-5-5` for simple classification tasks too (single decision, < 200 output tokens): its list price is a tenth of Haiku 4.5's. Its classification accuracy is not benchmarked yet (`evals/eval_categorize.py`)
 - Never use `claude-opus-*` in the extraction pipeline — cost is not justified for structured extraction
 
 ## Testing Rules
 
-- Never call the real Anthropic API in tests — mock `anthropic.AsyncAnthropic`
+- Never call the real Anthropic API in tests — patch `app.providers.anthropic.AsyncAnthropic`
 - Use `pytest-asyncio` for all async test functions
 - Every extractor must have a pytest fixture containing sanitized real bank statement text
 - Explicitly test the `stop_reason == "max_tokens"` error path
@@ -201,7 +200,7 @@ def mock_anthropic_client():
     mock_response.usage.input_tokens = 100
     mock_response.usage.output_tokens = 200
 
-    with patch("app.services.llm_parser.anthropic.AsyncAnthropic") as mock_cls:
+    with patch("app.providers.anthropic.AsyncAnthropic") as mock_cls:
         instance = AsyncMock()
         instance.messages.create = AsyncMock(return_value=mock_response)
         mock_cls.return_value = instance

@@ -12,8 +12,8 @@ from datetime import date
 from pathlib import Path
 
 from app.config import settings
-from app.providers.gemini import GeminiProvider
-from app.providers.anthropic import AnthropicProvider
+from app.providers.factory import ProviderFactory
+from app.providers.registry import vendor_names
 from app.observability import estimate_cost_usd
 from app.models import ParseRequest
 from app.services.llm_parser import LlmParser
@@ -26,11 +26,11 @@ RESULTS_DIR = EVALS_DIR / "results"
 
 
 def _make_provider(name: str, model: str | None):
-    if name == "gemini":
-        return GeminiProvider(api_key=settings.gemini_api_key, model=model or "gemini-2.5-flash")
-    if name == "anthropic":
-        return AnthropicProvider(api_key=settings.anthropic_api_key, model=model or "claude-sonnet-4-6")
-    raise ValueError(name)
+    return ProviderFactory.build(settings, name, model)
+
+
+def _money(cost: float | None) -> str:
+    return "unknown" if cost is None else f"${cost:.5f}"
 
 
 def _bank_hint(fixture_name: str) -> str:
@@ -79,7 +79,7 @@ async def run_provider(name: str, model: str | None) -> tuple[dict, list[dict]]:
         })
 
         print(f"  {fx.stem:24s}  F1={s.f1:5.2f}  crit={s.field_accuracy(CRITICAL_FIELDS):5.2f}  "
-              f"all={s.field_accuracy():5.2f}  {latency_ms:7.0f}ms  ${cost:.5f}")
+              f"all={s.field_accuracy():5.2f}  {latency_ms:7.0f}ms  {_money(cost)}")
 
     return _aggregate(name, model, scores, latencies, costs, errors), rows
 
@@ -88,6 +88,7 @@ def _aggregate(name, model, scores, latencies, costs, errors: int = 0) -> dict:
     n = len(scores)
     lat_sorted = sorted(latencies)
     p95 = lat_sorted[int(0.95 * (n - 1))] if n else 0
+    total_cost = None if any(c is None for c in costs) else sum(costs)
     return {
         "provider": name,
         "model": model or "default",
@@ -100,8 +101,8 @@ def _aggregate(name, model, scores, latencies, costs, errors: int = 0) -> dict:
         "all_field_acc": sum(s.field_accuracy() for s in scores) / n,
         "p50_latency_ms": lat_sorted[n // 2] if n else 0,
         "p95_latency_ms": p95,
-        "avg_cost_usd": sum(costs) / n if n else 0,
-        "total_cost_usd": sum(costs),
+        "avg_cost_usd": None if total_cost is None else (total_cost / n if n else 0),
+        "total_cost_usd": total_cost,
     }
 
 
@@ -114,7 +115,7 @@ def _print_summary(agg: dict):
     print(f"  Critical fields   : {agg['critical_field_acc']:.3f}  (date, amount_idr, flow)")
     print(f"  All fields        : {agg['all_field_acc']:.3f}")
     print(f"  Latency p50 / p95 : {agg['p50_latency_ms']:.0f}ms / {agg['p95_latency_ms']:.0f}ms")
-    print(f"  Cost / doc        : ${agg['avg_cost_usd']:.5f}  (total ${agg['total_cost_usd']:.4f})")
+    print(f"  Cost / doc        : {_money(agg['avg_cost_usd'])}  (total {_money(agg['total_cost_usd'])})")
 
 
 def _render_markdown(runs: list[tuple[dict, list[dict]]]) -> str:
@@ -143,7 +144,7 @@ def _render_markdown(runs: list[tuple[dict, list[dict]]]) -> str:
             f"| {agg['row_f1']:.3f} | {agg['critical_field_acc']:.3f} "
             f"| {agg['all_field_acc']:.3f} "
             f"| {agg['p50_latency_ms']:.0f}ms / {agg['p95_latency_ms']:.0f}ms "
-            f"| ${agg['avg_cost_usd']:.5f} |"
+            f"| {_money(agg['avg_cost_usd'])} |"
         )
     lines += ["", "---", ""]
 
@@ -161,7 +162,7 @@ def _render_markdown(runs: list[tuple[dict, list[dict]]]) -> str:
                 lines.append(
                     f"| {row['fixture']} "
                     f"| {row['f1']:.2f} | {row['crit']:.2f} | {row['all']:.2f} "
-                    f"| {row['latency_ms']:.0f}ms | ${row['cost']:.5f} |"
+                    f"| {row['latency_ms']:.0f}ms | {_money(row['cost'])} |"
                 )
         lines += [""]
 
@@ -190,7 +191,7 @@ def _save_results(runs: list[tuple[dict, list[dict]]]) -> Path:
 
 async def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--provider", choices=["gemini", "anthropic"])
+    ap.add_argument("--provider", choices=vendor_names())
     ap.add_argument("--model", default=None)
     ap.add_argument("--compare", action="store_true")
     ap.add_argument("--no-save", action="store_true", help="Skip writing results to evals/results/")
@@ -198,7 +199,7 @@ async def main():
 
     runs = []
     if args.compare:
-        for prov, model in (("gemini", "gemini-2.5-flash"), ("anthropic", "claude-sonnet-4-6")):
+        for prov, model in (("gemini", "gemini-3.5-flash-lite"), ("anthropic", "claude-sonnet-4-6")):
             print(f"\n--- Running {prov} ---")
             agg, rows = await run_provider(prov, model)
             _print_summary(agg)

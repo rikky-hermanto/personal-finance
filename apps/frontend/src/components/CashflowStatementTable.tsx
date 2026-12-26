@@ -1,185 +1,112 @@
-import React, { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
+import { amountTone, formatRpCell, TONE_TEXT } from '@/lib/cashflow/money';
+import { rowTotal, statementBlocks, type StatementColumn } from '@/lib/cashflow/statement';
 import { cn } from '@/lib/utils';
-import { formatCurrency } from '@/lib/format';
-import { CashflowStatement, StatementSection, StatementSubsection } from '@/types/CashflowStatement';
+import type { CashflowStatement } from '@/types/CashflowStatement';
 
 interface CashflowStatementTableProps {
-  data: CashflowStatement | null;
-  isLoading?: boolean;
+  statement: CashflowStatement;
+  columns: StatementColumn[];
 }
 
-const CashflowStatementTable = ({ data, isLoading }: CashflowStatementTableProps) => {
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+const CELL = 'whitespace-nowrap py-2 pl-6 align-baseline text-right';
+// Stays in view while the periods scroll, so it needs the page's own background.
+const FIRST = 'sticky align-baseline left-0 z-10 min-w-[232px] whitespace-nowrap bg-card py-2 pl-0 pr-2 text-left';
 
-  const toggleCollapse = (id: string) => {
-    setCollapsed((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
+const CashflowStatementTable = ({ statement, columns }: CashflowStatementTableProps) => {
+  const [closed, setClosed] = useState<Record<string, boolean>>({});
+  const blocks = statementBlocks(statement, columns);
+  const hasTotal = columns.length > 1;
 
-  if (isLoading) {
-    return (
-      <div className="w-full h-96 bg-card border border-border rounded-lg animate-pulse flex items-center justify-center">
-        <div className="text-muted-foreground text-sm font-medium">Loading Statement...</div>
-      </div>
+  const cells = (values: Record<string, number>, className?: string, strong = false) => {
+    const cell = (key: string, amount: number, extra?: string) => (
+      <td key={key} className={cn(CELL, 'font-data text-sm', strong && 'font-semibold', TONE_TEXT[amountTone(amount)], extra, className)}>
+        {formatRpCell(amount)}
+      </td>
     );
-  }
-
-  if (!data || data.periods.length === 0) {
     return (
-      <div className="w-full h-48 bg-card border border-border rounded-lg flex items-center justify-center">
-        <div className="text-muted-foreground text-sm">No data available for this range.</div>
-      </div>
+      <>
+        {columns.map((column) => cell(column.key, values[column.key] ?? 0))}
+        {hasTotal && cell('total', rowTotal(values, columns), 'pl-8')}
+      </>
     );
-  }
-
-  const formatValue = (val: number) => {
-    const isNegative = val < 0;
-    const absVal = Math.abs(val);
-    const formatted = formatCurrency(absVal).replace('Rp', '').trim();
-    return isNegative ? `(${formatted})` : formatted;
   };
 
   return (
-    <div className="w-full bg-card border border-border rounded-lg overflow-hidden">
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse">
-          <thead>
-            <tr className="border-b border-border bg-muted/20">
-              <th className="sticky left-0 bg-card/95 backdrop-blur z-10 p-4 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider min-w-[240px]">
-                Item (IDR)
+    <div
+      role="region"
+      aria-label="Cash flow statement"
+      tabIndex={0}
+      className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <table className="w-full border-separate border-spacing-0">
+        <thead>
+          <tr>
+            <th scope="col" className={cn(FIRST, 'align-bottom text-xs font-normal text-muted-foreground')}>Amounts in rupiah</th>
+            {columns.map((column) => (
+              <th key={column.key} scope="col" className={cn(CELL, 'align-bottom text-sm font-medium text-foreground')}>
+                {column.label}
+                {column.note && <span className="block text-xs font-normal text-muted-foreground">{column.note}</span>}
               </th>
-              {data.periods.map((period) => (
-                <th key={period} className="p-4 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wider min-w-[120px]">
-                  {period}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="text-sm">
-            {data.sections.map((section) => (
-              <React.Fragment key={section.id}>
-                {/* Section Header */}
-                <tr 
-                  className="group cursor-pointer bg-muted/30 hover:bg-muted/50 transition-colors border-t border-border"
-                  onClick={() => toggleCollapse(section.id)}
-                >
-                  <td className="sticky left-0 bg-muted/30 group-hover:bg-muted/50 z-10 p-3 flex items-center gap-2 font-bold text-foreground">
-                    {collapsed[section.id] ? <ChevronRight size={16} /> : <ChevronDown size={16} />}
-                    {section.label}
-                  </td>
-                  {data.periods.map((p) => (
-                    <td key={p} className="p-3 text-right font-bold text-foreground">
-                      {/* Section total is usually not shown on the header row if it's just a grouping */}
-                    </td>
-                  ))}
+            ))}
+            {hasTotal && <th scope="col" className={cn(CELL, 'pl-8 align-bottom text-sm font-medium text-foreground')}>Total</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {blocks.map((block) => {
+            const open = !closed[block.id];
+            const Chevron = open ? ChevronDown : ChevronRight;
+            const nested = block.groups.length > 1;
+            return (
+              <Fragment key={block.id}>
+                <tr>
+                  <th scope="row" className={cn(FIRST, 'border-b border-border pt-6')}>
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      onClick={() => setClosed((state) => ({ ...state, [block.id]: open }))}
+                      className="inline-flex items-baseline gap-2 rounded-md text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    >
+                      <Chevron className="h-4 w-4 self-center text-muted-foreground" aria-hidden="true" />
+                      {block.label}
+                    </button>
+                  </th>
+                  {cells(block.totals, 'border-b border-border pt-6', true)}
                 </tr>
-
-                {!collapsed[section.id] && section.subsections.map((sub) => (
-                  <React.Fragment key={sub.id}>
-                    {/* Subsection Label */}
-                    <tr className="bg-muted/5 border-b border-border/50">
-                      <td className="sticky left-0 bg-card/95 backdrop-blur z-10 p-2 pl-8 font-medium text-muted-foreground italic text-xs">
-                        {sub.label}
-                      </td>
-                      {data.periods.map((p) => (
-                        <td key={p} className="p-2 text-right"></td>
-                      ))}
-                    </tr>
-
-                    {/* Categories */}
-                    {sub.categories.map((cat) => (
-                      <tr key={cat.category} className="hover:bg-muted/10 transition-colors border-b border-border/30">
-                        <td className="sticky left-0 bg-card/95 backdrop-blur z-10 p-2 pl-12 text-foreground/80">
-                          {cat.category}
-                        </td>
-                        {data.periods.map((p) => {
-                          const val = cat.values[p] || 0;
-                          return (
-                            <td 
-                              key={p} 
-                              className={cn(
-                                "p-2 text-right text-xs font-mono",
-                                val < 0 ? "text-expense/80" : "text-income/80"
-                              )}
-                            >
-                              {formatValue(val)}
-                            </td>
-                          );
-                        })}
+                {open && block.groups.map((group) => (
+                  <Fragment key={group.id}>
+                    {nested && (
+                      <tr>
+                        <th scope="row" className={cn(FIRST, 'pl-6 text-sm font-medium text-foreground')}>{group.label}</th>
+                        {cells(group.totals, undefined, true)}
+                      </tr>
+                    )}
+                    {group.categories.map((category) => (
+                      <tr key={category.category} className="group">
+                        <th
+                          scope="row"
+                          className={cn(FIRST, 'text-sm font-normal text-muted-foreground group-hover:text-foreground', nested ? 'pl-12' : 'pl-6')}
+                        >
+                          {category.category || 'No category'}
+                        </th>
+                        {cells(category.values, 'group-hover:bg-foreground/[0.03]')}
                       </tr>
                     ))}
-
-                    {/* Subsection Total */}
-                    <tr className="bg-muted/5 border-b border-border/50 font-semibold">
-                      <td className="sticky left-0 bg-card/95 backdrop-blur z-10 p-2 pl-8 text-foreground/90">
-                        Total {sub.label}
-                      </td>
-                      {data.periods.map((p) => {
-                        const val = sub.totals[p] || 0;
-                        return (
-                          <td 
-                            key={p} 
-                            className={cn(
-                              "p-2 text-right text-xs font-mono border-t border-border/30",
-                              val < 0 ? "text-expense/80" : "text-income/80"
-                            )}
-                          >
-                            {formatValue(val)}
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  </React.Fragment>
+                  </Fragment>
                 ))}
-
-                {/* Section Summary Row (Net from section) */}
-                {!collapsed[section.id] && (
-                  <tr className="bg-muted/20 border-b border-border font-bold">
-                    <td className="sticky left-0 bg-card/95 backdrop-blur z-10 p-3 pl-4 text-foreground">
-                      Net {section.label.split(' ')[0].charAt(0).toUpperCase() + section.label.split(' ')[0].slice(1).toLowerCase()}
-                    </td>
-                    {data.periods.map((p) => {
-                      const val = section.totals[p] || 0;
-                      return (
-                        <td 
-                          key={p} 
-                          className={cn(
-                            "p-3 text-right text-sm font-mono",
-                            val < 0 ? "text-expense" : "text-income"
-                          )}
-                        >
-                          {formatValue(val)}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                )}
-              </React.Fragment>
-            ))}
-
-            {/* Grand Total Row */}
-            <tr className="bg-muted/40 border-t-2 border-foreground/30 font-bold">
-              <td className="sticky left-0 bg-card/95 backdrop-blur z-10 p-4 text-foreground uppercase tracking-tight">
-                Net Cash Change
-              </td>
-              {data.periods.map((p) => {
-                const val = data.grandTotals[p] || 0;
-                return (
-                  <td 
-                    key={p} 
-                    className={cn(
-                      "p-4 text-right text-sm font-mono",
-                      val < 0 ? "text-expense" : "text-income underline decoration-double underline-offset-4"
-                    )}
-                  >
-                    {formatValue(val)}
-                  </td>
-                );
-              })}
-            </tr>
-          </tbody>
-        </table>
-      </div>
+              </Fragment>
+            );
+          })}
+          <tr aria-hidden="true"><td className="h-4" colSpan={columns.length + (hasTotal ? 2 : 1)} /></tr>
+          <tr>
+            <th scope="row" className={cn(FIRST, 'border-t-2 border-foreground/30 py-4 text-base font-semibold text-foreground')}>
+              Net cash change
+            </th>
+            {cells(statement.grandTotals, 'border-t-2 border-foreground/30 py-4', true)}
+          </tr>
+        </tbody>
+      </table>
     </div>
   );
 };

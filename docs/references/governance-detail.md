@@ -99,7 +99,9 @@ dotnet_diagnostic.IDE0130.severity = error
 
 ### ARCH-05: Command Handlers Must Not Inject DbContext Directly
 
-**Rationale:** All command handlers inject `AppDbContext` directly, coupling Application to Persistence.
+> **Current state (2026-12-24):** EF Core and the Persistence project were removed in PF-S07. Handlers use the Supabase client or an Application-layer interface; the example below is historical. `ControllerDependencyTests` guards controllers only.
+
+**Rationale:** All command handlers injected `AppDbContext` directly, coupling Application to Persistence.
 
 **Rule:** Handlers interact with persistence through repository interfaces in `Application/Interfaces/`.
 
@@ -121,7 +123,7 @@ public class CreateTransactionCommandHandler(AppDbContext _dbContext) { }
 
 **Rationale:** `PdfPig` referenced in both `Api.csproj` and `Infrastructure.csproj`.
 
-**Rule:** Api project may only reference: ASP.NET Core, OpenAPI, DI, EF Core Design. Parsing libraries stay in Infrastructure.
+**Rule:** Api project may only reference: ASP.NET Core, OpenAPI, DI. Parsing libraries stay in Infrastructure.
 
 **Enforcement:** CI csproj PackageReference allowlist scan.
 
@@ -179,7 +181,7 @@ public class CreateTransactionCommandHandler(AppDbContext _dbContext) { }
 { "compilerOptions": { "strict": true, "noImplicitAny": true, "noUnusedLocals": true, "noUnusedParameters": true } }
 ```
 
-**Enforcement:** `tsc --noEmit` in CI. ESLint `@typescript-eslint/no-explicit-any: error`.
+**Enforcement:** `tsc --noEmit -p tsconfig.app.json` in CI. ESLint `@typescript-eslint/no-explicit-any: error`.
 
 ---
 
@@ -187,9 +189,9 @@ public class CreateTransactionCommandHandler(AppDbContext _dbContext) { }
 
 **Rationale:** `NeoBankPdfParser.LogSkip()` uses `Console.WriteLine`. No structured logging anywhere.
 
-**Rule:** All diagnostic output must use `ILogger<T>`. `Console.WriteLine` is forbidden in `api/src/`.
+**Rule:** All diagnostic output must use `ILogger<T>`. `Console.WriteLine` is forbidden in `apps/api/src/`.
 
-**Enforcement:** CI grep check: `grep -rn "Console.Write" api/src/ && exit 1`.
+**Enforcement:** CI grep check: `grep -rn "Console.Write" apps/api/src/ && exit 1`.
 
 ---
 
@@ -207,7 +209,7 @@ public class CreateTransactionCommandHandler(AppDbContext _dbContext) { }
 | Infrastructure/Parsers | Every parser (happy + error) |
 | Api/Controllers | Every action method |
 
-**Enforcement:** `dotnet test` with coverlet; minimum 60% line coverage gate in CI.
+**Enforcement:** the test suites run in CI. Coverage is reported on each run's summary page; there is no threshold.
 
 ---
 
@@ -221,14 +223,14 @@ public class CreateTransactionCommandHandler(AppDbContext _dbContext) { }
 
 ---
 
-### TEST-03: Test Isolation via InMemoryDatabase
+### TEST-03: Test Isolation via FakePostgrest
 
-**Rationale:** `CategoryRuleServiceTests` uses `UseInMemoryDatabase(Guid.NewGuid().ToString())` + `IDisposable`.
+**Rationale:** EF Core was removed in PF-S07, and Moq cannot fake `Supabase.Client`.
 
 **Rule:**
-1. Use `UseInMemoryDatabase` with unique name per test class
-2. Implement `IDisposable` and dispose DbContext
-3. Never share DbContext state across tests
+1. Test Supabase-backed services on `FakePostgrest` (`tests/PersonalFinance.Tests/Support/`), a loopback server the real client talks to
+2. Use Moq or pure logic for everything else
+3. Never share a fake's state across tests. It checks the requests we send, not RLS or SQL
 
 ---
 
@@ -387,11 +389,11 @@ foreach (var tx in transactions)
 
 | Gate | Command | Blocks PR? |
 |------|---------|-----------|
-| Backend build | `dotnet build api/PersonalFinance.slnx` | Yes |
-| Backend tests | `dotnet test api/PersonalFinance.slnx` | Yes |
+| Backend build | `dotnet build apps/api/PersonalFinance.slnx` | Yes |
+| Backend tests | `dotnet test apps/api/PersonalFinance.slnx` | Yes |
 | Frontend lint | `npm run lint` | Yes |
 | Frontend build | `npm run build` | Yes |
-| TypeScript check | `npx tsc --noEmit` | Yes |
+| TypeScript check | `npx --no-install tsc --noEmit -p tsconfig.app.json` and `-p tsconfig.node.json` | Yes |
 | Secret scan | `gitleaks detect` | Yes |
 
 **Enforcement:** GitHub branch protection requiring all checks.
@@ -492,7 +494,7 @@ Assert.Equal(0, result.Balance);
 
 **Rule:** The following fields are a shared frozen contract across `TransactionDto.cs` (C#) and `models.py` (Python):
 
-`Date/date` · `Description/description` · `Remarks/remarks` · `Flow/flow` · `Type/type` · `AmountIdr/amount_idr` · `Currency/currency` · `ExchangeRate/exchange_rate` · `Wallet/wallet`
+`Date/date` · `Description/description` · `Remarks/remarks` · `Flow/flow` · `Type/type` · `AmountIdr/amount_idr` · `Currency/currency` · `ExchangeRate/exchange_rate` · `AccountName/account_name`
 
 Any rename requires updating **both files in the same commit**. After the change, update the contract table in `.claude/rules/ai-service.md` and the `ai-service.md` memory topic file.
 

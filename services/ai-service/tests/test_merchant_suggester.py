@@ -102,3 +102,15 @@ async def test_suggest_batch_filters_pii_keywords(mock_provider_with_pii):
 ])
 def test_is_pii_keyword(keyword, expected_pii):
     assert _is_pii_keyword(keyword) == expected_pii
+
+
+@pytest.mark.asyncio
+async def test_suggest_batch_provider_failure_returns_no_suggestions(caplog):
+    provider = Mock()
+    provider.extract_structured = AsyncMock(side_effect=RuntimeError("503 UNAVAILABLE"))
+
+    with caplog.at_level("WARNING", logger="app.services.merchant_suggester"):
+        result = await MerchantSuggester(provider).suggest_batch(["INDOMARET"], ["Groceries"])
+
+    assert result == []        # suggestions are optional: a failure must not break the import
+    assert "merchant_suggest_batch_failed" in caplog.text

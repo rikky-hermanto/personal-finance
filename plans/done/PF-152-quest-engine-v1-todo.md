@@ -33,7 +33,7 @@ run:
 # PF-152 — Quest Engine v1: self-completing L1/L2 quests, stars and a quest board
 
 > **GitHub Issue:** _(none; local-only plan)_
-> **Status:** To Do
+> **Status:** Done (accepted by the owner 2026-10-26)
 > **Started:** —
 > **Board objective:** Journey quests finish by themselves when your uploaded data shows you did them, and you see a short note. Starts after the score fixes.
 > **Was blocked by (PF-151 done 2026-10-25):** [PF-151](PF-151-journey-score-fixes-before-quests-todo.md), plan 1 of 3, "Journey score fixes before quests" (G3 investing is not spending, G4 DTI "not evaluated" plus the "I have no debts" flag, G11 insurance to L2). It must be executed and accepted first. This plan reuses its names, read from the plan on 2026-10-25: column `user_journey_state.no_debts_confirmed_at`, narrow entity `JourneyDebtConfirmation`, `IJourneyConfirmationService.GetNoDebtsConfirmedAtAsync`, `JourneyScoringRules` (`IsConsumption`, `IsSavingsOutflow`, `LiveScoreMap`, `Definitions`, `EvaluateDti`) and `BuildIndicatorDtos(liveScores)`. STEP 1 re-checks them against the code as executed.

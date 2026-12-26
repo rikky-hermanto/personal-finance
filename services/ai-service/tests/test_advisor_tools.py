@@ -46,13 +46,14 @@ async def test_get_cashflow_summary_reads_dashboard_shape(mock_httpx_client):
     from app.agents.advisor_tools import get_cashflow_summary
     result = await get_cashflow_summary.ainvoke({})
     assert result["net"] == 3_000_000
-    mock_httpx_client.get.assert_called_with("/api/transactions/aggregated", headers=AUTH)
+    mock_httpx_client.get.assert_called_with("/api/transactions/aggregated?months=1", headers=AUTH)
 
 
 @pytest.mark.asyncio
 async def test_get_spending_by_category_returns_dict(mock_httpx_client):
     mock_resp = MagicMock()
     mock_resp.json.return_value = {
+        "currentMonth": {"month": "July 2026"},
         "topCategories": [
             {"category": "Food & Dining", "amount": 2_500_000, "percentage": 20.8, "transactionCount": 34},
             {"category": "Transport", "amount": 800_000, "percentage": 6.6, "transactionCount": 12},
@@ -63,7 +64,9 @@ async def test_get_spending_by_category_returns_dict(mock_httpx_client):
 
     from app.agents.advisor_tools import get_spending_by_category
     result = await get_spending_by_category.ainvoke({})
-    assert result["Food & Dining"] == 2_500_000
+    assert result["categories"]["Food & Dining"] == 2_500_000
+    assert result["month"] == "July 2026"
+    mock_httpx_client.get.assert_called_with("/api/transactions/aggregated?months=1", headers=AUTH)
 
 
 @pytest.mark.asyncio

@@ -2,13 +2,13 @@
 
 Applies to `apps/frontend/`, including configuration and `src/`; also follow the root `AGENTS.md`.
 
-Read `../../.agents/rules/frontend.md` for implementation and reviews. For paginated/filterable data tables, also read `../../.agents/skills/datatable/SKILL.md`.
+Read `../../.agents/rules/frontend.md` for implementation and reviews. For paginated/filterable data tables, follow the existing table components.
 
 ## Implementation
 
 - React 18 functional components, TypeScript, Vite. Use `@/` for source imports (maps to `src/`), and package names for dependency imports.
 - Use existing shadcn/ui primitives. Do not manually edit `src/components/ui/`; add managed components through the established shadcn CLI workflow when needed.
-- API clients belong in `src/api/` and use plain `fetch`. React Query owns server state; local component state owns local interactions.
+- API clients belong in `src/api/` and use `authenticatedFetch` from `src/api/authenticatedFetch.ts`, not plain `fetch` or axios. React Query owns server state; local component state owns local interactions.
 - Follow existing react-hook-form/Zod form patterns, lucide-react icons, Recharts charts, and React Router routing.
 - Use Tailwind utilities and `cn()` from `@/lib/utils`. Reuse existing theme variables in `src/index.css` and theme configuration rather than hardcoding a new palette.
 - Keep shared types in `src/types/`; avoid `any` and verify actual API response shapes.
@@ -30,12 +30,11 @@ Run from `apps/frontend/`:
 ```powershell
 npm run lint
 npm run build
-npm run test:desk
-npm run test:macro
+npm run test:coverage
 # Targeted browser test:
-npm run e2e -- e2e/health.spec.ts
+npm run e2e:mocked -- journey
 ```
 
-Run the relevant Vitest suite for desk or macro changes; these suites already exist in `package.json`. For other areas, inspect nearby tests and choose behavior-focused coverage.
+`test:coverage` runs every Vitest file, as CI does; `package.json` has per-area scripts for quick runs. For other areas, inspect nearby tests and choose behavior-focused coverage.
 
-Playwright configuration is `playwright.config.ts`; specs live in `e2e/`. It starts/reuses the frontend at port 8080. Backend-dependent specs require their supporting services. Use `npm run e2e` for the full browser suite when the scope and environment justify it.
+`playwright.config.ts` runs `e2e/mocked/` on a fake API at port 8089 (`E2E_MOCKED_PORT` changes it) and needs no backend. `playwright.live.config.ts` runs `e2e/live/` and refuses any stack but the disposable one; use `node scripts/e2e-live.mjs run` from the root.

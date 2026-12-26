@@ -6,7 +6,7 @@
 > postings that guide surveys ask an AI Engineer to build. It covers what the term actually means,
 > where it sits relative to plain LLM calls and RAG, and uses this project's own two agents —
 > already shipped — as the worked example throughout. It does not assign build steps; those live in
-> [PF-AI007](../../../plans/in-progress/learning/PF-AI007-tool-calling-agents-smolagents-todo.md) and
+> [PF-AI007](../../../plans/done/learning/PF-AI007-tool-calling-agents-smolagents-todo.md) and
 > [PF-AI008](../../../plans/done/learning/PF-AI008-langgraph-financial-advisor.md).
 
 ---
@@ -85,9 +85,9 @@ Four ingredients, all present in both of this project's agents:
 | Ingredient | In `CategorizerAgent` | In the `financial_advisor` graph |
 |---|---|---|
 | **Tools** — typed functions the model can call | 3: `search_category_rules`, `find_similar_transactions`, `list_all_categories` ([app/agents/tools/](../../../services/ai-service/app/agents/tools/)) | 4: `get_pyramid_scores`, `get_cashflow_summary`, `get_spending_by_category`, `get_investment_summary` ([advisor_tools.py](../../../services/ai-service/app/agents/advisor_tools.py)) |
-| **A loop** — the model re-enters reasoning after seeing a tool's result | `ToolCallingAgent(max_steps=3)` — smolagents runs the ReAct loop internally | `agent → tools → agent` edges in the `StateGraph`, looping until `should_continue` returns `END` |
+| **A loop** — the model re-enters reasoning after seeing a tool's result | `ToolCallingAgent(max_steps=4)` — smolagents runs the ReAct loop internally | `agent → tools → agent` edges in the `StateGraph`, looping until `should_continue` returns `END` |
 | **State** — what persists across loop iterations | The agent's own step memory (`self._agent.memory.steps`) — scoped to one `.categorize()` call | `AdvisorState` ([state.py](../../../services/ai-service/app/agents/state.py)) — messages, fetched data, and a `session_id` checkpointed by `MemorySaver` **across separate HTTP requests** |
-| **A stopping condition** | `max_steps=3` — a hard iteration cap, not a semantic "done" signal | `should_continue`: no `tool_calls` on the last `AIMessage` → `END`; an `error` → `fallback` node |
+| **A stopping condition** | `max_steps=4` — a hard iteration cap, not a semantic "done" signal | `should_continue`: no `tool_calls` on the last `AIMessage` → `END`; an `error` → `fallback` node |
 
 The state row is the one worth sitting with. `CategorizerAgent`'s loop is self-contained — it starts
 and ends inside one function call, so a plain list of steps is state enough. The advisor's loop
@@ -117,7 +117,7 @@ than the other way around.
 "pick the right tool out of 3, in roughly the right order, and stop." It doesn't need branching
 logic, it doesn't need to survive across requests, and it doesn't need conditional routing — it
 needs a tight loop with a hard step cap. smolagents gives you exactly that with almost no
-boilerplate: `ToolCallingAgent(tools=[...], model=..., max_steps=3)`. Reach for this shape when the
+boilerplate: `ToolCallingAgent(tools=[...], model=..., max_steps=4)`. Reach for this shape when the
 task is "call 1–3 tools in a sensible order and produce one structured answer" — classification,
 enrichment, single-turn lookups.
 
@@ -170,8 +170,8 @@ agent-specific bug in principle, but a class of collision you only meet once a p
 than one* agent's worth of tools living side by side — worth flagging because "agents" plural is
 where most real codebases end up.
 
-**4. `max_steps` is a safety valve, not a semantic decision.** `CategorizerAgent` caps at 3 steps
-because its own strategy needs exactly rules → history → vocabulary. That number is a design
+**4. `max_steps` is a safety valve, not a semantic decision.** `CategorizerAgent` caps at 4 steps:
+its strategy needs rules → history → vocabulary, and smolagents counts the final answer as a step too. That number is a design
 decision tied to the task, not a magic constant — a step cap set too low silently truncates a
 legitimate multi-tool investigation; set too high (or absent) risks the model looping indefinitely
 on ambiguous input, burning tokens and latency with nothing to show for it. Always size the cap to
@@ -283,7 +283,7 @@ Two follow-ups worth having an answer ready for:
 - LangGraph — Persistence / checkpointing → https://langchain-ai.github.io/langgraph/concepts/persistence/ — the mechanism behind `AdvisorState` surviving across HTTP requests
 
 **Project-local**
-- [PF-AI007-tool-calling-agents-smolagents-todo.md](../../../plans/in-progress/learning/PF-AI007-tool-calling-agents-smolagents-todo.md) — the full build plan, including the ReAct walkthrough table with a data-source column per tool
+- [PF-AI007-tool-calling-agents-smolagents-todo.md](../../../plans/done/learning/PF-AI007-tool-calling-agents-smolagents-todo.md) — the full build plan, including the ReAct walkthrough table with a data-source column per tool
 - [PF-AI008-langgraph-financial-advisor.md](../../../plans/done/learning/PF-AI008-langgraph-financial-advisor.md) — the full build plan, including the "bulan itu" motivating bug
 - [app/agents/](../../../services/ai-service/app/agents/) — both agents' real code
 
@@ -292,7 +292,7 @@ Two follow-ups worth having an answer ready for:
 ## Self-check
 
 1. `journey_advisor.py` calls an LLM and returns structured JSON. Why isn't it an agent?
-2. `CategorizerAgent` caps at `max_steps=3`. What would happen to a legitimate answer if that were
+2. `CategorizerAgent` caps at `max_steps=4`. What would happen to a legitimate answer if that were
    set to 1? What would happen to cost/latency if it were removed entirely?
 3. Why does the financial advisor need a checkpointer keyed by `session_id`, but the categorizer
    doesn't need anything like it?

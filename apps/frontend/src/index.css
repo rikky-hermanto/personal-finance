@@ -51,8 +51,9 @@
 
     /* Functional — unchanged across themes */
     --success: 170 90% 32%;
-    --income:  158 64% 52%;
-    --expense: 354 70% 54%;          /* slightly deeper red for light bg readability */
+    /* Money in and out: the success and destructive hues, dark enough for 12px text (4.5:1). */
+    --income:  170 90% 26%;
+    --expense: 354 72% 48%;
     --warning: 35 91% 50%;
     --info: 220 91% 55%;
 
@@ -64,6 +65,12 @@
 
     /* Zen extras */
     --font-title: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+    /* Journey pyramid layers (base, filled-to-score band). Pastel per level; design tokens, not data. */
+    --pyramid-1: #dbe8f7; --pyramid-1-fill: #bcd5f1;
+    --pyramid-2: #dcefdc; --pyramid-2-fill: #bde0bd;
+    --pyramid-3: #f8ecc0; --pyramid-3-fill: #f1da8c;
+    --pyramid-4: #f8dccb; --pyramid-4-fill: #f1c2a3;
+    --pyramid-5: #f7d6dc; --pyramid-5-fill: #efb7c2;
 
     /* Net Worth zen page */
     --zen-faint: 0 0% 61%;           /* #9B9B9B */
@@ -71,14 +78,19 @@
     --zen-bar: 38 13% 70%;           /* #BDB6A9 neutral bar */
     --zen-track: 38 21% 91%;         /* #EDE9E2 */
     --zen-track-strong: 39 20% 88%;  /* #E6E1D8 */
-    --zen-positive: 142 76% 36%;     /* #16A34A */
+    --zen-positive: var(--income);
     --zen-caution: 26 90% 37%;       /* #B45309 */
-    --zen-negative: 0 72% 51%;       /* #DC2626 */
+    --zen-negative: var(--expense);
   }
 
   /* ── Dark mode (Toloshi) ───────────────────────────────────────────── */
   .dark {
     color-scheme: dark;
+    --pyramid-1: #1c2938; --pyramid-1-fill: #26405e;
+    --pyramid-2: #1d3022; --pyramid-2-fill: #2a4c31;
+    --pyramid-3: #36301a; --pyramid-3-fill: #56491f;
+    --pyramid-4: #382820; --pyramid-4-fill: #5a3a27;
+    --pyramid-5: #37222a; --pyramid-5-fill: #58313c;
 
     --background: 240 10% 3%;
     --foreground: 0 0% 98%;
@@ -119,9 +131,9 @@
     --sidebar-border: 240 6% 10%;
     --sidebar-ring: 220 91% 65%;
 
-    --success: 170 90% 32%;
-    --income:  158 64% 52%;
-    --expense: 0 91% 71%;
+    --success: 170 70% 42%;
+    --income:  170 60% 48%;
+    --expense: 354 90% 73%;
     --warning: 35 91% 60%;
     --info: 220 91% 65%;
 
@@ -136,9 +148,9 @@
     --zen-bar: 240 5% 34%;
     --zen-track: 240 6% 14%;
     --zen-track-strong: 240 6% 16%;
-    --zen-positive: 142 69% 58%;
+    --zen-positive: var(--income);
     --zen-caution: 38 92% 50%;
-    --zen-negative: 0 91% 71%;
+    --zen-negative: var(--expense);
   }
 }
 

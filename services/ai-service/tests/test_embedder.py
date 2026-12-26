@@ -101,3 +101,19 @@ def test_embed_item_search_text_joins_with_pipe():
     text = item.search_text()
     assert " | " in text
     assert text.startswith("TRANSFER")
+
+
+@pytest.mark.asyncio
+async def test_embed_provider_failure_is_recorded_and_re_raised_before_anything_is_stored(mock_provider_and_asyncpg):
+    provider, conn = mock_provider_and_asyncpg
+    provider.embed_documents = AsyncMock(side_effect=RuntimeError("429 rate limit"))
+    service = EmbeddingService(provider=provider, db_url="postgresql://test")
+
+    with patch("app.services.embedder.langfuse") as langfuse:
+        with pytest.raises(RuntimeError, match="429"):
+            await service.embed_and_store([EmbedItem(transaction_id=1, description="GOPAY FOOD")], OWNER)
+
+    generation = langfuse.start_observation.return_value
+    generation.update.assert_called_once_with(level="ERROR", status_message="429 rate limit")
+    generation.end.assert_called_once_with()
+    conn.execute.assert_not_awaited()

@@ -65,7 +65,7 @@ verbatim as `default_categories`. Two adaptations were required:
    don't exist in that list — exactly the "measures a fiction" failure STEP 1 exists to prevent, just
    from the opposite direction (too narrow rather than invented).
    Instead, `default_categories` was taken from
-   [`TransactionPipelineService.DefaultCategories`](../../../apps/api/src/PersonalFinance.Application/Services/TransactionPipelineService.cs#L17-L22) —
+   [`TransactionPipelineService.DefaultCategories`](../../../../apps/api/src/PersonalFinance.Application/Services/TransactionPipelineService.cs#L17-L22) —
    the exact hardcoded fallback list production itself passes to `/categorize` whenever a user's
    `category_rules` table doesn't yet carry the full set. It's cross-checked against the
    independently-seeded `category_presets` table (16 of its 17 distinct categories match exactly;

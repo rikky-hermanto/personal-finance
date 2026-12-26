@@ -1,7 +1,7 @@
 # PF-058 — Settings Page + Categories Nesting
 
 > **GitHub Issue:** [#81](https://github.com/rikky-hermanto/personal-finance/issues/81)
-> **Status:** TODO
+> **Status:** Done
 > **Depends on:** PF-056 (Cashflow workspace shell — establishes page shell pattern)
 > **Parallel with:** PF-057
 

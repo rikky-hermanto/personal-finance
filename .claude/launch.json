@@ -14,12 +14,6 @@
       "port": 7208
     },
     {
-      "name": "api-go",
-      "runtimeExecutable": "go",
-      "runtimeArgs": ["run", "./api-go/main.go"],
-      "port": 7209
-    },
-    {
       "name": "full-stack",
       "runtimeExecutable": "docker",
       "runtimeArgs": ["compose", "up", "--build"],

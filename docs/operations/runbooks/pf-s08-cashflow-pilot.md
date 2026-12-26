@@ -49,8 +49,8 @@ Get-Content -Raw supabase/tests/pf-s08-reset-derived.sql |
   docker exec -i $dbContainer psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres -f -
 Get-Content -Raw supabase/tests/pf-s08-deferred-modules-rls.sql |
   docker exec -i $dbContainer psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres -f -
-rtk proxy python scripts/pf_s08_local_http_smoke.py $harness
-rtk proxy python scripts/pf_s08_module_isolation.py $harness
+python scripts/pf_s08_local_http_smoke.py $harness
+python scripts/pf_s08_module_isolation.py $harness
 ```
 
 The RLS and fault SQL tests roll back their fixtures. The HTTP smoke
@@ -102,6 +102,9 @@ replay historical seeds, or apply the disposable fixture mapper.
    Storage denial, checked import/replay/reset, and browser session tests.
    Verify count and value invariants again. Enable only the provisioned
    Cashflow pilot once all gates pass; keep deferred module routes denied.
+   For browser journeys, `node scripts/e2e-live.mjs run` builds and removes its own
+   stack (`personal-finance-e2e-live`). It uses the same 554xx ports, so it refuses
+   to start while a PF-S08 harness is running.
 
 If a gate fails, leave the pilot disabled and retain owner columns/mapping
 for diagnosis. Reverting to permissive RLS policies or serving old unscoped
@@ -195,7 +198,7 @@ Gemini 3 models can't finish an advisor tool round trip with the installed
 missing a thought_signature", and the advisor returns its fallback reply. The
 live check then prints a `warn` line and checks only that the answer leaks
 nothing; the advisor's tool path itself is still checked directly against the
-API without the LLM. `gemini-2.5-flash` works but has a small free daily quota.
+API without the LLM. `gemini-2.5-flash` worked, but it was shut down on 2026-12-01; Claude Haiku 5.5 passed the advisor checks on 2026-12-20.
 
 **Evidence (2026-10-15, local):**
 

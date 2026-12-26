@@ -1,20 +1,20 @@
 # Supabase Migration — Current Implementation and Remaining Scope
 
-> **Code reviewed:** 2026-10-08. Capability status is based on source/migrations. GitHub PF-S issue/project closure and the live database's applied migration list were not checked.
+> **Code reviewed:** 2026-12-24. Capability status is based on source/migrations. The live database's applied migration list was not checked. GitHub issues #71 to #76 are still open although PF-S08, S09, S10 and the S13 capability are done.
 
 ## Decision and current topology
 
 The .NET middle tier and Python AI service remain. Supabase replaces EF Core persistence with PostgREST and supplies local Postgres 17, Storage and Realtime. AI embeddings/retrieval/aggregation use direct asyncpg queries. The Persistence project is gone; schema changes are timestamped SQL migrations.
 
-The standard wizard is synchronous: file → .NET parser/AI client → review → submit. Successful submit triggers optional background embeddings. Browser chat calls FastAPI directly. Browser realtime subscribes to transaction INSERT and invalidates the transaction query. Auth and webhook-based extraction remain future work.
+The standard wizard is synchronous: file → .NET parser/AI client → review → submit. Successful submit triggers optional background embeddings. The browser signs in with Supabase Auth and reaches AI chat through the .NET API. Browser realtime subscribes to transaction INSERT and invalidates the transaction query. Webhook-based extraction remains future work.
 
 ## Phase status
 
 | Phase | Tasks | Actual implementation |
 |---|---|---|
-| 1 — setup/schema | PF-S01–S03 | Implemented: CLI config, schema/seed SQL and permissive initial app RLS |
+| 1 — setup/schema | PF-S01–S03 | Implemented: CLI config, schema/seed SQL and permissive initial app RLS (replaced in phase 3) |
 | 2 — SDK/EF removal | PF-S04–S07 | Implemented: Supabase DI/entities/handlers/services; no Persistence project |
-| 3 — app authentication | PF-S08/S09 | Not implemented: no JWT registration, login/session forwarding or tenant-enforcing app policies |
+| 3 — app authentication | PF-S08/S09 | Implemented, accepted 2026-10-16: JWKS validation, sign-in and token forwarding, owner RLS. Not done: public signup, Supabase Cloud rollout |
 | 4 — Storage | PF-S10 | Bucket/client implemented; experimental endpoint uses it; normal wizard does not |
 | 5 — event-driven extraction | PF-S11 | Not implemented: no statement_uploads schema, processing webhook or result writeback |
 | 5 — realtime | PF-S12 | Transaction INSERT scope implemented by PF-AI005; original upload-status scope still missing |
@@ -24,9 +24,9 @@ PF-S09 is frontend Auth, not Storage. Capability overlap with the AI track shoul
 
 ## Implemented paths
 
-- **Persistence:** AddSupabase creates a singleton SDK client using server-side ServiceRoleKey. Application services/handlers use PostgREST. Many app RLS policies remain allow-all; service-role access and placeholder user IDs do not provide tenant isolation.
-- **Storage:** migration creates private bank-statements bucket and path policies; IFileStorageService/StorageService exist. upload-preview-new uses a placeholder user path. Its CSV branch uploads/downloads and calls the full TransactionPipelineService. PDFs/images return 202 without further processing.
-- **Realtime:** migration 20260706000001_add_realtime.sql publishes public.transactions. useRealtimeTransactions subscribes to INSERT, and TransactionsTab debounces notifications and refetches. It is not statement upload status tracking.
+- **Persistence:** AddSupabase creates one SDK client per request with the anon key and the caller's token, so owner RLS applies. The service-role key is used only to write the shared FX-rate cache. Application services/handlers use PostgREST; imports, rules, accounts and Bucket preferences go through checked SQL functions.
+- **Storage:** migration creates private bank-statements bucket and path policies; IFileStorageService/StorageService exist. upload-preview-new uses a placeholder user path and is closed by the route allowlist. Its CSV branch uploads/downloads and calls the full TransactionPipelineService. PDFs/images return 202 without further processing.
+- **Realtime:** migration 20260706000001_add_realtime.sql publishes public.transactions. useRealtimeTransactions subscribes to the signed-in user's INSERTs, and TransactionsTab debounces notifications and refetches. It is not statement upload status tracking.
 - **RAG:** transaction_embeddings stores vector(1536) with model metadata. Gemini/OpenAI embedding adapters and model-filtered retrieval are implemented; FlashRank, /ask, /ask/stream, query planning and deterministic aggregation exist. Full-text/RRF alternatives exist but vector stays default after the historical benchmark. Failed background embedding has no durable retry queue.
 
 ## Remaining target flow
@@ -40,8 +40,6 @@ The following is planned, not current:
 
 No reviewed migration defines statement_uploads, and FastAPI has no /webhooks/process route. Existing transaction INSERT subscriptions cannot substitute for job-status ownership/completion. Keep the standard upload path until the job pipeline is implemented and tested.
 
-Auth work must cover JWT validation, frontend login/session forwarding, data ownership, service-role boundaries and cross-user tests. The current LangGraph MemorySaver session key is not authenticated ownership.
-
 ## Local environment and schema operations
 
 Supabase config: API 54321, Postgres 17 on 54322, Studio 54323. Compose still retains Postgres 16 on 5432, and npm start starts both. The .NET health probe's connection string is separate from Supabase persistence. Compose has not been updated into a complete Supabase deployment.
@@ -49,12 +47,12 @@ Supabase config: API 54321, Postgres 17 on 54322, Studio 54323. Compose still re
 From repository root, for explicitly intended local startup/migration operations:
 
 ```powershell
-rtk proxy npx supabase start
-rtk proxy npx supabase migration list --local
-rtk proxy npx supabase db push --local
+npx supabase start
+npx supabase migration list --local
+npx supabase db push --local
 ```
 
-API startup does not apply migrations. Database reset removes data; remote push is separate from local setup. No startup/migration/reset was performed by this documentation sync. See [setup](../SETUP.md).
+API startup does not apply migrations. Database reset removes data; remote push is separate from local setup. See [setup](../SETUP.md).
 
 ## Supabase Cloud go-live checklist
 
@@ -68,7 +66,6 @@ API startup does not apply migrations. Database reset removes data; remote push 
 
 | Scope | Needed evidence |
 |---|---|
-| Auth | Login → forwarded JWT → identity-scoped access; cross-user denial |
 | Storage integration | Correct identity/path policies and actual file roundtrip under chosen runtime |
 | Webhook extraction | Job delivery, retries/idempotency, bounded extraction, validated writeback, failed/completed state |
 | Upload-status realtime | Scoped subscriptions, reconnect and error/completion UI |
