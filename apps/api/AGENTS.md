@@ -36,4 +36,4 @@ dotnet test PersonalFinance.slnx
 dotnet test PersonalFinance.slnx --filter "FullyQualifiedName~TestMethodName"
 ```
 
-Tests are in `tests/PersonalFinance.Tests/`, using xUnit/Moq and `MethodName_Condition_ExpectedResult` naming. Prefer pure logic tests or mocked service boundaries. Inspect skipped Supabase integration tests before claiming coverage; do not unskip without the required harness.
+Tests are in `tests/PersonalFinance.Tests/`, using xUnit/Moq and `MethodName_Condition_ExpectedResult` naming. Prefer pure logic tests or mocked service boundaries. Test Supabase-backed classes on `Support/FakePostgrest.cs`; it checks requests, not RLS or SQL. No test is skipped, so don't add a `Skip`.

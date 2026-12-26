@@ -53,9 +53,7 @@ ide mentah
    │                              │
    ▼                              ▼
    /plan ......................... rencana implementasi
-   /review-plan .................. stress-test rencananya
    /execute ...................... bangun
-   /po-review · /ux-review ....... acceptance criteria & UX
    /compliance gate .............. GATE TERAKHIR sebelum rilis — copy final, angka final
    /commit
 ```

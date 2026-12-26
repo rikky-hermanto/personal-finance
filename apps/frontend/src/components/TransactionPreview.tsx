@@ -5,6 +5,8 @@ import { Edit2, Check, Send, Hash, TrendingUp, TrendingDown, Wallet, ChevronsUpD
 import { cn } from '@/lib/utils';
 import { formatCurrency } from '@/lib/format';
 import { findRowProblems, splitZeroAmountRows, summarizeImport } from '@/lib/importPreview/importPreview';
+import { formatAmountInput, parseAmountInput } from '@/lib/importPreview/amountInput';
+import { formatStatementDate as formatDate, toDateInput, withDay } from '@/lib/importPreview/statementDate';
 import * as transactionsApi from '@/api/transactionsApi';
 import DataTable, { DataTableColumn } from '@/components/DataTable';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -19,6 +21,8 @@ interface TransactionPreviewProps {
   onBack: () => void;
   fileHash?: string | null;
   fileName?: string | null;
+  /** Rows that look like transactions but could not be read, so they are not in the list. */
+  unreadRows?: number;
 }
 
 const CORE_CATEGORIES = [
@@ -38,14 +42,6 @@ const CORE_CATEGORIES = [
   'Insurance',
   'Other'
 ];
-
-const formatDate = (ds: string) => {
-  const format = localStorage.getItem('pf_date_format') || 'DD/MM/YYYY';
-  const d = new Date(ds);
-  if (format === 'MM/DD/YYYY') return d.toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
-  if (format === 'YYYY-MM-DD') return d.toISOString().split('T')[0];
-  return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
-};
 
 /**
  * Auto-scaling text component to prevent overflow in cards
@@ -145,13 +141,22 @@ const CategoryCombobox = ({ value, options, onChange }: CategoryComboboxProps) =
   );
 };
 
-const formatAmountInput = (v: number): string =>
-  Math.round(Math.abs(v)).toLocaleString('id-ID');
+/** Holds the text while the user types; formatting it on every key would eat the decimal comma. */
+const AmountInput = ({ amount, className, onChange }: { amount: number; className: string; onChange: (amount: number) => void }) => {
+  const [text, setText] = useState(() => formatAmountInput(amount));
+  return (
+    <input
+      type="text"
+      inputMode="decimal"
+      aria-label="Amount"
+      value={text}
+      onChange={(e) => { setText(e.target.value); onChange(parseAmountInput(e.target.value)); }}
+      className={className}
+    />
+  );
+};
 
-const parseAmountInput = (s: string): number =>
-  parseFloat(s.replace(/\./g, '').replace(',', '.')) || 0;
-
-const TransactionPreview = ({ transactions, onConfirm, onBack, fileHash, fileName }: TransactionPreviewProps) => {
+const TransactionPreview = ({ transactions, onConfirm, onBack, fileHash, fileName, unreadRows = 0 }: TransactionPreviewProps) => {
   const queryClient = useQueryClient();
   const [{ kept: initialRows, skipped: zeroAmountRows }] = useState(() => splitZeroAmountRows(transactions));
   const [editedTransactions, setEditedTransactions] = useState<Transaction[]>(initialRows);
@@ -258,16 +263,6 @@ const TransactionPreview = ({ transactions, onConfirm, onBack, fileHash, fileNam
             : t
         )
       );
-    }
-  };
-
-  const toISODate = (ds: string) => {
-    try {
-      const d = new Date(ds);
-      if (isNaN(d.getTime())) return "";
-      return d.toISOString().split('T')[0];
-    } catch {
-      return "";
     }
   };
 
@@ -395,14 +390,9 @@ const TransactionPreview = ({ transactions, onConfirm, onBack, fileHash, fileNam
   const amountInput = (tx: Transaction) => (
     <div className="flex items-center gap-1 justify-end">
       <span className="text-xs font-medium text-muted-foreground">{tx.flow === 'CR' ? '+' : '−'} Rp</span>
-      <input
-        type="text"
-        inputMode="numeric"
-        value={formatAmountInput(tx.amount)}
-        onChange={(e) => {
-          const val = parseAmountInput(e.target.value);
-          handleFieldChange(tx.id, 'amount', tx.flow === 'CR' ? val : -val);
-        }}
+      <AmountInput
+        amount={tx.amount}
+        onChange={(val) => handleFieldChange(tx.id, 'amount', tx.flow === 'CR' ? val : -val)}
         className={cn(selectCls, "w-28 text-right")}
       />
     </div>
@@ -429,7 +419,7 @@ const TransactionPreview = ({ transactions, onConfirm, onBack, fileHash, fileNam
         </td>
         <td className="px-4 py-2 whitespace-nowrap">
           {isEditing
-            ? <input type="date" value={toISODate(tx.date)} onChange={(e) => handleFieldChange(tx.id, 'date', e.target.value)} className={cn(selectCls, "w-32")} autoFocus />
+            ? <input type="date" value={toDateInput(tx.date)} onChange={(e) => handleFieldChange(tx.id, 'date', withDay(tx.date || (editSnapshot?.date ?? ''), e.target.value))} className={cn(selectCls, "w-32")} autoFocus />
             : <span className="font-mono text-xs text-muted-foreground tabular-nums">{formatDate(tx.date)}</span>}
         </td>
         <td className="px-4 py-2">
@@ -551,6 +541,12 @@ const TransactionPreview = ({ transactions, onConfirm, onBack, fileHash, fileNam
             </span>
           )}
         </p>
+        {unreadRows > 0 && (
+          <p role="alert" className="mt-2 flex items-center gap-1.5 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+            {unreadRows} {unreadRows === 1 ? 'row' : 'rows'} in the file could not be read and {unreadRows === 1 ? 'is' : 'are'} not in this list. Compare it with your statement before you submit.
+          </p>
+        )}
       </div>
 
       {/* Summary Cards */}

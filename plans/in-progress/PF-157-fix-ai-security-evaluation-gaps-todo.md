@@ -11,10 +11,10 @@ recommended:
 # PF-157 — Fix the gaps from the 2026-11-23 AI security evaluation
 
 > **GitHub Issue:** (to create: `[PF-157] Fix the gaps from the 2026-11-23 AI security evaluation`)
-> **Status:** To Do
+> **Status:** In Progress (all steps done and merged on 2026-11-23 as `2b6d4a13`; waits for the owner's acceptance)
 > **Started:** 2026-11-23
 > **Planned from branch:** main
-> **Depends on:** PR #130 (PF-156 Phase 1) merged first. It edits `Program.cs`, `main.py`, `config.py` and the AI service `Dockerfile`, which this plan also touches. If PF-148 (non-root container, pinned compose images) lands before STEP 14, rebase STEP 14 onto its Dockerfile.
+> **Depends on:** nothing any more. This plan was merged before PR #130 (PF-156 Phase 1), so #130 has to be rebased on it. #130 edits `Program.cs`, `main.py`, `config.py` and the AI service `Dockerfile`, which this plan also touches. If PF-148 (non-root container, pinned compose images) lands before STEP 14, rebase STEP 14 onto its Dockerfile.
 > **Sensitive:** auth (per-user rate limits, agent guards, CI and supply-chain gates), money (advisor thresholds, AI portfolio review disclosure). Never paste a token, key or statement text into a test or doc.
 > **Board objective:** Limit how often AI can be called, make the advisor use the app's real scoring bars, mark AI portfolio reviews as not advice, and lock dependency versions.
 
@@ -52,11 +52,11 @@ The evaluation in [2026-11-23-ai-security-evaluation.md](../../docs/records/secu
 - [x] The AI portfolio review page shows a disclosure with wording cleared by `/compliance`, and the snapshot's provider and model come from the AI service, never from the browser.
   > Verification note: Built and type-checked; rendered on the landing tab, the run button and the result page. Provenance covered by the Python and .NET tests. Not viewed in a browser, and no live review was run.
 - [x] `services/ai-service/requirements.txt` is a hashed lockfile, the Docker image installs from it, CI tests against it, and `pip-audit` on it reports only advisories recorded in `docs/references/accepted-risks.md`.
-  > Verification note: Image builds from it with `--require-hashes`; `pytest` passes against it in the Linux image (382); `pip-audit` reports 'no known vulnerabilities, 17 ignored', all 11 ids in `pip-audit-ignore.txt` and `accepted-risks.md`. The CI job is edited but has not run on GitHub.
+  > Verification note: Image builds from it with `--require-hashes`; `pytest` passes against it in the Linux image (382); `pip-audit` reports 'no known vulnerabilities, 17 ignored', all 11 ids in `pip-audit-ignore.txt` and `accepted-risks.md`. The CI job has since run green on GitHub (checked 2026-12-24).
 - [x] `zod` is at 4.6.7 or later and `npm audit --omit=dev --audit-level=high` is clean.
   > Verification note: `zod` 4.6.7; `npm audit --omit=dev --audit-level=high` exits 0 (two moderate `react-router` findings remain, accepted in PF-147).
 - [x] A separate `security-audit` workflow runs the three audits weekly and on dependency changes. Third-party actions are pinned to commit SHAs, and the deploy smoke test for `/mcp/` cannot hang.
-  > Verification note: Files written and parsed; actions pinned to SHAs; smoke test has `--max-time 10`. None of it has run on GitHub yet.
+  > Verification note: Files written and parsed; actions pinned to SHAs; smoke test has `--max-time 10`. `security-audit` has since run green on dependency pull requests (checked 2026-12-24).
 - [x] `pytest` fails when the injection scanner's fixture block rate drops below target or a benign query is flagged, and the live harness accepts `--samples`.
   > Verification note: Gate test passes; it fails with half the patterns removed (62%). `--samples` tested with a stubbed answerer (2 tests).
 - [x] `accepted-risks.md`, `ai-threat-model.md`, `API-endpoints.md` and the evaluation report match what shipped.

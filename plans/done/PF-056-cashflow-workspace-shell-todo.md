@@ -1,7 +1,7 @@
 # PF-056 — Cashflow Workspace Shell (Tabs + Sidebar IA Update)
 
 > **GitHub Issue:** [#79](https://github.com/rikky-hermanto/personal-finance/issues/79)
-> **Status:** TODO
+> **Status:** Done
 > **Depends on:** PF-055 (URL routing migration — MUST be done first)
 > **Feeds into:** PF-057 (Cashflow Overview tab content)
 

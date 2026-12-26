@@ -93,7 +93,7 @@ Apply via `supabase db push`.
 
 ### 2. Domain entities
 
-Mirror the pattern from [Asset.cs](apps/api/src/PersonalFinance.Domain/Entities/Asset.cs) — `BaseModel` + `[Table]` + `[PrimaryKey("id", shouldInsert: false)]` + `[Column("snake_case")]`.
+Mirror the pattern from [Asset.cs](../../../apps/api/src/PersonalFinance.Domain/Entities/Asset.cs) — `BaseModel` + `[Table]` + `[PrimaryKey("id", shouldInsert: false)]` + `[Column("snake_case")]`.
 
 - `apps/api/src/PersonalFinance.Domain/Entities/InvestmentSetup.cs`
 - `apps/api/src/PersonalFinance.Domain/Entities/InvestmentHolding.cs`
@@ -110,7 +110,7 @@ Mirror the pattern from [Asset.cs](apps/api/src/PersonalFinance.Domain/Entities/
 
 ### 4. Commands + handlers
 
-Mirror [CreateAssetCommandHandler.cs](apps/api/src/PersonalFinance.Application/Commands/Assets/CreateAssetCommandHandler.cs) — primary-ctor injects `Supabase.Client`, `IValidator<T>`, `ILogger<>`; `await validator.ValidateAndThrowAsync(...)`; `supabase.From<T>().Insert(entity)`; return `result.Models.First()`.
+Mirror [CreateAssetCommandHandler.cs](../../../apps/api/src/PersonalFinance.Application/Commands/Assets/CreateAssetCommandHandler.cs) — primary-ctor injects `Supabase.Client`, `IValidator<T>`, `ILogger<>`; `await validator.ValidateAndThrowAsync(...)`; `supabase.From<T>().Insert(entity)`; return `result.Models.First()`.
 
 `apps/api/src/PersonalFinance.Application/Commands/Investments/`:
 - `CreateInvestmentSetupCommand[Handler|Validator].cs`
@@ -122,13 +122,13 @@ Mirror [CreateAssetCommandHandler.cs](apps/api/src/PersonalFinance.Application/C
 ### 5. Service + interface
 
 - `apps/api/src/PersonalFinance.Application/Interfaces/IPortfolioReviewClient.cs` — single method `Task<PortfolioReviewResponseDto> ReviewAsync(PortfolioReviewRequestDto request, CancellationToken ct)`
-- `apps/api/src/PersonalFinance.Infrastructure/External/PortfolioReviewClient.cs` — sibling to [LlmExtractionClient.cs](apps/api/src/PersonalFinance.Infrastructure/External/LlmExtractionClient.cs). Typed `HttpClient`, `JsonNamingPolicy.SnakeCaseLower`, posts to `/portfolio-review`, maps `502 UNAVAILABLE` → `LlmExtractionException(isTransient: true)`. Separate from `LlmExtractionClient` because the timeout (120s) and JSON shape differ enough — same rationale as `ILlmCategorizationClient` and `ILlmSuggestionClient` being separate.
+- `apps/api/src/PersonalFinance.Infrastructure/External/PortfolioReviewClient.cs` — sibling to [LlmExtractionClient.cs](../../../apps/api/src/PersonalFinance.Infrastructure/External/LlmExtractionClient.cs). Typed `HttpClient`, `JsonNamingPolicy.SnakeCaseLower`, posts to `/portfolio-review`, maps `502 UNAVAILABLE` → `LlmExtractionException(isTransient: true)`. Separate from `LlmExtractionClient` because the timeout (120s) and JSON shape differ enough — same rationale as `ILlmCategorizationClient` and `ILlmSuggestionClient` being separate.
 
 Archetype catalogue lives in `apps/api/src/PersonalFinance.Application/Investments/ArchetypeCatalog.cs` as a static `IReadOnlyDictionary<string, Archetype>` — the same 8 records used by the frontend, sent to the AI in the prompt context. Single source of truth, exposed via `GET /api/investments/archetypes`.
 
 ### 6. Controller
 
-`apps/api/src/PersonalFinance.Api/Controllers/InvestmentsController.cs` — mirror [AssetsController.cs](apps/api/src/PersonalFinance.Api/Controllers/AssetsController.cs):
+`apps/api/src/PersonalFinance.Api/Controllers/InvestmentsController.cs` — mirror [AssetsController.cs](../../../apps/api/src/PersonalFinance.Api/Controllers/AssetsController.cs):
 - `GET    /api/investments/archetypes` — static catalogue
 - `GET    /api/investments/setups` — list all
 - `GET    /api/investments/setups/{id}` — single + holdings
@@ -169,7 +169,7 @@ Mirror the pattern from `services/ai-service/app/main.py` (`/parse-pdf` route) a
 
 ### 1. Sidebar nav item
 
-[apps/frontend/src/components/Sidebar.tsx](apps/frontend/src/components/Sidebar.tsx) — add to `menuItems` (lines 18–22):
+[apps/frontend/src/components/Sidebar.tsx](../../../apps/frontend/src/components/Sidebar.tsx) — add to `menuItems` (lines 18–22):
 
 ```ts
 { id: 'investment', label: 'Investment', icon: TrendingUp, path: '/investment', matchPrefix: '/investment' },
@@ -179,7 +179,7 @@ Import `TrendingUp` from `lucide-react` (line 3).
 
 ### 2. Routes
 
-[apps/frontend/src/App.tsx](apps/frontend/src/App.tsx) — add route group mirroring the Cashflow pattern at lines 47–55:
+[apps/frontend/src/App.tsx](../../../apps/frontend/src/App.tsx) — add route group mirroring the Cashflow pattern at lines 47–55:
 
 ```tsx
 <Route path="/investment" element={<InvestmentLayout />}>
@@ -193,7 +193,7 @@ Import `TrendingUp` from `lucide-react` (line 3).
 ### 3. Pages
 
 `apps/frontend/src/pages/investment/`:
-- `InvestmentLayout.tsx` — thin shell with `<Outlet />`. No top tabs yet (single feature in this slice); structure mirrors [CashflowLayout.tsx](apps/frontend/src/pages/cashflow/CashflowLayout.tsx) without the Tabs component.
+- `InvestmentLayout.tsx` — thin shell with `<Outlet />`. No top tabs yet (single feature in this slice); structure mirrors [CashflowLayout.tsx](../../../apps/frontend/src/pages/cashflow/CashflowLayout.tsx) without the Tabs component.
 - `InvestmentHome.tsx` — setup list + empty state + "+ New setup" CTA. shadcn `Card`, `Button`.
 - `InvestmentWizard.tsx` — 3-step state machine (`step: 1 | 2 | 3`). Internal state only; submit on Step 3 calls `createSetup` → `upsertHoldings` → `runReview`, then navigates to `/investment/:setupId/review/:snapshotId`. shadcn `Input`, `Select`, `Table`, `RadioGroup`, `Progress`.
 - `InvestmentSetupDetail.tsx` — setup overview + holdings table + "Run new review" button (one-shot, no history list yet — coming in Slice 2).
@@ -209,7 +209,7 @@ Import `TrendingUp` from `lucide-react` (line 3).
 
 ### 5. API client
 
-`apps/frontend/src/api/investmentApi.ts` — plain fetch, mirrors [transactionsApi.ts](apps/frontend/src/api/transactionsApi.ts). `BASE_URL = \`${API_BASE_URL}/api/investments\``. Functions: `listArchetypes`, `listSetups`, `getSetup`, `createSetup`, `updateSetup`, `deleteSetup`, `upsertHoldings`, `runReview`, `getSnapshot`.
+`apps/frontend/src/api/investmentApi.ts` — plain fetch, mirrors [transactionsApi.ts](../../../apps/frontend/src/api/transactionsApi.ts). `BASE_URL = \`${API_BASE_URL}/api/investments\``. Functions: `listArchetypes`, `listSetups`, `getSetup`, `createSetup`, `updateSetup`, `deleteSetup`, `upsertHoldings`, `runReview`, `getSnapshot`.
 
 ### 6. React Query
 
@@ -251,7 +251,7 @@ Query keys: `['investment','archetypes']`, `['investment','setups']`, `['investm
 
 1. **Backend build & test**
    - `cd apps/api && dotnet build PersonalFinance.slnx`
-   - `cd apps/api && dotnet test` — add at minimum one xUnit test per handler (canonical pattern: [CategoryRuleServiceTests.cs](apps/api/tests/PersonalFinance.Tests/Services/CategoryRuleServiceTests.cs)). Tests for `RunPortfolioReviewCommandHandler` mock `IPortfolioReviewClient`.
+   - `cd apps/api && dotnet test` — add at minimum one xUnit test per handler (canonical pattern: [CategoryRuleServiceTests.cs](../../../apps/api/tests/PersonalFinance.Tests/Services/CategoryRuleServiceTests.cs)). Tests for `RunPortfolioReviewCommandHandler` mock `IPortfolioReviewClient`.
 
 2. **Migration**
    - `supabase db push` — confirm 3 new tables exist via Studio at http://localhost:54323.

@@ -101,6 +101,26 @@ public sealed class CashflowMutationServiceTests
         Assert.Equal(JsonValueKind.Null, sent.GetProperty("category_rule").ValueKind);
     }
 
+    [Fact]
+    public async Task SubmitAsync_DateWithoutZone_KeepsItsDayOnAnyHost()
+    {
+        // Arrange: a date edited in the preview arrives as "2026-03-10". Read as host-local, it used to be
+        // stored as 9 March on a host ahead of UTC.
+        var (fake, service, http) = await StartAsync();
+        await using var _ = fake;
+        using var __ = http;
+        fake.On("POST", "rpc/submit_cashflow_import", """{"insertedIds":[1],"insertedCount":1,"duplicateCount":0}""");
+        var row = Row();
+        row.Date = JsonSerializer.Deserialize<DateTime>("\"2026-03-10\"");
+
+        // Act
+        await service.SubmitAsync(Guid.NewGuid(), [row], null, null);
+
+        // Assert
+        var sent = Assert.Single(AssertCheckedCall(fake, "submit_cashflow_import").GetProperty("p_rows").EnumerateArray());
+        Assert.Equal("2026-03-10T00:00:00.0000000Z", sent.GetProperty("date").GetString());
+    }
+
     [Theory]
     [InlineData(true, 1)]
     [InlineData(false, 0)]

@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 import { Transaction } from '@/types/Transaction';
 import TransactionPreview from './TransactionPreview';
 import * as transactionsApi from '@/api/transactionsApi';
+import { getDateFormat } from '@/lib/importPreview/statementDate';
 
 interface FileUploadProps {
   onFileUpload: (files: File[]) => void;
@@ -31,6 +32,7 @@ const FileUpload = ({ onFileUpload }: FileUploadProps) => {
   const [pdfPassword, setPdfPassword]         = useState('');
   const [bankHint, setBankHint]               = useState('');
   const [fileHash, setFileHash]               = useState<string | null>(null);
+  const [unreadRows, setUnreadRows]           = useState(0);
   const [importResult, setImportResult]       = useState<transactionsApi.CashflowImportResult | null>(null);
   const [apiError, setApiError]               = useState<string | null>(null);
   const [showPasswordConfirmation, setShowPasswordConfirmation] = useState(false);
@@ -139,14 +141,14 @@ const FileUpload = ({ onFileUpload }: FileUploadProps) => {
     setIsProcessing(true);
     setApiError(null);
     try {
-      const dateFormat = localStorage.getItem('pf_date_format') || undefined;
       const apiTransactions = await transactionsApi.uploadPreview(
         file,
         pdfPassword,
         bankHint || undefined,
-        dateFormat
+        getDateFormat()
       );
       setFileHash(apiTransactions.hash);
+      setUnreadRows(apiTransactions.unreadRows ?? 0);
       const transactions: Transaction[] = apiTransactions.transactions.map((t: transactionsApi.TransactionDto, idx: number) => {
         let mappedType: 'income' | 'expense' | 'transfer';
         const rawType = t.type.toLowerCase();
@@ -198,19 +200,21 @@ const FileUpload = ({ onFileUpload }: FileUploadProps) => {
 
   const handleConfirmData = useCallback((result: transactionsApi.CashflowImportResult) => {
     setImportResult(result);
-    onFileUpload(uploadedFiles);
+    onFileUpload(uploadedFiles.slice(0, 1));
     setCurrentStep('submitted');
   }, [uploadedFiles, onFileUpload]);
 
+  // Each import handles one file. The others stay in the list, so none is left out without notice.
   const handleStartOver = useCallback(() => {
-    setUploadedFiles([]);
+    const remaining = uploadedFiles.slice(1);
+    setUploadedFiles(remaining);
     setParsedTransactions([]);
     setFileHash(null);
     setImportResult(null);
     setApiError(null);
     setShowPasswordConfirmation(false);
-    setCurrentStep('upload');
-  }, []);
+    setCurrentStep(remaining.length > 0 ? 'review' : 'upload');
+  }, [uploadedFiles]);
 
   // ── Step indicator ──────────────────────────────────────────────────────────
   const renderStepIndicator = () => {
@@ -265,6 +269,7 @@ const FileUpload = ({ onFileUpload }: FileUploadProps) => {
           onBack={() => setCurrentStep('review')}
           fileHash={fileHash}
           fileName={uploadedFiles[0]?.name}
+          unreadRows={unreadRows}
         />
       </div>
     );
@@ -288,7 +293,7 @@ const FileUpload = ({ onFileUpload }: FileUploadProps) => {
             onClick={handleStartOver}
             className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
           >
-            Import more files
+            {uploadedFiles.length > 1 ? `Continue with ${uploadedFiles[1].name} (${uploadedFiles.length - 1} left)` : 'Import more files'}
           </button>
         </div>
       </div>
@@ -382,7 +387,7 @@ const FileUpload = ({ onFileUpload }: FileUploadProps) => {
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-foreground text-background hover:opacity-90 transition-opacity disabled:opacity-40"
           >
             <Eye className="w-3 h-3" strokeWidth={1.5} />
-            {isProcessing ? 'Processing…' : showPasswordConfirmation ? 'No password, proceed' : `Process (${uploadedFiles.length})`}
+            {isProcessing ? 'Processing…' : showPasswordConfirmation ? 'No password, proceed' : uploadedFiles.length > 1 ? `Process first of ${uploadedFiles.length}` : 'Process (1)'}
           </button>
         </div>
       </div>

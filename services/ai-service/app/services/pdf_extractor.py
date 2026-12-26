@@ -21,7 +21,7 @@ class PdfExtractor:
             (full_text, page_count) — text has page-break markers between pages.
 
         Raises:
-            PdfExtractionError — for wrong/missing password, corrupted, or unreadable PDFs.
+            PdfExtractionError — for wrong/missing password, corrupted PDFs, or a page that cannot be read.
         """
         try:
             doc = fitz.open(stream=pdf_bytes, filetype="pdf")
@@ -42,8 +42,10 @@ class PdfExtractor:
                 text = page.get_text()
                 pages.append(f"--- PAGE {i} ---\n{text.strip()}")
             except Exception as e:
+                # Without this page its transactions would be missing and nothing would say so.
                 logger.warning("Failed to extract text from page %d: %s", i, e)
-                pages.append(f"--- PAGE {i} --- [extraction failed]")
+                doc.close()
+                raise PdfExtractionError(f"Failed to read page {i}") from e
 
         doc.close()
 

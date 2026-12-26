@@ -28,7 +28,7 @@ a request written in English into a component that behaves predictably.
 
 Concretely, in this project: when the AI service categorizes a bank transaction, something has to
 tell the model *what job it is doing*. That something is a prompt — a real one, from
-[categorizer.py](../../services/ai-service/app/services/categorizer.py):
+[categorizer.py](../../../services/ai-service/app/services/categorizer.py):
 
 ```
 You are a personal finance transaction classifier.
@@ -66,7 +66,7 @@ Then it shipped, and the actual work started. The text the model actually receiv
 — `PF-125` added the `Bank/Account:` line to it while renaming a field across the whole stack, a
 commit that was not about prompt quality and carries no eval run. That change may have helped, hurt,
 or done nothing; there is no record either way, because the harness that could have answered it
-([eval_categorize.py](../../services/ai-service/evals/eval_categorize.py)) only runs when someone
+([eval_categorize.py](../../../services/ai-service/evals/eval_categorize.py)) only runs when someone
 remembers to run it.
 
 That gap — not the writing — is the part that takes skill and the part interviews probe:
@@ -209,7 +209,7 @@ Two notes worth internalizing:
 
 - **Structured output is not a prompting technique, it's an architectural one.** `tool_use` /
   JSON-mode moves validation from your parser to the provider's. That's why
-  [.claude/rules/ai-service.md](../../.claude/rules/ai-service.md) mandates it and forbids regex
+  [.claude/rules/ai-service.md](../../../.claude/rules/ai-service.md) mandates it and forbids regex
   parsing of free text — a whole failure class deleted rather than prompted around.
 - **`temperature=0.0` for anything extraction-shaped.** Creativity in an extraction task is
   hallucination with better PR. Same rule file makes this explicit.
@@ -364,7 +364,7 @@ system = _SYSTEM_PROMPT.format(categories=", ".join(available_categories))
 ```
 
 …this raises `KeyError: '"category"'` **at request time**, not at import time, not in a test. This
-project's [merchant_suggester.py](../../services/ai-service/app/services/merchant_suggester.py) uses
+project's [merchant_suggester.py](../../../services/ai-service/app/services/merchant_suggester.py) uses
 exactly this pattern today and is one worked example away from it.
 
 The fix is `string.Template` with `$name` placeholders: literal braces are just characters, and
@@ -406,20 +406,20 @@ The AI service has **ten live prompts** and, today, none of the three discipline
 
 | Prompt | Location | Notes |
 |--------|----------|-------|
-| categorize | `services/categorizer.py` `_SYSTEM_PROMPT` | Has a golden set ([`evals/categorize_cases.json`](../../services/ai-service/evals/categorize_cases.json)) — the tightest feedback loop available |
+| categorize | `services/categorizer.py` `_SYSTEM_PROMPT` | Has a golden set ([`evals/categorize_cases.json`](../../../services/ai-service/evals/categorize_cases.json)) — the tightest feedback loop available |
 | answer / answer_narrate | `services/answerer.py` | RAGAS faithfulness scored |
 | query_plan | `services/query_planner.py` | |
 | followup | `services/followup_suggester.py` | |
 | merchant_suggest | `services/merchant_suggester.py` | Uses `.format()` — the brace-collision trap above |
 | portfolio_review | `services/portfolio_reviewer.py` | No eval; free-text output → LLM-as-judge territory |
 | extract_generic | `services/llm_parser.py` | Concatenates the bank hint — a template variable in disguise |
-| extract_superbank | [`app/prompts/superbank_v1.py`](../../services/ai-service/app/prompts/superbank_v1.py) | `_v1` in the filename only |
+| extract_superbank | [`app/prompts/superbank_v1.py`](../../../services/ai-service/app/prompts/superbank_v1.py) | `_v1` in the filename only |
 | journey_advisor | [`app/prompts/journey_advisor_v1.py`](../../services/ai-service/app/prompts/journey_advisor_v1.py) | `_v1` in the filename only |
 
 **What's already good here:** structured output everywhere (Gemini JSON mode / Anthropic
 `tool_use`), `temperature=0.0` on extraction, two real golden sets
-([`eval_extraction.py`](../../services/ai-service/evals/eval_extraction.py),
-[`eval_categorize.py`](../../services/ai-service/evals/eval_categorize.py)) with metrics chosen per
+([`eval_extraction.py`](../../../services/ai-service/evals/eval_extraction.py),
+[`eval_categorize.py`](../../../services/ai-service/evals/eval_categorize.py)) with metrics chosen per
 task type, and Langfuse tracing on every call. That is most of Part 1 and half of Part 2, already
 shipped.
 
@@ -514,8 +514,8 @@ Three follow-ups you should have an answer ready for:
 - Python `string.Template` → https://docs.python.org/3/library/string.html#template-strings — `substitute()` vs `safe_substitute()`
 
 **Project-local**
-- [.claude/rules/ai-service.md](../../.claude/rules/ai-service.md) — the structured-output and `temperature=0.0` rules, and why they're rules
-- [`evals/`](../../services/ai-service/evals/) — the two golden sets and their scorers, as working examples of everything in Part 2
+- [.claude/rules/ai-service.md](../../../.claude/rules/ai-service.md) — the structured-output and `temperature=0.0` rules, and why they're rules
+- [`evals/`](../../../services/ai-service/evals) — the two golden sets and their scorers, as working examples of everything in Part 2
 
 ---
 

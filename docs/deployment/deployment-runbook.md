@@ -316,7 +316,7 @@ Simpan konfigurasi non-secret di file. Nilai ini boleh di-commit, misalnya ke `d
 
 ```yaml
 AI_PROVIDER: gemini
-AI_MODEL: gemini-2.5-flash
+AI_MODEL: gemini-3.5-flash-lite
 EMBEDDING_PROVIDER: gemini
 LOG_LEVEL: INFO
 CASHFLOW_PILOT_ENABLED: "true"

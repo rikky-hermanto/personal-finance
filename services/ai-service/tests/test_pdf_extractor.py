@@ -119,18 +119,14 @@ class _Doc:
         self.closed = True
 
 
-def test_extract_marks_an_unreadable_page_and_keeps_the_rest(caplog):
+# Reason: this used to pin "keep the other pages", which imported a statement with a page missing.
+def test_extract_with_an_unreadable_page_refuses_the_whole_pdf(caplog):
     doc = _Doc([_Page("  first page  "), _Page(error=RuntimeError("broken font table")), _Page("third page")])
 
     with patch("app.services.pdf_extractor.fitz.open", return_value=doc):
         with caplog.at_level("WARNING", logger="app.services.pdf_extractor"):
-            text, pages = PdfExtractor().extract(b"%PDF-fake")
+            with pytest.raises(PdfExtractionError, match="page 2"):
+                PdfExtractor().extract(b"%PDF-fake")
 
-    assert pages == 3
-    assert text == (
-        "--- PAGE 1 ---\nfirst page\n\n"
-        "--- PAGE 2 --- [extraction failed]\n\n"
-        "--- PAGE 3 ---\nthird page"
-    )
     assert "Failed to extract text from page 2" in caplog.text
     assert doc.closed is True

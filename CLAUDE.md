@@ -39,9 +39,10 @@ Cleared = every live indicator scores ≥ 70; Mastered = score 100 (per indicato
 | Cashflow | `/cashflow` | Statement ingestion (LLM + CSV hybrid), transactions, spending analysis, Safe-to-Spend | [cashflow-ingestion.md](docs/features/cashflow-ingestion.md) |
 | Assets | `/assets` | Properties, vehicles, savings accounts, liabilities, net worth balance sheet | — |
 | Investment | `/investment` | IDX stocks, mutual funds, SBN/ORI bonds, crypto, P2P; AI portfolio review | — |
-| Settings | `/settings` | Category rules (106), banks, appearance, regional, data reset | — |
+| Big Purchases | `/big-purchases` | Goals for large purchases, contributions, foundation check against L1/L2 | — |
+| Settings | `/settings` | Category rules, accounts, appearance, regional, data reset | — |
 
-Feature specs: [docs/features/](docs/features/). Roadmap by pyramid level: [README.md](README.md#the-roadmap-by-level).
+Feature specs: [docs/features/](docs/features/). Roadmap by pyramid level: [README.md](README.md#️-the-roadmap-by-level).
 
 ## Architecture
 
@@ -123,7 +124,7 @@ Conventions for each area load automatically from [.claude/rules/](.claude/rules
 
 GitHub Project #4 remains the source of truth for GitHub-linked issue status; local-only tasks use the plan folder and board.
 
-- **Plans:** `plans/backlog/`, `plans/in-progress/`, `plans/done/`, `plans/cancelled/` — one canonical plan per task; learning plans use each status folder's `learning/` subfolder. See `plans/README.md`.
+- **Plans:** `plans/backlog/`, `plans/in-progress/`, `plans/ready-to-review/`, `plans/done/`, `plans/cancelled/` — one canonical plan per task; learning plans use each status folder's `learning/` subfolder. See `plans/README.md`.
 - **Board:** `plans/BOARD.md`. The block between `<!-- loop:begin -->` and `<!-- loop:end -->` is generated from the plan files; do not hand-edit it.
 - **New task:** create the plan in `plans/backlog/` (or `plans/backlog/learning/` for PF-AI) using `/plan`, with a `> **Board objective:** ...` header line, then regenerate the board with `node "$HOME/.claude/skills/loop-lib/scripts/board.mjs" --root . --write`.
 - **Moving a task:** move the plan to its status folder and update its header, links, and board row together. `Ready` and `Blocked` are flags, not folders. When done, move the plan and companions to `plans/done/` and keep historical notes and deferred follow-ups.

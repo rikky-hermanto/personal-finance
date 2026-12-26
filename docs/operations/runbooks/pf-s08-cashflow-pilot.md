@@ -198,7 +198,7 @@ Gemini 3 models can't finish an advisor tool round trip with the installed
 missing a thought_signature", and the advisor returns its fallback reply. The
 live check then prints a `warn` line and checks only that the answer leaks
 nothing; the advisor's tool path itself is still checked directly against the
-API without the LLM. `gemini-2.5-flash` works but has a small free daily quota.
+API without the LLM. `gemini-2.5-flash` worked, but it was shut down on 2026-12-01; Claude Haiku 5.5 passed the advisor checks on 2026-12-20.
 
 **Evidence (2026-10-15, local):**
 

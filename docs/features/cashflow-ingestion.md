@@ -1,6 +1,6 @@
 # Cashflow Ingestion — Bank Statement Parser
 
-> **Code reviewed:** 2026-10-08. Implemented call paths are distinguished from the experimental pipeline; runtime checks were not rerun.
+> **Code reviewed:** 2026-12-24. Implemented call paths are distinguished from the experimental pipeline; runtime checks were not rerun.
 
 The cashflow module combines registered BCA/NeoBank/Superbank signatures, standard CSV mapping and generic AI extraction. A dedicated Wise+FX CSV parser remains absent. This doc covers the parsing strategy, bank detection, validation pipeline, categorization, and the master schema that all sources converge to.
 
@@ -43,7 +43,7 @@ Standard upload-preview
       → user review/edit → submit nonduplicates + file hash/alias
       → background embedding enrichment + transaction INSERT realtime notification
 
-Experimental upload-preview-new
+Experimental upload-preview-new (closed: the route allowlist returns 404)
   ├─ CSV → Storage roundtrip → parser → TransactionPipelineService → preview
   └─ PDF/image → Storage → 202 processing_id → no completing worker yet
 ```
@@ -90,12 +90,21 @@ Each `IBankSignature` implementation declares:
 
 | Bank | Format | BankKey | Parser | Special Handling |
 |------|--------|---------|--------|-----------------|
-| BCA | CSV | `BCA` | `BcaCsvParser` | Semantic-anchor: scans up to 15 lines for `TANGGAL/KETERANGAN/JUMLAH/SALDO`; detects delimiter (`,` / `;` / `\t`); `CABANG` column = BCA-unique fingerprint |
-| NeoBank | PDF | `NEOBANK` | `NeoBankPdfParser` | PdfPig text extraction + regex (`dd MMM yyyy`); amount sign (`-`/`+`) determines `flow`; balance from last 2 numeric matches per entry |
+| BCA | CSV | `BCA` | `BcaCsvParser` | Semantic-anchor: scans up to 15 lines for `TANGGAL/KETERANGAN/JUMLAH/SALDO`; detects delimiter (`,` / `;` / `\t`); `CABANG` column = BCA-unique fingerprint. Dates have no year: the `Periode` line settles it, otherwise the latest year that is not in the future |
+| NeoBank | PDF | `NEOBANK` | `NeoBankPdfParser` | PdfPig text extraction + regex (`dd MMM yyyy`); English or Indonesian months; the first complete `mutation balance` pair after the date is the row's own, unless a later pair continues the running balance. Rows it cannot read are counted, not guessed |
 | Superbank | PDF | `SUPERBANK` | `LlmPdfParser` | Routes to LLM extraction; bank-specific prompt in Python `app/prompts/superbank_v1.py` — but currently `LlmPdfParser` passes `bankHint: null` to the client, so the Superbank prompt is NOT applied via the BankIdentifier path (see note below) |
 | Bank Jago | Screenshot | *(no BankKey)* | `LlmExtractionClient` | Image path bypasses BankIdentifier; `bankHint` passed from frontend `[FromForm]` parameter |
-| Standard / Wise | CSV | `STANDARD` | `DefaultCsvParser` | Generic CSV fallback; auto-detects delimiter; maps `DATE`, `ITEM`, `DESCRIPTION`, `AMOUNT`, `BALANCE`, `WALLET` / `BankAccount` / `Account` headers case-insensitively |
+| Standard / Wise | CSV | `STANDARD` | `DefaultCsvParser` | Generic CSV fallback; auto-detects delimiter; maps `DATE`, `ITEM`, `DESCRIPTION`, `AMOUNT`, `BALANCE`, `WALLET` / `BankAccount` / `Account` headers case-insensitively. Without a flow column, the sign of the amount gives the direction; a row whose `Type` says the opposite is refused |
 | Unrecognised PDF | PDF | `LLM_PDF` | `LlmPdfParser` | Generic LLM extraction; `bankHint: null` (no bank-specific prompt) |
+
+### When a file is not clear
+
+A wrong number that looks normal is worse than a failed import, so the parsers do not guess.
+
+- **CSV:** the first cell with no single reading stops the import. `StatementFormatException` becomes a 422 that names the line, and nothing is imported, because the user can correct the file. Examples are an unclosed quote, `1,000,000` without quotes in a comma file, `1.23457E+12`, or a foreign amount with no rate.
+- **PDF and screenshot:** the user cannot correct these, so the readable rows are returned and `unreadRows` in the preview response counts the rest. The preview shows it as a warning. A PDF with an unreadable page or no text at all is refused.
+- **Day and month order:** one date such as `25/01/2024` settles the order for the whole file. If no date does, the format from Settings applies.
+- **Dots and commas:** `50.000` is fifty thousand, unless another cell in the same column shows that the dot marks decimals.
 
 > **Note on Superbank bank_hint gap (PF-128):** `IBankStatementParser.ParseAsync()` has no `bankHint` parameter. `LlmPdfParser` always calls `ParsePdfAsync(..., bankHint: null)`. The Superbank-specific prompt in `app/prompts/superbank_v1.py` is reachable only when `bank_hint` is supplied directly to `POST /parse-pdf` — it is currently not triggered by the BankIdentifier → LlmPdfParser routing path. This is known tech debt.
 
@@ -103,7 +112,7 @@ Each `IBankSignature` implementation declares:
 
 ## Validation Pipeline
 
-`ITransactionPipelineService.ProcessAsync()` is implemented but only called by the CSV branch of experimental `upload-preview-new`. Standard `upload-preview` does not call it. The service implements these stages after parser-level categorization:
+`ITransactionPipelineService.ProcessAsync()` is implemented but only called by the CSV branch of experimental `upload-preview-new`, which the route allowlist closes, so it does not run today. Standard `upload-preview` does not call it. The service implements these stages after parser-level categorization:
 
 | Stage | What it does |
 |-------|-------------|
@@ -139,7 +148,7 @@ After standard parsing (or the experimental CSV pipeline), the controller calls 
 1. **Alias cache** — `WalletAccountAlias` table hit via `ResolveAliasesBatchAsync()`
 2. **Normalized contains** — `NormalizeAccountName(wallet)` is substring of normalized `Account.Name`
 3. **Token intersection** — tokenized wallet words ∩ tokenized account/institution name; score ≥ 0.5 threshold
-4. **Auto-learn** — fuzzy matches are written to `WalletAccountAlias` so the next upload is a cache hit
+4. **Auto-learn** — on submit, `submit_cashflow_import` stores each linked name in `wallet_account_aliases`, so the next upload is a cache hit
 
 The three Supabase calls (accounts, institutions, aliases) fire in parallel via `Task.WhenAll`.
 
@@ -172,7 +181,7 @@ All banks converge to this unified schema before persisting. Fields marked **con
 
 ## Dead Stubs
 
-**`POST /api/transactions/upload-preview-new`** — Do not call from the frontend. This is a stub for the future event-driven pipeline (PF-S11):
+**`POST /api/transactions/upload-preview-new`** — It returns 404: `Program.cs` leaves it out of the route allowlist. This is a stub for the future event-driven pipeline (PF-S11):
 
 - **For PDFs/images:** Uploads to Supabase Storage bucket `bank-statements/` and returns `202 Accepted`. The intent is that a Database Webhook fires → Python AI service extracts → Realtime pushes result to frontend. That webhook pipeline does not yet exist. The 202 is a dead end.
 - **For CSVs:** Falls back to synchronous parse with an unnecessary Storage round-trip.
