@@ -117,6 +117,17 @@ public class MessyCsvImportTests
     public Task DefaultCsvParser_UnquotedThousandsCommas_AreRefused() => // used to import 1,000,000 as 1
         AssertRefusedAsync(Standard(Header + Row(idr: "1,000,000")), StatementProblem.ColumnShift, 2);
 
+    [Theory]
+    [InlineData("Date,Description,Amount,Balance\n2024-01-05,KOPI,-50,000,\n")] // the last cell is blank, so nothing spills over
+    [InlineData(Header + "2024-01-05,KOPI,,DB,Expense,Food,BCA,1,500,250\n")]    // used to import 1,500,250 as 250
+    public Task DefaultCsvParser_UnquotedThousandsInARowOfAnotherWidth_AreRefused(string csv) =>
+        AssertRefusedAsync(Standard(csv), StatementProblem.ColumnShift, 2);
+
+    [Fact]
+    public async Task DefaultCsvParser_SeparatorAtTheEndOfEveryRow_IsNotAShift() =>
+        Assert.Equal((1_000m, 49_000m), Assert.Single((await Standard("Date,Description,Amount,Balance\n2024-01-05,KOPI,-1000,49000,\n"))
+            .Select(r => (r.AmountIdr, r.StatementBalance!.Value))));
+
     [Fact]
     public async Task DefaultCsvParser_BlankIdrColumn_UsesTheAmountColumn() // used to be 0, then skipped as an empty row
     {
@@ -141,6 +152,14 @@ public class MessyCsvImportTests
         AssertRefusedAsync(Standard(Header + Row(amount: amount, rate: rate, idr: "", currency: currency)), StatementProblem.ForeignCurrency, 2);
 
     [Fact]
+    public async Task DefaultCsvParser_WiseRate_IsUsedOnlyWhenItLeadsToRupiah()
+    {
+        const string wise = "Date,Amount,Currency,Description,Exchange From,Exchange To,Exchange Rate\n2024-01-05,-50.25,USD,CAFE,USD,";
+        await AssertRefusedAsync(Standard(wise + "EUR,0.92\n"), StatementProblem.ForeignCurrency, 2); // was stored as 46 rupiah
+        Assert.Equal(793_950m, Assert.Single(await Standard(wise + "IDR,15800\n")).AmountIdr);
+    }
+
+    [Fact]
     public Task DefaultCsvParser_DollarSignInTheRupiahColumn_IsRefused() =>
         AssertRefusedAsync(Standard(Header + Row(idr: "$50")), StatementProblem.ForeignCurrency, 2);
 
@@ -163,6 +182,19 @@ public class MessyCsvImportTests
         var rows = await Standard("Date,Description,Amount\n2024-01-05,SALARY,5000000\n2024-01-06,KOPI,-25000\n");
         Assert.Equal([("SALARY", "CR", "Income", 5_000_000m), ("KOPI", "DB", "Expense", 25_000m)],
             rows.Select(r => (r.Description, r.Flow, r.Type, r.AmountIdr)));
+    }
+
+    [Theory]
+    [InlineData("KOPI,Expense,25000\n2024-01-06,REFUND,Expense,-10000")] // the refund turned KOPI into income
+    [InlineData("GAJI,Income,-5000000")]
+    public Task DefaultCsvParser_TypeAndSignDisagree_IsRefused(string rows) =>
+        AssertRefusedAsync(Standard($"Date,Description,Type,Amount\n2024-01-05,{rows}\n"), StatementProblem.DirectionUnclear, 2);
+
+    [Fact]
+    public async Task DefaultCsvParser_TypeAndSignAgree_UsesBoth()
+    {
+        var rows = await Standard("Date,Description,Type,Amount\n2024-01-05,GAJI,Income,5000000\n2024-01-06,KOPI,Expense,-25000\n");
+        Assert.Equal(["CR", "DB"], rows.Select(r => r.Flow));
     }
 
     [Fact]

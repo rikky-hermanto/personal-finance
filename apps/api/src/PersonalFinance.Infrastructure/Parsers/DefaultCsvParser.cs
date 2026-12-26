@@ -17,6 +17,8 @@ public class DefaultCsvParser : IBankStatementParser
         @"^\W*(?:grand\s*|sub\s*-?)?(?:total|saldo|balance|opening|closing|ending|jumlah|summary)\b",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex OpeningBalance = new(@"^\s*initial\s+balance\s*$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex GroupStart = new(@"^[^\d.,]*[1-9]\d{0,2}$", RegexOptions.Compiled);
+    private static readonly Regex GroupRest = new(@"^\d{3}(?!\d)", RegexOptions.Compiled);
     private static readonly char[] ForeignSymbols = ['$', '€', '£', '¥'];
 
     private readonly ICategoryRuleService _categoryRuleService;
@@ -33,7 +35,11 @@ public class DefaultCsvParser : IBankStatementParser
         _logger.LogInformation("Starting default CSV parsing.");
         var csv = await CsvStatement.ReadAsync(fileStream, StandardCsvSignature.IsHeader);
         var columns = Columns.From(csv.Header);
-        foreach (var row in csv.Rows) CsvStatement.RejectShiftedColumns(row, csv.Header.Cells.Length);
+        foreach (var row in csv.Rows)
+        {
+            CsvStatement.RejectShiftedColumns(row, csv.Header.Cells.Length);
+            RejectSplitThousands(row, csv.Header.Cells.Length, columns);
+        }
 
         var idrAmounts = new MoneyColumn(csv.Rows.Select(r => r.Cell(columns.AmountIdr)), StatementProblem.UnreadableAmount);
         var amounts = new MoneyColumn(csv.Rows.Select(r => r.Cell(columns.Amount)), StatementProblem.UnreadableAmount);
@@ -100,6 +106,18 @@ public class DefaultCsvParser : IBankStatementParser
         return isTotal ? false : throw new StatementFormatException(StatementProblem.MissingDate, row.Line);
     }
 
+    /// <summary>
+    /// "50,000" without quotes in a comma file is two cells, 50 and 000. When the row does not end in extra
+    /// text, only its width shows it: too many or too few cells, and an amount followed by three digits.
+    /// </summary>
+    private static void RejectSplitThousands(CsvRow row, int width, Columns columns)
+    {
+        if (row.Cells.Length == width) return;
+        foreach (var column in new[] { columns.Amount, columns.AmountIdr }.Where(c => c >= 0))
+            if (GroupStart.IsMatch(row.Cell(column)) && GroupRest.IsMatch(row.Cell(column + 1)))
+                throw new StatementFormatException(StatementProblem.ColumnShift, row.Line);
+    }
+
     private static (string Description, string Remarks) Describe(CsvRow row, Columns columns)
     {
         // Prefer Item (merchant name) or Description over Remarks (transaction details)
@@ -131,7 +149,9 @@ public class DefaultCsvParser : IBankStatementParser
         var isForeign = currency != "IDR" || (rateCell.Length > 0 && rate != 1) ||
                         (row.Cell(columns.Amount) + row.Cell(columns.AmountIdr)).IndexOfAny(ForeignSymbols) >= 0;
         if (!isForeign || (original == 0 && row.Cell(columns.AmountIdr).Length == 0)) return new(original, currency, rate);
-        if (rate is null || currencyCell.Length > 0 && currency == "IDR")
+        // Wise prints the rate of the exchange it made, so a USD to EUR rate says nothing about rupiah.
+        var rateIsForAnotherCurrency = row.Cell(columns.ExchangeTo) is { Length: > 0 } to && !to.Equals("IDR", StringComparison.OrdinalIgnoreCase);
+        if (rate is null || rateIsForAnotherCurrency || currencyCell.Length > 0 && currency == "IDR")
             throw new StatementFormatException(StatementProblem.ForeignCurrency, line);
         return new(Math.Round(original * rate.Value, 2), currency, rate);
     }
@@ -141,20 +161,24 @@ public class DefaultCsvParser : IBankStatementParser
         var marker = row.Cell(columns.Flow);
         if (marker.Length > 0) return FlowReader.Read(marker, amount, row.Line);
         if (amount == 0) return FlowReader.Debit; // moves no money; the preview sets it aside
-        if (signed) return amount < 0 ? FlowReader.Debit : FlowReader.Credit;
-        return row.Cell(columns.Type).ToUpperInvariant() switch
+        var bySign = !signed ? null : amount < 0 ? FlowReader.Debit : FlowReader.Credit;
+        var byType = row.Cell(columns.Type).ToUpperInvariant() switch
         {
             "INCOME" => FlowReader.Credit,
             "EXPENSE" => FlowReader.Debit,
-            _ => throw new StatementFormatException(StatementProblem.DirectionUnclear, row.Line),
+            _ => null,
         };
+        // One refund written as -10,000 makes the file look signed, while its plain amounts still follow the type.
+        if (bySign is not null && byType is not null && bySign != byType)
+            throw new StatementFormatException(StatementProblem.DirectionUnclear, row.Line);
+        return bySign ?? byType ?? throw new StatementFormatException(StatementProblem.DirectionUnclear, row.Line);
     }
 
     private static string OrDefault(string value, string fallback) => value.Length == 0 ? fallback : value;
 
     /// <summary>Column positions by heading; -1 when the file has no such column.</summary>
     private sealed record Columns(int Date, int Item, int Description, int Remarks, int Flow, int Type, int Category,
-        int Account, int Amount, int AmountIdr, int Currency, int Rate, int Balance)
+        int Account, int Amount, int AmountIdr, int Currency, int Rate, int ExchangeTo, int Balance)
     {
         public static Columns From(CsvRow header)
         {
@@ -176,7 +200,7 @@ public class DefaultCsvParser : IBankStatementParser
                 Flow: Find("FLOW"), Type: Find("TYPE"), Category: Find("CATEGORY"),
                 Account: Find("WALLET", "BANKACCOUNT", "BANK", "ACCOUNT"),
                 Amount: Find("AMOUNT"), AmountIdr: Find("AMOUNTIDR"), Currency: Find("CURRENCY"),
-                Rate: Find("EXCRATE", "EXCHANGERATE"),
+                Rate: Find("EXCRATE", "EXCHANGERATE"), ExchangeTo: Find("EXCHANGETO"),
                 Balance: Find("BALANCE", "RUNNINGBALANCE", "STATEMENTBALANCE", "BANKRUNNINGBALANCE"));
         }
 

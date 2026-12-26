@@ -94,7 +94,7 @@ Each `IBankSignature` implementation declares:
 | NeoBank | PDF | `NEOBANK` | `NeoBankPdfParser` | PdfPig text extraction + regex (`dd MMM yyyy`); English or Indonesian months; the first complete `mutation balance` pair after the date is the row's own, unless a later pair continues the running balance. Rows it cannot read are counted, not guessed |
 | Superbank | PDF | `SUPERBANK` | `LlmPdfParser` | Routes to LLM extraction; bank-specific prompt in Python `app/prompts/superbank_v1.py` — but currently `LlmPdfParser` passes `bankHint: null` to the client, so the Superbank prompt is NOT applied via the BankIdentifier path (see note below) |
 | Bank Jago | Screenshot | *(no BankKey)* | `LlmExtractionClient` | Image path bypasses BankIdentifier; `bankHint` passed from frontend `[FromForm]` parameter |
-| Standard / Wise | CSV | `STANDARD` | `DefaultCsvParser` | Generic CSV fallback; auto-detects delimiter; maps `DATE`, `ITEM`, `DESCRIPTION`, `AMOUNT`, `BALANCE`, `WALLET` / `BankAccount` / `Account` headers case-insensitively. Without a flow column, the sign of the amount gives the direction |
+| Standard / Wise | CSV | `STANDARD` | `DefaultCsvParser` | Generic CSV fallback; auto-detects delimiter; maps `DATE`, `ITEM`, `DESCRIPTION`, `AMOUNT`, `BALANCE`, `WALLET` / `BankAccount` / `Account` headers case-insensitively. Without a flow column, the sign of the amount gives the direction; a row whose `Type` says the opposite is refused |
 | Unrecognised PDF | PDF | `LLM_PDF` | `LlmPdfParser` | Generic LLM extraction; `bankHint: null` (no bank-specific prompt) |
 
 ### When a file is not clear
