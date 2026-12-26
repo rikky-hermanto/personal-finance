@@ -142,7 +142,7 @@ public class CreateTransactionCommandHandler(AppDbContext _dbContext) { }
 | Handler | `{Verb}{Entity}CommandHandler` | `CreateTransactionCommandHandler` |
 | Validator | `{Verb}{Entity}CommandValidator` | `CreateTransactionCommandValidator` |
 | Service interface | `I{Entity}Service` | `ICategoryRuleService` |
-| Domain event | `{Entity}{Verb}Event` | `TransactionCreatedEvent` |
+| Domain event | `{Entity}{Verb}Event` | `AssetUpdatedEvent` |
 | Controller | `{Entity}Controller` (plural) | `TransactionsController` |
 | DTO | `{Entity}Dto` | `TransactionDto` |
 | DB table | snake_case plural | `transactions`, `category_rules` |
