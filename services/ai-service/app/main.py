@@ -4,6 +4,7 @@ import logging
 from contextlib import asynccontextmanager
 import datetime
 import json
+import re
 import secrets
 import uuid
 
@@ -300,6 +301,11 @@ async def parse_pdf(
     except PdfExtractionError as e:
         logger.warning("PDF extraction failed: %s", e)
         raise HTTPException(status_code=422, detail="pdf_unreadable") from e
+
+    if not re.sub(r"--- PAGE \d+ ---", "", text).strip():
+        # A scan has no text. A model asked for transactions in an empty statement may invent some.
+        logger.warning("PDF has no text layer | pages=%d", page_count)
+        raise HTTPException(status_code=422, detail="pdf_unreadable")
 
     try:
         parse_result = await app.state.parser.parse(

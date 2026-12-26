@@ -47,6 +47,7 @@ public sealed class TransactionsControllerTests : IAsyncLifetime
     private readonly Mock<ICashflowMutationService> _mutations = new();
     private readonly Mock<ILlmSearchClient> _search = new();
     private readonly Dictionary<string, string?> _settings = [];
+    private readonly StatementImportReport _report = new();
 
     public async Task InitializeAsync()
     {
@@ -69,7 +70,7 @@ public sealed class TransactionsControllerTests : IAsyncLifetime
             Mock.Of<ICategoryRuleService>(), _dashboard.Object, _llm.Object, _mediator.Object, _storage.Object,
             _pipeline.Object, _client, new TestCaller(), _mutations.Object, _search.Object,
             new ConfigurationBuilder().AddInMemoryCollection(_settings).Build(),
-            new UploadFileValidator(NullLogger<UploadFileValidator>.Instance), Options.Create(new UploadOptions()));
+            new UploadFileValidator(NullLogger<UploadFileValidator>.Instance), Options.Create(new UploadOptions()), _report);
         controller.ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() };
         return controller;
     }
@@ -319,11 +320,67 @@ public sealed class TransactionsControllerTests : IAsyncLifetime
         Assert.Matches(@"^transactions-\d{4}-\d{2}-\d{2}\.csv$", result.FileDownloadName);
         var lines = (await new StreamReader(result.FileStream).ReadToEndAsync()).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal("Date,Item,Remarks,Flow,Type,Category,Bank Account,Amount,Exc. Rate,Amount (IDR),Currency", lines[0]);
-        Assert.Equal($"3/10/26 9:05,\"GOFOOD, kopi\",,DB,Expense,Food,{AccountA},1600000.50,16000.005,1600000.50,USD", lines[1]);
+        // Reason: "3/10/26 9:05" was ambiguous and lost the seconds, so importing an export again created duplicates.
+        Assert.Equal($"2026-03-10 09:05:00,\"GOFOOD, kopi\",,DB,Expense,Food,{AccountA},1600000.50,16000.005,1600000.50,USD", lines[1]);
         Assert.Equal(2, lines.Length);
     }
 
+    [Fact]
+    public async Task ExportCsv_ImportedAgain_GivesTheSameRowsSoTheyMatchAsDuplicates()
+    {
+        // Arrange: NeoBank rows carry seconds, and the account column holds the account's ID
+        var stored = new TransactionDto { Date = new DateTime(2026, 3, 4, 3, 9, 22, DateTimeKind.Utc), Description = "GOFOOD, kopi", Flow = "DB",
+            Type = "Expense", Category = "Food", AccountId = AccountA, AmountIdr = 1_600_000.50m, Currency = "IDR" };
+        _transactions.Setup(t => t.GetTransactionsWithBalanceAsync(null, null, null, null)).ReturnsAsync([stored]);
+        var export = Assert.IsType<FileStreamResult>(await Build().ExportCsv(null, null, null));
+        var parsed = await new DefaultCsvParser(Mock.Of<ICategoryRuleService>(), NullLogger<DefaultCsvParser>.Instance)
+            .ParseAsync(export.FileStream, null, "DD/MM/YYYY");
+        _fake.On("GET", "accounts", Json(Account(AccountB, "Jago"), Account(AccountA, "BCA Utama")));
+        _fake.On("GET", "institutions", "[]");
+        _import.Setup(i => i.ImportAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>())).ReturnsAsync(parsed);
+
+        // Act
+        var result = await Build().UploadPreview(File(CsvBytes, "export.csv", "text/csv"));
+
+        // Assert
+        Assert.Equal(200, Read(result).Status);
+        var existing = new PersonalFinance.Domain.Entities.Transaction { Date = stored.Date, Description = stored.Description, Flow = "DB",
+            AccountId = AccountA, AmountIdr = stored.AmountIdr };
+        Assert.True(Assert.Single(TransactionService.TagDuplicatesLogic(parsed, [existing])).IsDuplicate);
+    }
+
     // ── Upload preview success paths ──────────────────────────────────────────
+
+    [Fact]
+    public async Task UploadPreview_FileNamesNoAccount_LeavesTheRowsUnlinked()
+    {
+        // Arrange: DefaultCsvParser writes "-" when the file has no account. It used to match every name,
+        // so the rows were filed under whichever account came first.
+        _fake.On("GET", "accounts", Json(Account(AccountA, "BCA Utama"), Account(AccountB, "Jago")));
+        _fake.On("GET", "institutions", "[]");
+        _import.Setup(i => i.ImportAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>()))
+            .ReturnsAsync([Dto(accountName: "-")]);
+
+        // Act
+        var (_, body) = Read(await Build().UploadPreview(File(CsvBytes, "x.csv", "text/csv")));
+
+        // Assert
+        Assert.Equal(JsonValueKind.Null, body.GetProperty("transactions")[0].GetProperty("accountId").ValueKind);
+    }
+
+    [Fact]
+    public async Task UploadPreview_RowsCouldNotBeRead_ReturnsHowMany()
+    {
+        // Arrange
+        _report.AddUnreadRows(3);
+        _import.Setup(i => i.ImportAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<string?>())).ReturnsAsync([]);
+
+        // Act
+        var (_, body) = Read(await Build().UploadPreview(File(PdfBytes, "x.pdf", "application/pdf")));
+
+        // Assert
+        Assert.Equal(3, body.GetProperty("unreadRows").GetInt32());
+    }
 
     [Fact]
     public async Task UploadPreview_Csv_ParsesResolvesAccountsAndTagsDuplicates()

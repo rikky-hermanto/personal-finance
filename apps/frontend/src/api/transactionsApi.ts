@@ -91,7 +91,7 @@ export async function uploadPreview(
   pdfPassword?: string,
   bankHint?: string,
   dateFormat?: string
-): Promise<{ transactions: TransactionDto[], hash: string }> {
+): Promise<{ transactions: TransactionDto[], hash: string, unreadRows?: number }> {
   const formData = new FormData();
   formData.append("file", file);
   if (pdfPassword) formData.append("pdfPassword", pdfPassword);
@@ -219,10 +219,11 @@ const TEMPLATE_HEADERS = [
   "Category", "Bank Account", "Amount", "Exc. Rate", "Amount (IDR)", "Balance",
 ];
 
+// ISO dates read the same whatever date format is chosen in Settings.
 const TEMPLATE_ROWS = [
-  ["1/1/2026 09:00", "Sample Expense", "Coffee shop", "DB", "Expense", "Food & Drinks", "BCA", "50000", "", "50000", "1000000"],
-  ["1/2/2026 10:00", "Sample Income", "Monthly salary", "CR", "Income", "Salary", "Bank Jago", "5000000", "", "5000000", "6000000"],
-  ["1/3/2026 11:00", "Sample Transfer", "To savings", "DB", "Transfer", "Bank Transfer", "BCA", "100000", "", "100000", "5900000"],
+  ["2026-01-01 09:00", "Sample Expense", "Coffee shop", "DB", "Expense", "Food & Drinks", "BCA", "50000", "", "50000", "1000000"],
+  ["2026-01-02 10:00", "Sample Income", "Monthly salary", "CR", "Income", "Salary", "Bank Jago", "5000000", "", "5000000", "6000000"],
+  ["2026-01-03 11:00", "Sample Transfer", "To savings", "DB", "Transfer", "Bank Transfer", "BCA", "100000", "", "100000", "5900000"],
 ];
 
 export const downloadTransactionTemplate = (): void => {

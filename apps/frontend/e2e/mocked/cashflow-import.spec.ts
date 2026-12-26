@@ -91,6 +91,48 @@ test.describe('Import preview', () => {
     expect(transactions.every((t) => t.accountId === BANK.id && !t.isDuplicate && t.categoryRuleDto === null)).toBe(true);
   });
 
+  test('warns when rows could not be read, and sends the date order Settings shows', async ({ page, api }) => {
+    const preview = api.post('/api/transactions/upload-preview', { transactions: [SHOP], hash: HASH, unreadRows: 2 });
+    await chooseFile(page);
+    await processFile(page);
+
+    await expect(page.getByRole('main').getByRole('alert')).toContainText('2 rows in the file could not be read and are not in this list.');
+    expect(String(preview.calls[0].body)).toMatch(/name="dateFormat"\s+DD\/MM\/YYYY/);
+  });
+
+  test('keeps the decimals and the clock time when a row is edited', async ({ page, api }) => {
+    const { submit } = stubImport(api, [{ ...SHOP, date: '2026-10-05T23:30:15Z' }]);
+    await chooseFile(page);
+    await processFile(page);
+
+    const row = page.getByRole('row').nth(1);
+    await expect(row.getByRole('cell').nth(1)).toHaveText(/^0?5 Okt 2026$/); // not 6 October
+    await row.getByTitle('Edit').click();
+    await expect(row.getByLabel('Amount')).toHaveValue('75250,25');
+    await row.getByLabel('Amount').fill('');
+    await row.getByLabel('Amount').pressSequentially('1234,5');
+    await row.locator('input[type="date"]').fill('2026-10-04');
+    await row.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('button', { name: 'Submit (1 new)' }).click();
+
+    await expect(page.getByText('Import complete')).toBeVisible();
+    const [sent] = (submit.calls[0].body as Submission).transactions;
+    expect([sent.amountIdr, sent.date]).toEqual([1234.5, '2026-10-04T23:30:15Z']);
+  });
+
+  test('imports several files one at a time without dropping the others', async ({ page, api }) => {
+    const { preview } = stubImport(api, [SHOP]);
+    await page.goto('/cashflow/upload');
+    await page.locator('input[type="file"]').setInputFiles([FILE, { ...FILE, name: 'second.csv' }]);
+    await page.getByRole('button', { name: 'Process first of 2' }).click();
+    await page.getByRole('button', { name: 'Submit (1 new)' }).click();
+    await page.getByRole('button', { name: 'Continue with second.csv (1 left)' }).click();
+    await processFile(page);
+
+    await expect(page.getByText('1 new transactions ready to import.')).toBeVisible();
+    expect(String(preview.calls[1].body)).toContain('filename="second.csv"');
+  });
+
   test('sends a category changed in the preview', async ({ page, api }) => {
     const { submit } = stubImport(api, [SHOP, TO_SAVINGS]);
     await chooseFile(page);

@@ -127,7 +127,7 @@ Controller sources: [directory](../../apps/api/src/PersonalFinance.Api/Controlle
 
 ### Upload preview
 
-`POST /api/transactions/upload-preview` accepts `file` plus optional `pdfPassword`, `bankHint` and `dateFormat`. Allowed MIME types: text/csv, application/pdf, image/png, image/jpeg, image/webp; request limit 10 MiB. Success returns `{transactions, hash}`, not a bare array. File-hash conflict returns 409. Bad/unsupported input returns 400, extraction failure 422, transient extraction failure 503 with Retry-After:30, unexpected processing failure 500.
+`POST /api/transactions/upload-preview` accepts `file` plus optional `pdfPassword`, `bankHint` and `dateFormat`. Allowed MIME types: text/csv, application/pdf, image/png, image/jpeg, image/webp; request limit 10 MiB. Success returns `{transactions, hash, unreadRows}`, not a bare array; `unreadRows` counts PDF or screenshot rows that could not be read. A CSV value that could only be guessed returns 422 with the line number. File-hash conflict returns 409. Bad/unsupported input returns 400, extraction failure 422, transient extraction failure 503 with Retry-After:30, unexpected processing failure 500.
 
 `bankHint` is forwarded on the image path; the PDF parser currently supplies null to Python even when Superbank is detected. Full TransactionPipelineService is not invoked by this standard endpoint. The file's magic bytes must match its type, and parsing stops after `Upload:ParseTimeoutSeconds` (60).
 

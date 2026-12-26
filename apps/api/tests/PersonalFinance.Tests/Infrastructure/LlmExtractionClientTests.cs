@@ -12,7 +12,7 @@ public class LlmExtractionClientTests
     private static LlmExtractionClient BuildClient(HttpMessageHandler handler)
     {
         var http = new HttpClient(handler) { BaseAddress = new Uri("http://ai-service:8000") };
-        return new LlmExtractionClient(http, NullLogger<LlmExtractionClient>.Instance);
+        return new LlmExtractionClient(http, NullLogger<LlmExtractionClient>.Instance, new PersonalFinance.Application.Services.StatementImportReport());
     }
 
     private static string MakePdfParseResponse(object[]? transactions = null) =>
