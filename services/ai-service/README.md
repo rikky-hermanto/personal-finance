@@ -36,7 +36,7 @@ service, and this service calls the AI vendor and Postgres.
 | [Search by meaning](#search-by-meaning) | `POST /search` | Nothing | Chat |
 | [Review a portfolio](#review-a-portfolio) | `POST /portfolio-review` | Investment pages | Cashflow |
 | [Advise on the pyramid](#advise-on-the-pyramid) | `POST /advisor` | API proxy, no screen yet | Agents |
-| [Serve tools to AI clients](#serve-tools-to-ai-clients) | `/mcp` (SSE) | External MCP clients | None |
+| [Serve tools to AI clients](#serve-tools-to-ai-clients) | `/mcp` (SSE) | External MCP clients | MCP |
 
 `GET /health` only says the process is running. It does not check the database or the AI vendor.
 
@@ -158,19 +158,21 @@ categories and net worth.
 `/mcp` lets an MCP client such as Claude Code query your data with four tools:
 `get_transactions`, `get_cashflow_summary`, `get_pyramid_scores` and `search_transactions_semantic`.
 
-**For single-user local use only.** It has no authentication and ignores the switches above, and the
-first two tools read the database without owner filtering. Two tools are currently broken, see
+**For single-user local use only.** It is off by default. When it is on, the client must send the
+internal API key in the `X-Internal-Api-Key` header, on every request. The first two tools read the
+database without owner filtering. Two tools are currently broken, see
 [Known gaps](#known-gaps).
 
 ## Access and flags
 
-With default settings only `/health` and `/mcp` answer. Other routes return 404 until switched on,
+With default settings only `/health` answers. Other routes return 404 until switched on,
 and then return 401 without valid credentials.
 
 | Switch | AI service setting | Caller must send | Matching app settings |
 |--------|--------------------|------------------|-----------------------|
 | Cashflow | `CASHFLOW_PILOT_ENABLED=true` | Internal API key | API: `AiService:InternalApiKey` |
 | Chat | `AI_CHAT_ENABLED=true` | Internal key and signed owner token | API: `AiChat:Enabled`. Frontend: `VITE_AI_CHAT_ENABLED` |
+| MCP | `MCP_ENABLED=true` | Internal API key | None; the client connects to this service directly |
 | Agents | `AI_AGENTS_ENABLED=true` | Internal key and signed owner token; `/advisor` also needs the user's Supabase token | API: `AiChat:Enabled` and `AiChat:AgentsEnabled` |
 
 `INTERNAL_API_KEY` is the shared key. `OWNER_SIGNING_SECRET` signs the 60-second owner token and must

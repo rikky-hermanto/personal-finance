@@ -14,7 +14,7 @@ recommended:
 > **Status:** To Do
 > **Started:** 2026-11-28
 > **Planned from branch:** main
-> **Depends on:** PR #130 (PF-156 Phase 1) merged before Phase 3. Phases 1 and 2 do not need it.
+> **Depends on:** nothing any more. PR #130 (PF-156 Phase 1), which Phase 3 needs, is merged.
 > **Sensitive:** security (secrets on an unverified vendor, public exposure), auth (registry pull token, Supabase Auth settings). Never paste a key, token, password or connection string into a repo file or chat.
 > **Board objective:** Find out safely whether a cheap Indonesian host can run the interview demo, and move the demo there only if it passes six checks.
 
@@ -33,7 +33,7 @@ MicroPod ([micropod.id](https://micropod.id/)) advertises always-on containers i
 | Servers in Jakarta and Yogyakarta. One section also says Jakarta and Singapore | MicroPod homepage and FAQ | Vendor claim, inconsistent |
 | Top-up by QRIS, virtual account or GoPay through Midtrans | MicroPod FAQ | Vendor claim |
 | Private registry, env vars, secrets, private networking, deploy API, terms, privacy policy, legal entity, SLA | Not found on the homepage or footer | Unknown, tested by the gate |
-| PF-156 Phase 1 (closed `/mcp`, `/health/live`, OTel switch, model baked into the image) is in PR #130, not merged. A trial merge with `main` had no conflicts | `gh`, `git merge-tree` | Verified |
+| PF-156 Phase 1 (closed `/mcp`, `/health/live`, OTel switch, model baked into the image) is merged through PR #130 | `gh` | Verified |
 | Every `Deploy` workflow run so far was skipped, so Bundle A has not been deployed by it | `gh run list` | Verified |
 | The API already rate-limits AI routes per user (PF-157, `AiRateLimit:*`) | `Extensions/AiRateLimiting.cs` on `main` | Verified |
 | The AI service connects to the database during startup, so it cannot boot without a real connection string | `app/main.py` lifespan | Verified |
@@ -882,7 +882,7 @@ Run it twice more without `--test-restart`: once in the evening (19:00 to 22:00 
 
 Apply the rule in the results file. Anything that is not `PASS`, including `NOT_EVALUATED` and a blank manual item, means NO-GO.
 
-On **NO-GO**: delete both pods, revoke the `read:packages` token, write the decision and reason, add a MicroPod entry to the comparison doc, and continue with Cloud Run. PF-156 Phase 2 needs PR #130 merged, so do STEP 11 first, then run:
+On **NO-GO**: delete both pods, revoke the `read:packages` token, write the decision and reason, add a MicroPod entry to the comparison doc, and continue with Cloud Run. PF-156 Phase 2 needs PR #130, which is merged, so run:
 
 ```
 /execute plans/in-progress/PF-156-deploy-bundle-a-auto-deploy-todo.md phase 2
@@ -897,7 +897,9 @@ Then close this ticket and leave Phase 3 unchecked, marked as not applicable. On
 
 ## Phase 3 — Deploy the demo (only on GO, about one day)
 
-### [ ] STEP 11 — Merge PR #130
+### [x] STEP 11 — Merge PR #130
+
+> **Done 2026-12-26**, outside this plan, with all CI gates run on the merged code.
 
 Update the branch first so CI runs against current `main`, then the owner reviews and merges.
 

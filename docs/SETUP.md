@@ -47,7 +47,9 @@ Configure the following locally without copying credentials into documentation o
 | AI generation | `AI_PROVIDER` (`gemini`, `anthropic`, `openai`, `deepseek`, `dashscope`, `groq`, `openai_compatible` or `litellm`), matching API key, matching `AI_MODEL` |
 | AI embeddings | `EMBEDDING_PROVIDER=gemini|openai` (default Gemini), matching key, optional `EMBEDDING_MODEL`, `DATABASE_URL` |
 | LangGraph tools | `NET_API_BASE_URL` (default `http://localhost:7208`) |
-| Tracing | OTEL endpoint/service name; optional Langfuse host/public/secret keys |
+| Tracing | OTEL endpoint/service name; `OTEL_ENABLED` (API and AI service, default `true`; `false` where no collector runs); optional Langfuse host/public/secret keys |
+| Health | API `/health` checks Database and AI Service, plus Grafana in Development or when `Monitoring:GrafanaHealthUrl` is set. Error text of a failed check is shown only in Development. `/health/live` runs no checks |
+| AI MCP server | `MCP_ENABLED` (default `false`). When `true`, `/mcp` requires the `X-Internal-Api-Key` header |
 | Residual categorization | `CATEGORIZATION_BACKEND=llm` by default; Jev requires separate key, pinned model and calibrated threshold after evaluation |
 
 Obtain local Supabase keys from `npx supabase status` after startup; keep service-role/secret keys server-side. The frontend Supabase module throws when its URL or anon key is missing. Keep `VITE_API_URL` at `http://localhost:7208`: `npm start` serves no HTTPS port.
@@ -124,7 +126,7 @@ Embedding storage is `vector(1536)`. Changing embedding provider/model requires 
 
 Dockerfiles exist for all three applications, but `docker compose up --build` is not a verified complete Supabase deployment. Current Compose does not inject the API Supabase settings, AI `DATABASE_URL`/`NET_API_BASE_URL`/embedding/Langfuse/Jev settings, or frontend Supabase/AI build variables. Inside a container, localhost points to that container. Frontend Vite values must be set at build time.
 
-Use the host development path above. Container deployment is separate work (PF-156).
+Use the host development path above. Cloud deployment (Vercel, Cloud Run and Supabase Cloud, with auto deploy on merge to `main`) is separate work in PF-156; nothing is deployed yet. Steps: [deployment-runbook.md](deployment/deployment-runbook.md).
 
 ## Stop and verify
 

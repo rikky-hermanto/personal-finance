@@ -46,11 +46,11 @@ Submission calls the `submit_cashflow_import` SQL function through `SupabaseCash
 
 ## Security and diagnostics
 
-JwtBearer validates the Supabase access token against the project's JWKS (a legacy shared-secret mode exists), and a fallback policy requires a signed-in user on every route except `/health`. Each request gets its own Supabase client with the anon key and the caller's token, so owner RLS policies on `user_id` apply. Services take the owner from `ICurrentUser`.
+JwtBearer validates the Supabase access token against the project's JWKS (a legacy shared-secret mode exists), and a fallback policy requires a signed-in user on every route except `/health` and `/health/live`. Each request gets its own Supabase client with the anon key and the caller's token, so owner RLS policies on `user_id` apply. Services take the owner from `ICurrentUser`.
 
 A route allowlist in `Program.cs` returns 404 for unlisted routes, and for every `/api` route while `CashflowPilot:Enabled` is off. `/api/chat/*` and portfolio reviews are rate-limited per user ([limits](API-endpoints.md#rate-limits-pf-157)).
 
-CORS origins come from `Cors:AllowedOrigins` (default: localhost 8080/8081/8082). OpenAPI is development-only. Health probes check a separately configured Npgsql database connection, AI /health and Grafana; the Npgsql probe can point to Compose's standalone database rather than the actual Supabase persistence store.
+CORS origins come from `Cors:AllowedOrigins` (default: localhost 8080/8081/8082). OpenAPI is development-only. Health probes check a separately configured Npgsql database connection, AI /health and, in Development or when `Monitoring:GrafanaHealthUrl` is set, Grafana; `/health/live` runs none of them. The Npgsql probe can point to Compose's standalone database rather than the actual Supabase persistence store.
 
 OTel exports traces/metrics/logs to Alloy. Exception middleware returns a generic 500 and adds the exception message in DEBUG builds only. Upload errors return fixed messages with a correlation ID.
 

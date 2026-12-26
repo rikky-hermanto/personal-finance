@@ -16,7 +16,7 @@ The app runs locally for one signed-in owner; nothing is deployed. It includes J
 - **PF-158 (from 2026-11-27, in progress):** unit-test coverage per module. The last recorded run (2026-12-06) is .NET 96.1%, AI service 99.7%, frontend 10.0% ([coverage](records/coverage/README.md)).
 - **PF-157 (2026-11-23, waits for the owner):** per-user AI rate limits, more advisor and agent guards, an advice disclosure on portfolio reviews, and hashed Python dependencies.
 - **PF-154 (Big Purchases) and PF-155 (pixel garden):** done 2026-11-21.
-- **PF-156 (deployment):** Phase 1 is in PR #130, which is open and conflicts with `main`. The cloud steps have not started.
+- **PF-156 (deployment):** Phase 1, the code changes that make the API and AI service safe outside a laptop, is merged (PR #130). The cloud setup (Phase 2) and auto deploy (Phase 3) have not started.
 
 **2026-10-31 — PF-153 (Monthly Harvest):** each recalculation writes the month's ledger to `harvest_months` (green, red or neutral, "N of M accounts"); `GET /api/journey/quests` returns `harvest` and `rhythm` instead of `unseen`, and Journey reveals that month's new completions card by card in place of the PF-152 toast. Adds the "Honest Harvest" quest for a red month that still grew, and a monthly rhythm with one free skip per quarter and no loss message. Accepted by the owner on 2026-10-31.
 
@@ -51,7 +51,7 @@ The app runs locally for one signed-in owner; nothing is deployed. It includes J
 - **Financial advisor (PF-AI008):** separate `/advisor` LangGraph endpoint, four .NET-backed tools, process-memory sessions, bounded calls/timeouts and fallback. Since PF-S15 it is reached through `POST /api/chat/advisor` (gated by `AiChat:AgentsEnabled` and `AI_AGENTS_ENABLED`); its tools call the API with the caller's own token and its memory is keyed by user plus session. No UI calls it yet. On Gemini 3 models it returns its fallback reply, because the installed `langchain-google-genai` drops thought signatures. Closed by user acceptance September 15; the deferred checks ran on December 20 on Claude Haiku 5.5: the second turn passed and 4 of 5 scenarios passed; the visual dashboard check passed the same day. Requested dates enter prompts rather than structured tool filters.
 - **Categorization evaluator (PF-AI008b):** implemented with recorded August 5 baseline in `services/ai-service/evals/results/20260805-categorize-eval.md`; its plan says Done despite the old board's To Do entry.
 - **AI security (PF-AI009, PF-157):** input scanner, spotlighting of retrieved data, output guard and PII masking on the chat paths, with an injection eval and a [threat model](operations/ai-threat-model.md). `/api/chat/*` and portfolio reviews are rate-limited per user (20 a minute, 500 a day, 3 at once).
-- **MCP server (PF-AI010):** mounted on the AI service at `/mcp` with four tools; not yet tested from a real MCP client. It has no authentication and ignores the pilot and chat flags, so it must stay on the local machine until PR #130 (PF-156) closes it.
+- **MCP server (PF-AI010):** mounted on the AI service at `/mcp` with four tools; not yet tested from a real MCP client. It returns 404 unless `MCP_ENABLED=true`, and then needs the internal API key (PF-156). Its first two tools still read without owner filtering, so keep it off on any shared deployment.
 - **Jev (PF-141):** independent opt-in `/categorize` backend, closed vocabulary, explicit threshold, abstention, bounded timeout and .NET rule-seeding guard. Never allows automatic Jev rule creation. A versioned evaluator with 100 held-out cases plus 20 tuning cases exists; live evaluation, calibrated threshold, rollout and savings evidence remain pending. Bulk preview Suggest and agent endpoint are unaffected.
 
 ## Ingestion boundaries
@@ -78,7 +78,7 @@ Development uses Supabase CLI (Postgres 17, API 54321, DB 54322, Studio 54323). 
 
 ## Remaining scope
 
-- Deployment is not live: PF-156 (Cloud Run, Supabase Cloud, Vercel) waits on PR #130, PF-159 is a hosting trial and PF-AI012 the learning-track part. `deploy.yml` does nothing until `DEPLOY_ENABLED` is set. Authentication and per-user isolation are done locally (PF-S08/S09, PF-S15); public signup and the cloud rollout are not.
+- Deployment is not live: PF-156 (Cloud Run, Supabase Cloud, Vercel) waits on the owner's cloud accounts, PF-159 is a hosting trial and PF-AI012 the learning-track part. `deploy.yml` does nothing until `DEPLOY_ENABLED` is set. Authentication and per-user isolation are done locally (PF-S08/S09, PF-S15); public signup and the cloud rollout are not.
 - PF-S15 follow-ups: decimal chat totals end to end (FIN-01), the advisor on Gemini 3, the API-to-AI keep-alive race, agent stdout logging, and checking the agent's category against the caller's vocabulary.
 - Durable webhook extraction and upload-status realtime completion (PF-S11/S12).
 - Trading Desk Pre-Trade/Journal and gated trade-plan persistence (PF-134), deferred risk rules (PF-135).

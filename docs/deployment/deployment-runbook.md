@@ -1,6 +1,6 @@
 # Runbook deploy Bundle A: Vercel + Cloud Run + Supabase Cloud
 
-> **Status:** dibuat 2026-11-22. Langkah 1 dan 9a dikerjakan di PR #130 (PF-156 Phase 1), yang belum di-merge per 2026-12-13. Langkah 2 sampai 15 belum dieksekusi. Progres per langkah dicatat di [PF-156](../../plans/in-progress/PF-156-deploy-bundle-a-auto-deploy-todo.md).
+> **Status:** dibuat 2026-11-22. Langkah 1 dan 9a selesai di PR #130 (PF-156 Phase 1), jadi bagian "Masalah" di Langkah 1 menggambarkan keadaan sebelum PR itu. Langkah 2 sampai 15 belum dieksekusi. Progres per langkah dicatat di [PF-156](../../plans/in-progress/PF-156-deploy-bundle-a-auto-deploy-todo.md).
 > **Sumber keputusan:** [deployment-comparison.md](deployment-comparison.md), bagian 1 (keputusan) dan bagian 6 (Bundle A).
 > **Frontend:** runbook ini masih memakai Vercel Hobby, sesuai PF-156. Keputusan 2026-12-12 merekomendasikan Cloudflare Pages untuk startup, karena Vercel Hobby hanya untuk penggunaan non-komersial. Keputusan itu menunggu persetujuan owner. Kalau disetujui, Langkah 9, 10, 15c, dan 15d perlu ditulis ulang untuk Cloudflare.
 > **Hasil akhir:** frontend di `https://<app>.vercel.app`, API dan AI service di Cloud Run region Singapore (`asia-southeast1`), database di Supabase Cloud Free region Singapore. Biaya target $0/bulan untuk trafik demo.
@@ -93,7 +93,7 @@ Konfigurasi OTLP HTTP dengan TLS dan header auth untuk Grafana Cloud ditunda ke 
 
 Masalah: middleware `pilot_access_gate` ([main.py:198-217](../../services/ai-service/app/main.py#L198-L217)) melewatkan `/health` **dan semua path `/mcp`** tanpa autentikasi. Tool MCP membaca transaksi owner lewat pool Postgres. Begitu AI service punya URL publik di Cloud Run, siapa pun bisa query data owner lewat `/mcp`.
 
-Perubahan: tambah setting `mcp_enabled: bool = False`. Kalau `False`, sub-app MCP tidak di-mount dan `/mcp` mengembalikan 404. Kalau `True`, `/mcp` tetap wajib membawa header `x-internal-api-key` yang benar. Set `MCP_ENABLED=true` hanya di `.env` lokal.
+Perubahan: tambah setting `mcp_enabled: bool = False`. Kalau `False`, middleware mengembalikan 404 untuk `/mcp`. Kalau `True`, `/mcp` tetap wajib membawa header `x-internal-api-key` yang benar. Set `MCP_ENABLED=true` hanya di `.env` lokal.
 
 Ini wajib, bukan opsional. Tanpa perubahan ini, Bundle A membocorkan data.
 

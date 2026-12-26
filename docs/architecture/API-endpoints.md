@@ -5,11 +5,11 @@
 ## Common behavior
 
 - .NET local base: `http://localhost:7208`; FastAPI base: `http://localhost:8000`.
-- **Sign-in:** every .NET route except `/health` needs a Supabase access token (`Authorization: Bearer <token>`); without one the answer is 401. The API passes the token on to PostgREST, so row-level security limits every read and write to the caller's own rows.
+- **Sign-in:** every .NET route except `/health` and `/health/live` needs a Supabase access token (`Authorization: Bearer <token>`); without one the answer is 401. The API passes the token on to PostgREST, so row-level security limits every read and write to the caller's own rows.
 - **Route allowlist** (`Program.cs`): with `CashflowPilot:Enabled` off, every `/api` route returns 404. With it on, only listed prefixes are served; `upload-preview-new` is refused with 404, and `/api/chat/*` also needs `AiChat:Enabled`. Some writes also need `CashflowPilot:CheckedMutationsEnabled`.
 - .NET CORS allows the origins in `Cors:AllowedOrigins` (default: localhost ports 8080/8081/8082); Python's coded defaults allow localhost 7208/8080.
 - JSON is camelCase on normal .NET DTO responses and snake_case on Python models. Uploaded files use multipart form data.
-- `GET /health` on .NET checks configured dependencies; `GET /api/transactions/health` and Python `GET /health` are simple liveness responses.
+- `GET /health` on .NET checks configured dependencies, and shows their error text only in Development; `GET /health/live` runs no checks and only answers `Healthy`; `GET /api/transactions/health` and Python `GET /health` are simple liveness responses.
 - .NET development OpenAPI is `GET /openapi/v1.json`; the AI service's `/openapi.json` and `/docs` return 404, because its route gate serves only listed paths.
 
 ## .NET route inventory
@@ -183,7 +183,7 @@ The AI service serves the .NET API, not the browser. Its gate returns 404 for un
 | POST | `/ask/followups` | Optional contextual suggestion list; provider failure → empty list |
 | POST | `/categorize-agent` | Separate smolagents tool-calling demo/debug path |
 | POST | `/advisor` | Separate LangGraph stateful financial advisor |
-| — | `/mcp` | MCP server over SSE with four read tools. No authentication and no flag; keep it local |
+| — | `/mcp` | MCP server over SSE with four read tools. 404 unless `MCP_ENABLED=true`; then it needs `X-Internal-Api-Key` (PF-156) |
 
 Source: [main.py](../../services/ai-service/app/main.py), [models.py](../../services/ai-service/app/models.py). No webhook processing route exists.
 
