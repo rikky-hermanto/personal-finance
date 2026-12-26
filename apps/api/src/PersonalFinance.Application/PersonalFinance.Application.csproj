@@ -19,7 +19,7 @@
   <ItemGroup>
     <PackageReference Include="FluentValidation" Version="12.2.0" />
     <PackageReference Include="MediatR" Version="12.5.0" />
-    <PackageReference Include="Supabase" Version="1.6.2" />
+    <PackageReference Include="Supabase" Version="8.19.0" />
   </ItemGroup>
 
 
