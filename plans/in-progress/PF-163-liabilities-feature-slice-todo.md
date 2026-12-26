@@ -1,7 +1,7 @@
 # PF-163 — Liabilities as a feature slice, with guardrails and a layering README
 
 > **GitHub Issue:** not created yet
-> **Status:** In Progress (all steps done and verified 2026-12-24; nothing committed; waits for the owner's review)
+> **Status:** In Progress (all steps done and verified 2026-12-24; committed as `b8c7bb36`; waits for the owner's review)
 > **Started:** 2026-12-24
 > **Planned from branch:** main
 > **Sensitive:** security (SQL access tests for row ownership and grants)

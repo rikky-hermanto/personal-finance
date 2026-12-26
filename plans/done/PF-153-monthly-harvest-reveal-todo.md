@@ -31,7 +31,7 @@ run:
 # PF-153 — Monthly Harvest: reveal the month's completed quests one by one on Journey
 
 > **GitHub Issue:** _(create when scheduling)_
-> **Status:** Done — accepted by the owner and merged to main locally on 2026-10-31 (`c6d6ba84`, not pushed)
+> **Status:** Done — accepted by the owner and merged to main on 2026-10-31 (`c6d6ba84`)
 > **Started:** 2026-10-26
 > **Board objective:** After each monthly upload, Journey shows that month's wins one at a time, and an overspent month still counts.
 > **Depends on (blocking):** [PF-152](../done/PF-152-quest-engine-v1-todo.md) (plan 2, Quest Engine v1: `quest_completions`, `seen_at`, the board, the toast this plan replaces), which itself waits for [PF-151](../done/PF-151-journey-score-fixes-before-quests-todo.md) (plan 1, score fixes: investing is not spending, so "green" and "red" are true). Both are now in `plans/done/` (PF-152 merged as `961c803a`). Names below were reconciled with the shipped PF-152 code on 2026-10-26 (see Notes, "Re-review 2026-10-26").

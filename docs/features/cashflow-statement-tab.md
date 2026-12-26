@@ -1,7 +1,7 @@
 # Plan: Cash Flow Statement Tab
 
-> **GitHub Issue**: #TBD (will be created alongside this plan)
-> **Status**: 📋 Planning
+> **GitHub Issue**: [#83](https://github.com/rikky-hermanto/personal-finance/issues/83)
+> **Status**: ✅ Implemented. This is the original plan, kept for its design; the page is `/cashflow/statement`
 > **Estimated Effort**: ~4-6 hours across 4 phases
 
 ---

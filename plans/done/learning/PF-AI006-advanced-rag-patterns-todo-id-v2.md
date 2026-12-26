@@ -4,7 +4,7 @@
 >
 > **Ini juga bukan plan baru.** Sumber faktanya tetap [PF-AI006-advanced-rag-patterns-todo.md](PF-AI006-advanced-rag-patterns-todo.md) — file itu yang jadi rujukan resmi untuk TODO steps, acceptance criteria, dan quiz. Semua angka dan kode di sini diambil apa adanya dari sana.
 >
-> **Scope tiket ini sekarang cuma Hybrid Search.** Sentence-window dan auto-merging dipindah ke [PF-AI006-PART2](../../backlog/learning/PF-AI006-PART2-sentence-window-automerging-todo.md), karena keduanya butuh data source baru (teks narasi statement PDF) yang belum jadi kebutuhan produk sekarang. Materi tentang dua teknik itu tetap ada di bawah — statusnya bacaan referensi, bukan bagian yang dieksekusi di tiket ini.
+> **Scope tiket ini sekarang cuma Hybrid Search.** Sentence-window dan auto-merging dipindah ke [PF-AI006-PART2](../../cancelled/learning/PF-AI006-PART2-sentence-window-automerging-todo.md), karena keduanya butuh data source baru (teks narasi statement PDF) yang belum jadi kebutuhan produk sekarang. Materi tentang dua teknik itu tetap ada di bawah — statusnya bacaan referensi, bukan bagian yang dieksekusi di tiket ini.
 >
 > **Urutan baca:** masalah dulu, baru konsep, baru cara kerja, baru kode, baru optimisasi, baru best practice, baru kesalahan umum, baru ringkasan. Kalau langsung loncat ke bagian Implementasi, kodenya akan terasa seperti sihir. Baca tiga bagian pertama dulu.
 >

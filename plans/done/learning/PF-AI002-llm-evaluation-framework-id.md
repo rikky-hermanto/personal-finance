@@ -1,7 +1,7 @@
 # PF-AI002 — LLM Evaluation Framework: Extraction Accuracy Harness
 
 > **Fase Belajar:** Phase 1 · Minggu 2 dari 12 · Hari ~6 dari 90
-> **Status:** BELUM DIMULAI (masih rencana)
+> **Status:** SELESAI
 > **Dimulai:** 2026-06-01
 > **Sasaran utama minggu ini:** Nutup satu celah penting — "gimana kamu *tahu* hasil extraction-mu udah bener?" Ini pertanyaan yang nyaris selalu muncul di interview AI Engineering. Habis minggu ini, jawabanmu nggak lagi "kita cek manual", tapi "kita punya eval harness isi 20 fixture yang ngukur akurasi field-level di angka 9X%, dan Gemini Y% lebih murah dari Claude buat workload yang sama."
 

@@ -99,7 +99,9 @@ dotnet_diagnostic.IDE0130.severity = error
 
 ### ARCH-05: Command Handlers Must Not Inject DbContext Directly
 
-**Rationale:** All command handlers inject `AppDbContext` directly, coupling Application to Persistence.
+> **Current state (2026-12-24):** EF Core and the Persistence project were removed in PF-S07. Handlers use the Supabase client or an Application-layer interface; the example below is historical. `ControllerDependencyTests` guards controllers only.
+
+**Rationale:** All command handlers injected `AppDbContext` directly, coupling Application to Persistence.
 
 **Rule:** Handlers interact with persistence through repository interfaces in `Application/Interfaces/`.
 
@@ -121,7 +123,7 @@ public class CreateTransactionCommandHandler(AppDbContext _dbContext) { }
 
 **Rationale:** `PdfPig` referenced in both `Api.csproj` and `Infrastructure.csproj`.
 
-**Rule:** Api project may only reference: ASP.NET Core, OpenAPI, DI, EF Core Design. Parsing libraries stay in Infrastructure.
+**Rule:** Api project may only reference: ASP.NET Core, OpenAPI, DI. Parsing libraries stay in Infrastructure.
 
 **Enforcement:** CI csproj PackageReference allowlist scan.
 

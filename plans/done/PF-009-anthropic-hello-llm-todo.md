@@ -1,7 +1,7 @@
 # PF-009 — Hello LLM: First Anthropic API Call
 
 > **GitHub Issue:** #17
-> **Status:** In Progress
+> **Status:** Done
 > **Started:** 2026-03-14
 
 ## Objective

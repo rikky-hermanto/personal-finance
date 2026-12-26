@@ -793,7 +793,7 @@
 
 - Extracted `create-diagram` as its own skill, delegated from `tech-write` (commit `5afd6fc3`) — formalizes the diagram-engine upgrades built ad hoc during Chapter 7 (Day 65: computed layered layout, drag-position persistence, the light/dark `color`-inheritance fix) into a reusable, named tool instead of leaving them buried inside `tech-write`.
 - Wired Status page rows to open the real service URL (Supabase Studio, FastAPI docs, Grafana) when known, and gave the chat's empty state 3 random example questions instead of a blank slate (commit `e84b734a`).
-- Authored the PF-139 plan ([PF-139-contextual-chat-followup-suggestions-todo.md](../../plans/in-progress/PF-139-contextual-chat-followup-suggestions-todo.md)) and logged it on `BOARD.md` in the same commit. Acceptance criteria drafted; no build steps executed yet.
+- Authored the PF-139 plan ([PF-139-contextual-chat-followup-suggestions-todo.md](../../plans/done/PF-139-contextual-chat-followup-suggestions-todo.md)) and logged it on `BOARD.md` in the same commit. Acceptance criteria drafted; no build steps executed yet.
 
 **Chapter 7 (PF-AI007) checklist progress:** unchanged — the Day-75 outstanding item (re-run `scripts/test_agent.py` for all 5 transactions with the prose-scan fix) was not touched this session.
 

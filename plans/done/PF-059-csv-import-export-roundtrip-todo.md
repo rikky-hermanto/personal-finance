@@ -1,7 +1,7 @@
 # PF-059 — Bidirectional CSV Import/Export — Master Cashflow Roundtrip
 
 > **GitHub Issue:** [#82](https://github.com/rikky-hermanto/personal-finance/issues/82)
-> **Status:** Ready
+> **Status:** Done
 > **Started:** —
 
 ## Objective

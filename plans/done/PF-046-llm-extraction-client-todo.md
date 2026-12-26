@@ -1,7 +1,7 @@
 # PF-046 — LLM Extraction Client: .NET → Python HTTP Bridge
 
 > **GitHub Issue:** [#55](https://github.com/rikky-hermanto/personal-finance/issues/55)
-> **Status:** In Progress
+> **Status:** Done
 > **Started:** 2026-05-01
 
 ## Objective

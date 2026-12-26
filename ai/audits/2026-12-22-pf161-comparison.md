@@ -1,5 +1,7 @@
 # PF-161: setup comparison, before and after
 
+> The plan was renumbered to PF-164 on 2026-12-24.
+
 Plan: PF-161 (STEP 2 records "before", STEP 23 records "after").
 
 ## Checks that already fail on `main`

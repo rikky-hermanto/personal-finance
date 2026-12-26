@@ -1,7 +1,7 @@
 # PF-031 — Extract dashboard aggregation from controller to service
 
 > **GitHub Issue:** [#39](https://github.com/rikky-hermanto/personal-finance/issues/39)
-> **Status:** Ready
+> **Status:** Done
 > **Started:** —
 
 ## Objective

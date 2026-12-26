@@ -31,7 +31,7 @@ run:
 # PF-158 — Unit-test coverage per module
 
 > **GitHub Issue:** _(not created yet; supersedes #42 PF-034, #43 PF-035, #44 PF-036)_
-> **Status:** To Do
+> **Status:** In Progress (Phases 1 to 5 done; Phase 6 open)
 > **Started:** 2026-11-27
 > **Planned from branch:** main
 > **Depends on:** the coverage tracking from 2026-11-27 (`npm run coverage`, docs/records/coverage/)
