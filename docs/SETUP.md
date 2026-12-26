@@ -48,7 +48,7 @@ Configure the following locally without copying credentials into documentation o
 | AI embeddings | `EMBEDDING_PROVIDER=gemini|openai` (default Gemini), matching key, optional `EMBEDDING_MODEL`, `DATABASE_URL` |
 | LangGraph tools | `NET_API_BASE_URL` (default `http://localhost:7208`) |
 | Tracing | OTEL endpoint/service name; `OTEL_ENABLED` (API and AI service, default `true`; `false` where no collector runs); optional Langfuse host/public/secret keys |
-| Health | API `/health` checks Database and AI Service, plus Grafana in Development or when `Monitoring:GrafanaHealthUrl` is set; `/health/live` runs no checks |
+| Health | API `/health` checks Database and AI Service, plus Grafana in Development or when `Monitoring:GrafanaHealthUrl` is set. Error text of a failed check is shown only in Development. `/health/live` runs no checks |
 | AI MCP server | `MCP_ENABLED` (default `false`). When `true`, `/mcp` requires the `X-Internal-Api-Key` header |
 | Residual categorization | `CATEGORIZATION_BACKEND=llm` by default; Jev requires separate key, pinned model and calibrated threshold after evaluation |
 

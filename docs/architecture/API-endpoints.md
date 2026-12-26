@@ -9,7 +9,7 @@
 - **Route allowlist** (`Program.cs`): with `CashflowPilot:Enabled` off, every `/api` route returns 404. With it on, only listed prefixes are served; `upload-preview-new` is refused with 404, and `/api/chat/*` also needs `AiChat:Enabled`. Some writes also need `CashflowPilot:CheckedMutationsEnabled`.
 - .NET CORS allows the origins in `Cors:AllowedOrigins` (default: localhost ports 8080/8081/8082); Python's coded defaults allow localhost 7208/8080.
 - JSON is camelCase on normal .NET DTO responses and snake_case on Python models. Uploaded files use multipart form data.
-- `GET /health` on .NET checks configured dependencies; `GET /health/live` runs no checks and only answers `Healthy`; `GET /api/transactions/health` and Python `GET /health` are simple liveness responses.
+- `GET /health` on .NET checks configured dependencies, and shows their error text only in Development; `GET /health/live` runs no checks and only answers `Healthy`; `GET /api/transactions/health` and Python `GET /health` are simple liveness responses.
 - .NET development OpenAPI is `GET /openapi/v1.json`; the AI service's `/openapi.json` and `/docs` return 404, because its route gate serves only listed paths.
 
 ## .NET route inventory

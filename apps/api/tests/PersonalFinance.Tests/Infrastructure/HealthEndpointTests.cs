@@ -126,4 +126,28 @@ public sealed class HealthEndpointTests
         // Assert
         Assert.Contains("Grafana Monitoring", names);
     }
+
+    [Theory]
+    [InlineData("Production", false)]
+    [InlineData("Development", true)]
+    public async Task Health_DependencyDown_ShowsErrorTextOnlyInDevelopment(string environment, bool showsErrorText)
+    {
+        // Arrange: nothing listens on port 1, so both checks fail with a connection error that names the address.
+        using var factory = CreateFactory(environment, new()
+        {
+            ["ConnectionStrings:Default"] = "Host=127.0.0.1;Port=1;Database=d;Username=u;Password=p;Timeout=3",
+            ["AiService:BaseUrl"] = "http://127.0.0.1:1",
+            ["Monitoring:GrafanaHealthUrl"] = "http://127.0.0.1:1"
+        });
+
+        // Act
+        var response = await factory.CreateClient().GetAsync("/health");
+        var body = await response.Content.ReadAsStringAsync();
+
+        // Assert: the status of each check is always visible.
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.Contains("\"Database\"", body);
+        Assert.Contains("\"Unhealthy\"", body);
+        Assert.Equal(showsErrorText, body.Contains("127.0.0.1"));
+    }
 }

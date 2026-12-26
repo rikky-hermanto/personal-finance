@@ -300,7 +300,7 @@ In `services/ai-service/.env.example`, add `MCP_ENABLED=false` and `OTEL_ENABLED
 
 ### [x] STEP 9 — Phase 1 gate
 
-> **Merged through PR #130 on 2026-12-26**, after updating the branch to `main` and rerunning all nine gates. `/mcp` was also checked with a real MCP client, and for path and `Host` header bypasses. Still open, and not blocking Phase 2: the side-by-side check with `npm start` (section D of the review checklist).
+> **Merged through PR #130 on 2026-12-26**, after updating the branch to `main` and rerunning all nine gates. `/mcp` was also checked with a real MCP client, and for path and `Host` header bypasses. The public `/health` no longer shows connection errors (host, port, database user) outside Development. Still open, and not blocking Phase 2: the side-by-side check with `npm start` (section D of the review checklist).
 >
 > **First run, 2026-11-22:** backend build (0 errors) and tests (875 passed, 9 skipped), frontend lint (0 errors, 9 existing warnings), both tsc projects, `npm run build`, full pytest (367 passed), both images built, and the AI container run against local Supabase (`/health` 200, `/mcp/` 404, idle RAM 404 MiB, about 15 s to healthy). Left for later: peak RAM during chat (needs a Gemini key and data, moved to STEP 14). gitleaks runs in CI on the PR.
 

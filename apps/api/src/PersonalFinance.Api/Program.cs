@@ -20,6 +20,7 @@ using HealthChecks.UI.Client;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.IdentityModel.Tokens;
 using PersonalFinance.Api.Authentication;
 using System.Security.Claims;
@@ -401,7 +402,14 @@ namespace PersonalFinance.Api
             app.MapControllers();
             app.MapHealthChecks("/health", new HealthCheckOptions
             {
-                ResponseWriter = UIResponseWriter.WriteHealthCheckUIResponse
+                // PF-156: this route is public, and a failed check describes itself with the raw connection error
+                // (hosts, ports, database user). Only Development shows that text; elsewhere it stays in the log.
+                ResponseWriter = app.Environment.IsDevelopment()
+                    ? UIResponseWriter.WriteHealthCheckUIResponse
+                    : (context, report) => UIResponseWriter.WriteHealthCheckUIResponse(context, new HealthReport(
+                        report.Entries.ToDictionary(entry => entry.Key, entry => new HealthReportEntry(
+                            entry.Value.Status, description: null, entry.Value.Duration, exception: null, data: null)),
+                        report.TotalDuration))
             }).AllowAnonymous();
             // PF-156: liveness for platforms and smoke tests. Runs no checks, so it never depends on the DB or AI service.
             app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
