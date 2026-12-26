@@ -5,7 +5,7 @@ id: PF-161
 # PF-161 — Cashflow v2: five tabs, one palette, an Up next panel
 
 > **GitHub Issue:** _(none)_
-> **Status:** In progress
+> **Status:** In Progress (all pull requests merged on 2026-12-23; the acceptance criteria wait for the owner's check on real data)
 > **Started:** 2026-12-22
 > **Board objective:** Make every Cashflow tab show numbers you can trust, look the same, and tell you what to do next.
 
@@ -22,12 +22,14 @@ Bring the approved Cashflow v2 prototype into the app: [Personal Finance canvas,
 
 ## Pull requests
 
-- [ ] Variance API compares the same days (#161)
-- [ ] Shared palette, formatting and components
-- [ ] Overview
-- [ ] Transactions
-- [ ] Bank Accounts and Statements
-- [ ] Spend Pulse and Up next
+- [x] Variance API compares the same days (#161)
+- [x] Shared palette, formatting and components (#162)
+- [x] Overview (#167)
+- [x] Transactions (#163)
+- [x] Bank Accounts and Statements (#164)
+- [x] Spend Pulse and Up next (#165)
+
+Also merged: outgoing transfers no longer count as income in the statement (#166).
 
 ## Acceptance Criteria
 

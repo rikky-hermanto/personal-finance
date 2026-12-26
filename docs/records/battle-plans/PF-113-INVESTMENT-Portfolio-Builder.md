@@ -2,7 +2,7 @@
 
 Build a single-file React artifact named **PortfolioIQ**: an AI-driven multi-asset portfolio review and strategy tool that lets retail investors evaluate their holdings against a chosen portfolio archetype and receive a rigorous structured analysis powered by the AI Model Agent API.
 
-![alt text](portfolio-arctype.png)
+![alt text](../../ideas/screenshots/portfolio-arctype.png)
 
 ---
 

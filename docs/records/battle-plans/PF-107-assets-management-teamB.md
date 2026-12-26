@@ -12,12 +12,12 @@
 The app today is a **cashflow tracker** — it answers *"where did my money go?"* It does not answer *"how much am I worth?"*, *"is my wealth growing?"*, or *"is my portfolio balanced?"*
 
 Concretely, the current state has:
-- **No proper Account/Wallet entity** — `wallet` is a free-text string on transactions ([apps/api/src/PersonalFinance.Domain/Entities/Transaction.cs](apps/api/src/PersonalFinance.Domain/Entities/Transaction.cs))
-- **No proper Bank/Institution entity** — bank codes are hardcoded across [TransactionsController.cs:64-68](apps/api/src/PersonalFinance.Api/Controllers/TransactionsController.cs#L64-L68), [Program.cs:85-93](apps/api/src/PersonalFinance.Api/Program.cs#L85-L93), and [BankIdentifier.cs](apps/api/src/PersonalFinance.Infrastructure/Parsers/BankIdentifier.cs)
+- **No proper Account/Wallet entity** — `wallet` is a free-text string on transactions ([apps/api/src/PersonalFinance.Domain/Entities/Transaction.cs](../../../apps/api/src/PersonalFinance.Domain/Entities/Transaction.cs))
+- **No proper Bank/Institution entity** — bank codes are hardcoded across [TransactionsController.cs:64-68](../../../apps/api/src/PersonalFinance.Api/Controllers/TransactionsController.cs#L64-L68), [Program.cs:85-93](../../../apps/api/src/PersonalFinance.Api/Program.cs#L85-L93), and [BankIdentifier.cs](../../../apps/api/src/PersonalFinance.Infrastructure/Parsers/BankIdentifier.cs)
 - **No balance tracking** — `bank_running_balance` exists on transactions but is used purely as a deduplication tie-breaker (PF-090), not as a balance ledger
 - **No snapshots over time** — there is no historical view of what any account/asset was worth at a point in time
-- **Custom wallets are stored in `localStorage`** — see [AccountsTab.tsx](apps/frontend/src/pages/cashflow/AccountsTab.tsx) (`pf_custom_wallets`), so they are device-local and unreliable
-- **Settings already has a disabled placeholder** for "Banks & Accounts" in [SettingsLayout.tsx](apps/frontend/src/pages/settings/SettingsLayout.tsx) — the gap is acknowledged
+- **Custom wallets are stored in `localStorage`** — see [AccountsTab.tsx](../../../apps/frontend/src/pages/cashflow/AccountsTab.tsx) (`pf_custom_wallets`), so they are device-local and unreliable
+- **Settings already has a disabled placeholder** for "Banks & Accounts" in [SettingsLayout.tsx](../../../apps/frontend/src/pages/settings/SettingsLayout.tsx) — the gap is acknowledged
 
 ### What "professional-grade" means for this user
 
@@ -170,11 +170,11 @@ A wealth tool fails or wins based on this. Strategy:
 
 ### E. UI / Module Structure
 
-Follows the existing tabbed-workspace pattern from [CashflowLayout.tsx](apps/frontend/src/pages/cashflow/CashflowLayout.tsx) and [SettingsLayout.tsx](apps/frontend/src/pages/settings/SettingsLayout.tsx).
+Follows the existing tabbed-workspace pattern from [CashflowLayout.tsx](../../../apps/frontend/src/pages/cashflow/CashflowLayout.tsx) and [SettingsLayout.tsx](../../../apps/frontend/src/pages/settings/SettingsLayout.tsx).
 
 **New top-level workspace: `/assets/*`**
 
-Sidebar entry added between Dashboard and Cashflow in [Sidebar.tsx](apps/frontend/src/components/Sidebar.tsx) — icon `Landmark` (lucide-react).
+Sidebar entry added between Dashboard and Cashflow in [Sidebar.tsx](../../../apps/frontend/src/components/Sidebar.tsx) — icon `Landmark` (lucide-react).
 
 ```
 /assets
@@ -192,11 +192,11 @@ Sidebar entry added between Dashboard and Cashflow in [Sidebar.tsx](apps/fronten
 - New tab: **Asset Targets** — set target allocation %, savings goals, alert thresholds
 
 **Reuse, do not rebuild:**
-- [AppShell.tsx](apps/frontend/src/components/AppShell.tsx) — wraps everything; no changes needed
-- [DataTable.tsx](apps/frontend/src/components/DataTable.tsx) — server-paged, filterable; perfect for holdings table
-- [FinancialChart.tsx](apps/frontend/src/components/FinancialChart.tsx) — net worth trend, valuation history
-- [PageHeader.tsx](apps/frontend/src/components/PageHeader.tsx) — page title bar
-- [`@/lib/format.ts`](apps/frontend/src/lib/format.ts) — `formatCurrency`, `formatCompact`
+- [AppShell.tsx](../../../apps/frontend/src/components/AppShell.tsx) — wraps everything; no changes needed
+- [DataTable.tsx](../../../apps/frontend/src/components/DataTable.tsx) — server-paged, filterable; perfect for holdings table
+- [FinancialChart.tsx](../../../apps/frontend/src/components/FinancialChart.tsx) — net worth trend, valuation history
+- [PageHeader.tsx](../../../apps/frontend/src/components/PageHeader.tsx) — page title bar
+- [`@/lib/format.ts`](../../../apps/frontend/src/lib/format.ts) — `formatCurrency`, `formatCompact`
 - shadcn primitives: `Card`, `Tabs`, `Dialog`, `AlertDialog`, `Sheet`, `Select`, `Badge`, `Popover`
 - Theme tokens — semantic colors `--success` (gains), `--destructive` (losses), `--income`/`--expense`, `--chart-1..5`, plus `font-mono tabular-nums` / `.font-data` for all monetary values
 

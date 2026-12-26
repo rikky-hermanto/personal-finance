@@ -2,7 +2,7 @@
 
 > **Board objective:** UI regressions fail CI on every push, and no e2e test can touch the owner's real data.
 
-**Status:** Merged to `main` (2026-12-23). Still open: the first GitHub runs of both workflows, and the board, `docs/HARNESS.md` and `ci-check` edits.
+> **Status:** In Progress (merged on 2026-12-23; the doc edits are applied and both workflows have passed on GitHub; waits for the owner's acceptance)
 
 
 **Goal:** UI regressions fail CI on every push, and no test can touch your real data.
@@ -60,7 +60,7 @@ All 36 original tests are accounted for: 26 mocked (23 by lane A, 3 by lane C) a
 
 **How the gate works.** CI mode tests the production build, not the dev server. Retries are 0 in both suites, so a test that passes only the second time is red. Reproduce CI with `CI=1 npm run e2e:mocked` in `apps/frontend`.
 
-**Not proven.** Both workflows need a push to run on GitHub, so the 5-minute target, the browser cache and the nightly run on Linux are untested. Typed samples catch front-end drift, not a change in the real API's JSON; only the nightly run covers that.
+**GitHub runs.** Checked on 2026-12-24: CI is green on `main` (one earlier failure was fixed by pinning Ubuntu 24.04, `4ae56cc4`), and the first nightly live run passed on 2026-12-23. Typed samples catch front-end drift, not a change in the real API's JSON; only the nightly run covers that.
 
 ## App bugs found (not fixed here)
 
@@ -88,12 +88,12 @@ One `src/` change was made: the icon buttons in the category rules table now hav
 
 ## Docs to update after merge
 
-These files have uncommitted edits in the main checkout, so they were left alone. The "from" text is the wording there today.
+Applied since; checked on 2026-12-24. The "from" text is the wording before the edit.
 
 **`CLAUDE.md`**
 - Infrastructure: from "vite build, pytest and gitleaks on push and PR, but not e2e." to "vite build, pytest, gitleaks and the mocked Playwright suite on push and PR; `e2e-live.yml` runs the live journeys nightly."
 - Project layout: from "e2e/ (Playwright)" to "e2e/ (Playwright: mocked/ on a fake API, live/ on a throwaway stack)".
-- Testing, Frontend: replace "E2E needs the local stack running with `dotnet run` and `npm run dev`; Docker Compose alone is not a complete stack ([docs/SETUP.md](docs/SETUP.md))." with "`npm run e2e:mocked` needs no backend and runs in CI. Live journeys run only through `node scripts/e2e-live.mjs run`, on a disposable stack; never point them at the normal one."
+- Testing, Frontend: replace "E2E needs the local stack running with `dotnet run` and `npm run dev`; Docker Compose alone is not a complete stack ([docs/SETUP.md](../../docs/SETUP.md))." with "`npm run e2e:mocked` needs no backend and runs in CI. Live journeys run only through `node scripts/e2e-live.mjs run`, on a disposable stack; never point them at the normal one."
 
 **`.claude/rules/frontend.md`**, replace the E2E bullet:
 > - **E2E, mocked:** `e2e/mocked/` runs the real UI on a fake API: `npm run e2e:mocked` (`CI=1` for the exact CI gate). Import `test` from `./support/test`, stub with `api.get(...)`; a request without a stub fails the test. New UI behaviour gets its test here.

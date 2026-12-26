@@ -31,7 +31,7 @@ run:
 # PF-156 — Deploy Bundle A (Vercel + Cloud Run + Supabase Cloud) with auto deploy on merge
 
 > **GitHub Issue:** (to create: `[PF-156] Deploy Bundle A with auto deploy on merge to main`)
-> **Status:** To Do
+> **Status:** In Progress (Phase 1 is in PR #130, which is open and conflicts with `main`; Phases 2 and 3 not started)
 > **Started:** 2026-11-22
 > **Planned from branch:** main
 > **Sensitive:** security (first public exposure of the API and AI service, secrets, Supabase Auth settings), schema (migrations auto-applied to the cloud database)

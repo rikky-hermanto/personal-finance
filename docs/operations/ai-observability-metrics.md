@@ -1,6 +1,6 @@
 # AI Observability Metrics — Personal Finance Platform
 
-> **Historical measurement record.** Implementation status was reviewed on 2026-10-08; measurements below retain their original run dates. No new benchmarks were run. RAG/SSE/SQL routing are coded, numeric evaluation remains deferred after the recorded July 14 quota failure, and PF-AI008 acceptance retained deferred checks. See [STATUS.md](../STATUS.md).
+> **Historical measurement record.** Status note updated 2026-12-24; measurements below retain their original run dates. The numeric evaluation deferred on July 14 and the PF-AI008 live checks were run on 2026-12-20. See [STATUS.md](../STATUS.md).
 
 **Captured:** 2026-05-31  
 **Tool:** Langfuse Cloud (https://cloud.langfuse.com)  

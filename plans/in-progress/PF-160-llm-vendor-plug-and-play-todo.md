@@ -1,7 +1,7 @@
 # PF-160 — Plug-and-play LLM vendors with honest model facts
 
 > **GitHub Issue:** not created yet
-> **Status:** To Do
+> **Status:** In Progress (merged on 2026-12-15 as `17772170`; every acceptance criterion is ticked, but STEPs 1, 4, 11 and 12 are still marked `[!]`; waits for the owner's review)
 > **Started:** 2026-12-15
 > **Planned from branch:** main
 > **Sensitive:** security (new vendors receive bank statement text), money (cost figures)
