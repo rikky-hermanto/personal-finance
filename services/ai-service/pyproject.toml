@@ -9,7 +9,7 @@ requires-python = ">=3.11.9"
 dependencies = [
     "google-genai>=0.1.0",
     "anthropic>=0.49.0",
-    "fastapi>=0.115.0",
+    "fastapi>=0.168.4",
     "uvicorn[standard]>=0.34.0",
     "pydantic>=2.11.0",
     "pydantic-settings>=2.8.0",
@@ -21,13 +21,13 @@ dependencies = [
     "opentelemetry-instrumentation-logging>=0.50b0",
     "opentelemetry-exporter-otlp>=1.29.0",
     "langfuse>=3.0,<4.0",
-    "openai>=1.30",
+    "openai>=3.76.1",
     "asyncpg>=0.29",
     "pgvector>=0.3",
     "flashrank>=0.2",
     "sse-starlette>=2.1",
     "smolagents[litellm]>=1.9",
-    "litellm>=1.50",
+    "litellm>=1.115.0",
     # Jev categorization is an opt-in backend. Keep the pre-1.0 SDK bounded so
     # response-model or retry-default changes require an explicit review.
     "typesafe-sdk>=0.7.2,<0.8",
@@ -50,7 +50,7 @@ dependencies = [
     # app/providers/registry.py reads vendor keys that have no Settings field.
     "python-dotenv>=1.0.0",
     # PF-AI010: MCP server (FastMCP over SSE) co-located on the AI service.
-    "fastmcp>=2.0",
+    "fastmcp>=4.2.11",
     # Patched fork of orjson, which has unfixed critical advisories (PYSEC-2026-4403..4406).
     # The [orjson] extra redirects `import orjson` in langgraph-sdk and langsmith to it, and
     # [tool.uv] below keeps orjson itself out. Trail of Bits maintains it until 2027-05-31.
