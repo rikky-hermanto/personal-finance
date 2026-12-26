@@ -1,6 +1,5 @@
 import { useCallback } from 'react';
 import FileUpload from '@/components/FileUpload';
-import PageHeader from '@/components/PageHeader';
 
 const UploadTab = () => {
   const handleFileUpload = useCallback((files: File[]) => {

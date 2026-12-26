@@ -31,8 +31,5 @@ export function computeScenario(drivers: MacroDrivers, options: ComputeScenarioO
 }
 
 export * from './types';
-export { clamp, solveMacro, type SpendingWeights } from './solver';
-export { blendPortfolio, DEFAULT_PORTFOLIO_WEIGHTS, priceInstruments } from './instruments';
-export { classifyRegime, flowNarrative, scoreStakeholders, verdictLabel } from './stakeholders';
+export { verdictLabel } from './stakeholders';
 export { BASE, DRIVER_GROUPS, PRESETS } from './presets';
-export * as MacroConstants from './constants';

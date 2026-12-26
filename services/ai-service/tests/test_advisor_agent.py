@@ -1,7 +1,6 @@
 """Graph routing tests — verify should_continue routing logic."""
 import pytest
 import asyncio
-import importlib
 import uuid
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -27,10 +26,6 @@ def _thread(session_id: str, owner: uuid.UUID = OWNER) -> dict:
 def _state(messages: list, error: str | None = None) -> AdvisorState:
     return AdvisorState(
         messages=messages,
-        pyramid_scores=None,
-        cashflow_summary=None,
-        spending_by_category=None,
-        investment_summary=None,
         error=error,
         session_id="test",
         model_calls=0,
@@ -66,7 +61,7 @@ def test_call_fallback_clears_error():
 def test_advisor_state_fields():
     """Smoke-check TypedDict field names match what the graph sets."""
     state = _state([HumanMessage(content="test")])
-    assert "pyramid_scores" in state
+    assert "messages" in state
     assert "error" in state
     assert "session_id" in state
 

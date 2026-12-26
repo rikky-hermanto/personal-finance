@@ -8,53 +8,9 @@ using static PersonalFinance.Tests.Cashflow.CashflowRows;
 
 namespace PersonalFinance.Tests.Cashflow;
 
-/// <summary>DeleteAllTransactionsCommandHandler and StorageService on the harness.</summary>
+/// <summary>StorageService on the harness.</summary>
 public sealed class CashflowWritePathTests
 {
-    // ── DeleteAllTransactionsCommandHandler ───────────────────────────────────
-
-    [Fact]
-    public async Task Handle_DeleteAll_DeletesOnlyCallersTransactionsAndFileHashes()
-    {
-        // Arrange
-        await using var fake = await FakePostgrest.StartAsync();
-        fake.On("DELETE", "transactions", "[]");
-        fake.On("DELETE", "uploaded_files", "[]");
-        var handler = new DeleteAllTransactionsCommandHandler(
-            await fake.CreateClientAsync(), NullLogger<DeleteAllTransactionsCommandHandler>.Instance, new TestCaller());
-
-        // Act
-        var result = await handler.Handle(new DeleteAllTransactionsCommand(), CancellationToken.None);
-
-        // Assert: both deletes are filtered to the caller (owner decision 1) and carry the caller's
-        // token, so RLS and the filter agree; neither is an unfiltered table wipe.
-        Assert.Equal(0, result);
-        Assert.Equal(["transactions", "uploaded_files"], fake.Requests.Select(r => r.Table));
-        Assert.All(fake.Requests, r =>
-        {
-            Assert.Equal("DELETE", r.Method);
-            Assert.Equal($"Bearer {TestCaller.Token}", r.Headers["Authorization"]);
-            Assert.Equal($"?user_id=eq.{TestCaller.Id}&id=gt.0", Query(r));
-            Assert.Equal("", r.Body);
-        });
-    }
-
-    [Fact]
-    public async Task Handle_TransactionsDeleteFails_ThrowsAndKeepsFileHashes()
-    {
-        // Arrange
-        await using var fake = await FakePostgrest.StartAsync();
-        fake.On("DELETE", "transactions", """{"code":"42501","message":"permission denied for table transactions"}""", 403);
-        var handler = new DeleteAllTransactionsCommandHandler(
-            await fake.CreateClientAsync(), NullLogger<DeleteAllTransactionsCommandHandler>.Instance, new TestCaller());
-
-        // Act
-        await Assert.ThrowsAsync<PostgrestException>(() => handler.Handle(new DeleteAllTransactionsCommand(), CancellationToken.None));
-
-        // Assert: the file-hash delete never ran, so a retry still sees the files as imported.
-        Assert.Empty(fake.RequestsTo("DELETE", "uploaded_files"));
-    }
-
     // ── StorageService ────────────────────────────────────────────────────────
 
     private const string ObjectPath = "storage/object/bank-statements/user-1/BCA/statement.csv";

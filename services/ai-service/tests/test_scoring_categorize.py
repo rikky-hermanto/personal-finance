@@ -1,5 +1,5 @@
 from evals.scoring_categorize import (
-    CategorizeScore, accepted_labels, case_categories, score_case,
+    CategorizeScore, case_categories, score_case,
 )
 from decimal import Decimal
 

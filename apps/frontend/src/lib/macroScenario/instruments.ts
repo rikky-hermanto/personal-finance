@@ -35,7 +35,7 @@ interface RawInstrument {
 
 /** Prices all 10 instruments in real IDR terms and attaches fear/greed sentiment. Sorted best-to-worst. */
 export function priceInstruments(state: MacroState, drivers: MacroDrivers): InstrumentView[] {
-  const { i, iFed, piG, riskOn, oil, commod, debtRatio } = drivers;
+  const { i, iFed, piG, riskOn, oil, commod } = drivers;
   const { pi, g, idr, flow, rEx, rG, piGap, rentGrowth, sbnYield } = state;
 
   const kasIDRn = i - INSTR_CASH_IDR_SPREAD;

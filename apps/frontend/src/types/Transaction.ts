@@ -23,13 +23,6 @@ export interface CategoryRule {
   keywordLength?: number;
 }
 
-export interface MonthlySum {
-  month: string;
-  income: number;
-  expenses: number;
-  balance: number;
-}
-
 export type BankId = 'BCA' | 'Superbank' | 'NeoBank' | 'Wise' | 'Jago';
 
 export interface WalletBalance {

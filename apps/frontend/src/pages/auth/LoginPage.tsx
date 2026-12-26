@@ -21,15 +21,6 @@ const PYRAMID_HIGHLIGHTS = [
   'Always know what to do next',
 ];
 
-const BrandMark = ({ className }: { className?: string }) => (
-  <div className={`flex items-center gap-2.5 ${className ?? ''}`}>
-    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-foreground text-background">
-      <Compass className="h-[18px] w-[18px]" aria-hidden="true" />
-    </span>
-    <span className="font-title text-lg">Personal Finance</span>
-  </div>
-);
-
 export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);

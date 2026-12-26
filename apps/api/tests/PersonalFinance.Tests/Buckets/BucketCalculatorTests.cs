@@ -153,18 +153,4 @@ public class BucketCalculatorTests
         Assert.Equal(0m, futureTier.Got);
         Assert.Equal(0m, freeTier.Got);
     }
-
-    // ── SumLiquid ───────────────────────────────────────────────────────────
-
-    [Fact]
-    public void SumLiquid_AcrossMultipleAccounts_EqualsSumOfEachAccount()
-    {
-        // The emergency-fund denominator must not shrink just because liquidity is split across banks.
-        var balances = new List<decimal> { 2_000_000m, 1_500_000m, 2_400_000m };
-
-        var total = BucketCalculator.SumLiquid(balances);
-
-        Assert.Equal(balances.Sum(), total);
-        Assert.Equal(5_900_000m, total);
-    }
 }

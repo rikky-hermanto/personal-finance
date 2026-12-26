@@ -13,14 +13,12 @@ using static Supabase.Postgrest.Constants;
 
 public class DashboardService : IDashboardService
 {
-    private readonly ITransactionService _transactionService;
     private readonly Supabase.Client _supabase;
     private readonly ILogger<DashboardService> _logger;
     private readonly ICurrentUser _caller;
 
-    public DashboardService(ITransactionService transactionService, Supabase.Client supabase, ILogger<DashboardService> logger, ICurrentUser caller)
+    public DashboardService(Supabase.Client supabase, ILogger<DashboardService> logger, ICurrentUser caller)
     {
-        _transactionService = transactionService;
         _supabase = supabase;
         _logger = logger;
         _caller = caller;

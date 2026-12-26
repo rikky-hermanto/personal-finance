@@ -19,10 +19,6 @@ public class JisdorFxRateService(
     // The service-role client is confined to this cache write.
     private global::Supabase.Client? _cacheWriter;
 
-    // JISDOR public endpoint (Bank Indonesia daily exchange rates)
-    // Returns IDR per 1 foreign currency unit
-    private const string JisdorBaseUrl = "https://www.bi.go.id/biwebservice/wskursbi.asmx";
-
     public async Task<decimal> GetRateToIdrAsync(string currencyFrom, DateOnly? date = null, CancellationToken ct = default)
     {
         if (string.Equals(currencyFrom, "IDR", StringComparison.OrdinalIgnoreCase))

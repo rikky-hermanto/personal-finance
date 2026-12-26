@@ -49,8 +49,3 @@ export function formatMonth(monthString: string): string {
 
   return monthString;
 }
-
-export function formatDelta(pct: number): string {
-  const sign = pct >= 0 ? '+' : '';
-  return `${sign}${pct.toFixed(1)}%`;
-}

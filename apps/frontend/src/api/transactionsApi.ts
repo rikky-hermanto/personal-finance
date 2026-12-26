@@ -53,18 +53,6 @@ export interface TransactionQuery {
   sortOrder?: 'asc' | 'desc';
 }
 
-export interface AccountSummary {
-  accountId: string;
-  accountName: string;
-  institutionId: string | null;
-  institutionName: string;
-  currency: string;
-  totalIn: number;
-  totalOut: number;
-  netPosition: number;
-  transactionCount: number;
-}
-
 export async function getTransactionPage(q: TransactionQuery = {}): Promise<PagedResult<TransactionDto>> {
   const params = new URLSearchParams();
   if (q.page)      params.set('page',      String(q.page));
@@ -77,12 +65,6 @@ export async function getTransactionPage(q: TransactionQuery = {}): Promise<Page
 
   const res = await authenticatedFetch(`${BASE_URL}?${params.toString()}`);
   if (!res.ok) throw new Error('Failed to fetch transactions');
-  return res.json();
-}
-
-export async function getTransaction(id: number): Promise<TransactionDto> {
-  const res = await authenticatedFetch(`${BASE_URL}/${id}`);
-  if (!res.ok) throw new Error("Failed to fetch transaction");
   return res.json();
 }
 
@@ -152,19 +134,6 @@ export async function submitTransactions(
   if (!res.ok) {
     throw new ApiResponseError(res);
   }
-  return res.json();
-}
-
-export async function getAccountSummaries(months = 12): Promise<AccountSummary[]> {
-  const res = await authenticatedFetch(`${BASE_URL}/account-summaries?months=${months}`);
-  if (!res.ok) throw new Error('Failed to fetch account summaries');
-  return res.json();
-}
-
-export async function resolveAlias(aliasText: string): Promise<{ accountId: string; accountName: string; institutionName: string } | null> {
-  const res = await authenticatedFetch(`${BASE_URL}/resolve-alias?aliasText=${encodeURIComponent(aliasText)}`);
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error('Failed to resolve alias');
   return res.json();
 }
 

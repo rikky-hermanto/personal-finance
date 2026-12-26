@@ -57,7 +57,7 @@ public record SubmitTransactionsResult(
     List<TransactionDto> Transactions);
 ```
 
-> **Why:** MediatR commands are `record` types in this codebase (see `CreateAssetCommand`, `DeleteAllTransactionsCommand`). Separating the result record from the command record keeps the return shape explicit and mockable in tests. `SubmitTransactionsRequest` stays in the controller as the HTTP deserialization model — the command is the Application-layer contract.
+> **Why:** MediatR commands are `record` types in this codebase (see `CreateAssetCommand`, `DeleteAllCategoryRulesCommand`). Separating the result record from the command record keeps the return shape explicit and mockable in tests. `SubmitTransactionsRequest` stays in the controller as the HTTP deserialization model — the command is the Application-layer contract.
 
 ---
 

@@ -377,12 +377,6 @@ const TransactionPreview = ({ transactions, onConfirm, onBack, fileHash, fileNam
     { key: 'actions', label: '', className: 'w-16' },
   ];
 
-  const categoryBadge = (tx: Transaction) => (
-    <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-secondary text-secondary-foreground">
-      {tx.category}
-    </span>
-  );
-
   const amountDisplay = (tx: Transaction) => (
     <div className={cn('font-mono text-xs tabular-nums text-right', tx.flow === 'CR' ? 'text-income/80' : 'text-expense/80')}>
       {(() => {

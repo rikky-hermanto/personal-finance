@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  Plus, TrendingUp, TrendingDown, Trash2, ArrowUpRight,
+  Plus, TrendingUp, Trash2, ArrowUpRight,
   BarChart3, Zap, Clock, ChevronRight,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';

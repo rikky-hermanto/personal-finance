@@ -10,12 +10,10 @@ namespace PersonalFinance.Tests.Commands;
 
 public class CreateInstitutionCommandHandlerTests
 {
-    private readonly Mock<IValidator<CreateInstitutionCommand>> _validatorMock;
     private readonly Mock<ILogger<CreateInstitutionCommandHandler>> _loggerMock;
 
     public CreateInstitutionCommandHandlerTests()
     {
-        _validatorMock = new Mock<IValidator<CreateInstitutionCommand>>();
         _loggerMock = new Mock<ILogger<CreateInstitutionCommandHandler>>();
     }
 

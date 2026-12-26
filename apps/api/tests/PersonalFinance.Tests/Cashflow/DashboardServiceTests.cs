@@ -23,7 +23,7 @@ public sealed class DashboardServiceTests
         var fake = await FakePostgrest.StartAsync();
         var client = await fake.CreateClientAsync();
         return (fake, new DashboardService(
-            Mock.Of<ITransactionService>(), client, NullLogger<DashboardService>.Instance, new TestCaller()));
+            client, NullLogger<DashboardService>.Instance, new TestCaller()));
     }
 
     /// <summary>

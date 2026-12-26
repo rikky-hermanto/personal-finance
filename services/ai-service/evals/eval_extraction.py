@@ -17,7 +17,7 @@ from app.providers.registry import vendor_names
 from app.observability import estimate_cost_usd
 from app.models import ParseRequest
 from app.services.llm_parser import LlmParser
-from evals.scoring import score_fixture, CRITICAL_FIELDS, COSMETIC_FIELDS, SCORED_FIELDS
+from evals.scoring import score_fixture, CRITICAL_FIELDS
 
 EVALS_DIR = Path(__file__).parent
 FIXTURES = EVALS_DIR / "fixtures"

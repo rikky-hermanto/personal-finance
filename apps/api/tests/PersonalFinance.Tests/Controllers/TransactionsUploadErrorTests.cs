@@ -76,7 +76,6 @@ public class TransactionsUploadErrorTests
                 Import.Object,
                 Identifier.Object,
                 Transactions.Object,
-                Mock.Of<ICategoryRuleService>(),
                 Mock.Of<IDashboardService>(),
                 Llm.Object,
                 Mediator.Object,

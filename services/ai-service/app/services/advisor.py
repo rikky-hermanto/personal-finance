@@ -39,10 +39,6 @@ class AdvisorService:
 
         initial_state = {
             "messages": [HumanMessage(content=self._build_query(request))],
-            "pyramid_scores": None,
-            "cashflow_summary": None,
-            "spending_by_category": None,
-            "investment_summary": None,
             "error": None,
             "session_id": session_id,
             "model_calls": 0,

@@ -140,6 +140,3 @@ export const ARCHETYPES: Archetype[] = [
     idxContext: 'IDX ESG Leaders index; BBNI green bonds; PGEO (geothermal). SRI-KEHATI index as benchmark.',
   },
 ];
-
-export const archetypeById = (id: string): Archetype | undefined =>
-  ARCHETYPES.find(a => a.id === id);
